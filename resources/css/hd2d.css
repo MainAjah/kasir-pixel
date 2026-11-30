@@ -57,6 +57,31 @@
         image-rendering: pixelated;
     }
 
+    /*
+     * Latar cadangan adegan (Tahap B2, diperbarui B2b): gradasi langit senja
+     * sehabis hujan (indigo → ungu → merah muda → cakrawala oranye) lalu jalan
+     * basah gelap kebiruan. Warna sama dengan resources/js/hd2d/scene/palette.ts.
+     * Dipakai saat WebGL tidak ada, gagal, hilang, atau terlalu lambat.
+     */
+    .hd-latar-cadangan {
+        background:
+            radial-gradient(
+                90% 40% at 50% 100%,
+                rgb(242 144 94 / 0.16),
+                transparent 70%
+            ),
+            linear-gradient(
+                180deg,
+                #13284e 0%,
+                #4a3580 34%,
+                #b0628a 52%,
+                #f2905e 60%,
+                #2c2d5a 63%,
+                #1e1d3c 82%,
+                #141329 100%
+            );
+    }
+
     /* ---- Panel: garis emas ganda dan berlian sudut -------------------- */
 
     .hd-panel {

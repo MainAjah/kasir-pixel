@@ -1,5 +1,192 @@
 # PROGRESS
 
+## Tahap HD-2D B2b: Adegan senja sehabis hujan yang hidup (30 Nov 2026)
+
+Status: **disetujui pemilik (30 Nov 2026), belum di-commit.** B2 juga belum di-commit (pemilik belum meminta). Usulan perbaikan kontras panel B1 belum disetujui. Hanya modul adegan `resources/js/hd2d/scene/`, lab `/hd2d-scene-lab`, kelas latar cadangan di `hd2d.css`, `scene-backdrop.tsx` (bawaan mutu kini otomatis), dan `CREDITS.md` yang berubah. Halaman kasir, Beranda, dan tahap lain tidak disentuh. Higgsfield tidak dipanggil.
+
+### Keputusan pemilik (30 Nov 2026)
+
+- **Greepy** (`public/assets/hd2d/char/greepy.png`):
+  - gambar pemilik sendiri atau berlisensi, menurut pemilik, dicatat di CREDITS.md. Sebelumnya saya melaporkan kemiripannya dengan karakter game komersial.
+  - Semua gerak dibuat dari transformasi satu bingkai.
+  - Dipakai salinan kecil 40×41 px; berkas asli 4,1 MB tidak dimuat dan **tidak di-commit**.
+- **Tanpa tombol di halaman kasir:** tidak ada tombol Efek Tinggi/Ringan, tidak ada tombol Suara, tidak ada audio apa pun. Mutu diatur otomatis. Tombol mutu, tingkat, dan hujan hanya ada di lab.
+- **Revisi aturan kredit Higgsfield** (menggantikan batas 15/8 kredit):
+  - batas proyek ini 300 kredit (saldo ±987 dibagi 3 proyek);
+  - quality xhigh boleh; resolusi 2k untuk aset biasa dan 4k untuk gambar utama (layar judul, latar);
+  - 3–4 varian per prompt; quality max hanya untuk gambar kunci;
+  - tetap wajib `estimate_image_cost`, total perkiraan, dan persetujuan; tidak ada generate ulang otomatis;
+  - hasil dirapikan dengan nearest dan kuantisasi palet;
+  - kredit hanya dipakai di tahap aset yang diminta eksplisit. B2b dan B4 tidak memanggil Higgsfield.
+
+### Pemeriksaan greepy (dilaporkan sebelum dipakai)
+
+- **Berkas:** 2048×2048 RGBA, **satu bingkai** (bukan lembar animasi). Konten 1654×1677 px, menghadap depan agak miring. Alpha hampir biner.
+- **Animasi:** tidak ada animasi lari, duduk, kibas, atau putar.
+- **Piksel seni:** tidak seragam (blok 1–13 px).
+- **Skala yang dipilih:** diperkecil nearest ke **40×41 px = 1,25 × 1,28 satuan, 32 texel per satuan**, sama dengan properti; kira-kira setengah tinggi zombie.
+
+### Yang sudah selesai
+
+1. **Langit** (`palette.ts`, `shaders.ts`, `build.ts`):
+   - gradasi indigo-teal → ungu → merah muda → cakrawala oranye, yang bergeser sangat pelan ke merah muda (periode 140 detik);
+   - dua lapis awan piksel dari kode (`cloudStripMatrix`, bisa diulang) bergerak sangat pelan dengan tepi bawah oranye senja; lapis dekat sesekali menutup bulan;
+   - bintang tetap berkelip;
+   - cahaya langit biru-ungu dan grading memberi sisi gelap nuansa dingin, kontras dengan lentera oranye. Zombie dan lapak tetap terang.
+2. **Jalan basah:**
+   - batu lebih gelap kebiruan; kilau Phong hanya di texel tepi batu (`edgeMask` dari tekstur jalan), jadi kilaunya tetap berpiksel;
+   - garis kilau "tumpah" ber-dither memanjang ke arah kamera di bawah kedua lampu jalan, lentera dinding, dan lentera lapak, ikut berkedip bersama lampunya.
+3. **Genangan** (`water.ts`, `puddles.ts`):
+   - 4 genangan: depan lapak, bawah lampu kiri, sisi kiri, lantai depan kanan; tidak ada yang di bawah panel kasir pada 1366×768 (dites);
+   - bentuknya elips bergelombang dikurangi tinggi batu, sehingga tepinya mengikuti cekungan;
+   - **cara pantulan:** kamera cermin merender lapisan 0 ke buffer ¼ layar (NearestFilter, HalfFloat), **paling sering tiap 3 bingkai (±10 Hz)**. Buffer dibaca per texel dunia, ditambah warna langit menurut sudut pantul (seperti Fresnel). Jalan, genangan, hujan, dan partikel ada di lapisan 1 dan tidak ikut terpantul;
+   - riak lingkaran dihitung di shader dari 16 titik jatuh terakhir, dikunci ke grid 32 texel per satuan.
+4. **Hujan** (`weather.ts`):
+   - gerimis garis 1 piksel dalam satu draw call, posisi dihitung di shader. Tiga tingkat: Mati 0, **Ringan 240 (bawaan)**, Normal 480;
+   - percikan 2 piksel (70% di genangan dengan riak);
+   - tetesan lambat dari tepi kanopi, lisplang atap, dan kepala lampu. Tetesan kanopi dimajukan ke arah kamera (`towardCamera`) supaya jatuh ke genangan depan lapak;
+   - titik air bercahaya di sekitar halo dan jendela; kunang-kunang dikurangi dari 38 ke 16.
+5. **Greepy** (`critter.ts`):
+   - **jalur:** angka delapan di sisi kiri (mengitari lampu kiri dan area dekat tong), tidak melewati lapak, zombie, tiang lampu, atau bangku, dan tidak masuk celah tengah antarpanel (dites);
+   - **state:** lari (memantul, condong), diam, duduk (memipih), kejar kunang-kunang (lompat lebih tinggi mengikuti kunang-kunang yang lalu terbang menghilang), lompat, kibas sesudah keluar genangan, senang;
+   - di genangan memercik (riak dan percikan) dan pantulannya ikut terlihat;
+   - `reactToCheckout()` membuatnya melompat dua kali sambil berputar, dipicu tombol "Greepy senang" di lab;
+   - bayangan lembut berupa bayangan kontak yang mengecil saat melompat; urutan kedalaman benar terhadap tiang lampu, bangku, dan tong;
+   - saat gerak dikurangi: duduk diam di satu tempat.
+6. **Mutu otomatis** (`quality.ts`, memakai `FrameStats` dan ambang `GOVERNOR` dari perf.ts):
+   - urutan turun: 1 riak dan percikan mati → 2 genangan gelap berkilau statis → 3 hujan separuh → 4 post-processing dan bayangan mati → latar cadangan;
+   - histeresis: naik hanya sesudah 30 detik ringan, dan **terkunci** bila turun lagi dalam 60 detik sesudah naik.
+7. **Lain-lain:**
+   - fasad digabung per bahan (`mergeGeometries`), dari ±45 menjadi ±9 draw call;
+   - latar cadangan CSS memakai gradasi langit baru;
+   - lab: mutu Otomatis/Tinggi/Ringan, tingkat paksa 0–4, gerimis Mati/Ringan/Normal, "Greepy senang", dan HUD (tingkat, hujan, riak hidup, state greepy).
+
+### Pemeriksaan
+
+- **Vitest:** 377 tes lulus, termasuk 24 tes baru `hd2d/scene/b2b.test.ts`:
+  - langit dan latar cadangan, peta kilau, garis kilau;
+  - genangan di luar panel, bentuk mengikuti batu, cek basah, buffer riak;
+  - hujan, tetesan ke genangan, `towardCamera`;
+  - jalur dan perilaku greepy (memercik, kibas, senang, duduk saat gerak dikurangi);
+  - tangga mutu (urutan, kecepatan turun, histeresis, kunci, cadangan).
+- **Pest:** 437 lulus. **Lain-lain:** `tsc` bersih, Pint lulus. Lint hanya dua peringatan lama di `docs/referensi-karakter/alat/`.
+- **Browser (Playwright, Intel UHD lewat ANGLE D3D11), konsol bersih:**
+
+| Tingkat | Draw call | CPU p50 / p90 | Catatan |
+| --- | --- | --- | --- |
+| 0 (penuh) | 86, dan ±122 pada bingkai pantulan | 1,1–1,5 / 2,3 ms | |
+| 2 | 85 | 1,2 / 1,9 ms | |
+| 4 | 67 | 1,0 / 1,3 ms | |
+
+  - FPS ±27 (batas loop 30), sesuai sasaran (< 200 draw call, CPU p50 < 3 ms);
+  - pasang/lepas 20× dua putaran: sisa 0 geometri dan 0 tekstur, heap ±45 MB stabil;
+  - gerak dikurangi: hujan 0, riak 0, greepy duduk, awan diam;
+  - latar cadangan bergradasi langit baru tampil.
+- **Kontras teks panel di atas latar baru** (diukur dari piksel nyata di bawah area panel, 1366×768 dan 1920×1080):
+  - **dialog kiri bawah:** semua warna teks ≥ 4,56:1 (galat 4,56; krem 10,7; emas 7,6);
+  - **panel kanan:** piksel paling terang adalah inti halo lampu kanan setelah bloom (putih). Di bagian atas gradasi panel (rgb 26,28,56 pada 0,86), **teks merah galat hanya 3,75:1**; krem 8,8, sekunder 4,85, emas 6,3, hijau 6,3. Di warna dasar panel, merah 4,61:1.
+  - Tes kontras B1 tetap lulus karena hanya memakai warna dasar panel. Halo putih ini sudah ada sejak B2.
+  - **Usulan (perlu izin karena menyentuh CSS panel B1):** pekatkan gradasi atas panel, misalnya rgb(18 19 40 / 0.92). Tes B1 juga diperketat agar memakai warna gradasi atas.
+
+### Batasan
+
+- Pantulan diperbarui ±10 Hz, sehingga pantulan greepy dan riak di buffer sedikit tertinggal dari gerak aslinya (riak di shader tetap tiap bingkai).
+- Greepy tidak memakai peta bayangan lampu, hanya bayangan kontak, supaya peta bayangan tidak digambar ulang tiap bingkai.
+- Awan dan bulan hanya terlihat di langit kiri dan kanan bangunan.
+- Waktu GPU belum terukur. Angka resmi tetap dari laptop pemilik.
+
+### Saran untuk tahap berikutnya
+
+- Sesuai urutan pemilik: **Tahap 11B–11E (REST API)**, lalu B3–B6. Sonnet, upaya sedang.
+- Bila disetujui: perbaikan kontras panel B1 (perubahan kecil CSS dan tes).
+
+---
+
+## Tahap HD-2D B2: Modul HD2DScene, adegan luar ruangan saat senja (27 Nov 2026)
+
+Status: **selesai, menunggu persetujuan pemilik, belum di-commit.** Halaman kasir, Beranda, dan lab lama tidak disentuh. Tidak ada kredit Higgsfield yang terpakai.
+
+### Yang sudah selesai
+
+- **Modul `resources/js/hd2d/scene/`** (semua berkas baru, three@0.187.0 yang sudah terpasang, tanpa paket tambahan):
+  - **`hd2d-scene.ts` (kelas `HD2DScene`):**
+    - API: `create(host)`, `resize`, `setQuality('tinggi'|'ringan'|'otomatis')`, `setPostSwitches`, `setFrozen`, `flash()` (kilatan transaksi untuk B4), `getStats()`, `dispose()`. `dispose()` mengembalikan sisa geometri dan tekstur di GPU.
+    - Adegan hanya menampilkan; tidak membaca atau menulis data.
+  - **`assets.ts`:** objek `TEXTURES`/`SPRITES` yang menunjuk ke PNG Tahap A. Tiap slot punya cadangan piksel dari kode bila berkasnya gagal dimuat.
+  - **`layout.ts`:** tata letak murni (fasad, meja, zombie, lampu, properti, kamera) dan proyeksi untuk tes.
+  - **`post.ts`:** pass dari `three/addons`, berurutan RenderPass → clamp → UnrealBloomPass → tilt-shift horizontal dan vertikal → grading → OutputPass (ACES Filmic).
+  - **`shaders.ts`:** clamp, grading (saturasi, split-toning senja, vinyet, kilatan, grain), langit bergradasi dengan dither 4×4, bintang, dan kunang-kunang.
+  - **Lain-lain:** `build.ts` (pembangun objek dan `Bag` untuk dispose), `pixel-art.ts` (bulan sabit, isi etalase, siluet kota jauh dari kode), `logic.ts` (fungsi murni), `support.ts` (cek WebGL2 sebelum three dimuat).
+- **Isi adegan:**
+  - **Fasad:** dua badan bangunan. Sayap toko sedikit mundur sehingga sisi bangunan utama terlihat. Bertekstur plester + balok, atap genteng, alas papan kayu.
+  - **Pintu, jendela, papan nama:** pintu kayu berbingkai. Jendela menyala memakai `MeshBasicMaterial` dengan warna di atas 1,0 (bukan emissive). Etalase berisi rak botol. Papan nama ramuan tergantung.
+  - **Jalan dan meja lapak:**
+    - jalan berbatu;
+    - meja lapak dua lapis: palang belakang, botol, dan peti di lapisan belakang, kanopi dan badan meja di depan;
+    - zombie (gambar pemilik, gerak "diam" 2 bingkai yang ada, tidak digambar ulang) berdiri di antaranya, diterangi lentera lapak.
+  - **Cahaya:**
+    - dua lampu jalan dengan `PointLight` oranye yang berkedip dan berbayangan, plus halo;
+    - lentera dinding yang memakai kepala lentera dari sprite lampu jalan (bukan gambar baru).
+  - **Properti:** tong, peti, tanaman, karung, bangku, semak, dan pohon sebagai sprite (`alphaTest` 0,5), dengan bayangan kontak.
+  - **Langit:** senja bergradasi dengan bintang, bulan sabit, siluet kota dan kastel, kabut tipis, dan kunang-kunang.
+  - **Kamera:** FOV 30, sudut tiga perempat sedikit di atas, parallax halus mengikuti kursor.
+- **Aturan pemilik yang diterapkan:**
+  - pass clamp sebelum bloom;
+  - tilt-shift berfokus pada permukaan meja lapak, dihitung tiap bingkai dari proyeksi kamera;
+  - pixelRatio paling besar 1,5;
+  - `dispose()` lengkap;
+  - cadangan gradien gelap bila WebGL2 tidak ada, three gagal dimuat, konteks hilang, atau terlalu lambat (mode otomatis);
+  - `prefers-reduced-motion` mematikan parallax, kedip lampu, kunang-kunang, napas zombie, kelip bintang, dan grain bergerak;
+  - loop 30 FPS yang ada (`startLoop`) berhenti saat tab tersembunyi; render juga berhenti saat adegan tidak terlihat (IntersectionObserver).
+- **Dipakai ulang dari a3 dan diorama:** `FrameStats`/`PerfGovernor` (`perf.ts`), `startLoop`, pemuat dan gerak karakter pemilik (`reference-loader`, `transformFrame`, `motionFrame`, `frameAt`), serta pola dispose dan uji pasang/lepas.
+- **Komponen React `components/hd2d/scene-backdrop.tsx`:** latar penuh. three dimuat dengan `import()` hanya bila WebGL2 tersedia. Komponen ini disembunyikan dari pembaca layar dan tidak menangkap klik.
+- **Lab `/hd2d-scene-lab`** (`pages/hd2d-scene-lab.tsx`, hanya admin):
+  - kendali: mutu Tinggi/Ringan/Otomatis, sakelar tiap pass, bekukan waktu, kilatan transaksi, latar cadangan, panel kasir contoh, uji pasang/lepas 20×;
+  - HUD beban;
+  - alamat `?bersih=1`, `?mutu=`, `?beku=1`, `?cadangan=1`, `?kasir=1`.
+- **Perubahan kecil pada berkas lama:**
+  - `routes/web.php`: satu rute lab di grup admin;
+  - `resources/css/hd2d.css` (milik B1): kelas `.hd-latar-cadangan`.
+
+### Keputusan teknis yang perlu diketahui pemilik
+
+- **`PCFSoftShadowMap` sudah dihapus di three 0.187** (otomatis diganti dengan peringatan). Bayangan lembut dibuat dengan `PCFShadowMap` + `shadow.radius`.
+- **`customDepthMaterial` tidak perlu dipasang manual:** three 0.187 otomatis memakai `map` + `alphaTest` material untuk peta bayangan, termasuk lampu titik. Bayangan tetap mengikuti bentuk sprite.
+- **Pass clamp memakai cek bit (`floatBitsToUint`), bukan `isnan()`.** Kompiler shader D3D (ANGLE di Windows) memberi peringatan bahwa `isnan()` boleh dibuang.
+- **Peta bayangan tidak digambar tiap bingkai.** Bendanya diam, jadi bayangan hanya diperbarui saat awal, saat ganti mutu, dan saat bingkai napas zombie berganti. Hasilnya, draw call turun dari 223 ke 109 dan CPU p50 dari 3,5 ke 1,4 ms.
+- **Tekstur:** diperbesar nearest, sehingga piksel tetap tajam. Permukaan berulang (jalan, dinding, atap) memakai mipmap saat mengecil agar jalan jauh tidak berkilau.
+- **Zombie diperbesar 1,9× dan berdiri di pijakan 0,3** supaya kepala dan bahunya tampil di antara meja dan kanopi. Akibatnya pikselnya lebih besar daripada piksel properti (perlu dinilai pemilik).
+
+### Pemeriksaan
+
+- **Vitest:** 353 tes lulus, termasuk 17 tes baru `hd2d/scene/scene.test.ts`:
+  - aset: berkas ada dan ukurannya cocok, cadangan dari kode;
+  - tata letak: zombie di antara lapisan meja, lampu, adegan terlihat di 16:9, 4:3, dan 16:10;
+  - logika: pixelRatio ≤ 1,5, mode Ringan, gerak dikurangi, kedip lampu, garis fokus, pegas, kilatan;
+  - gambar piksel dari kode, dan shader.
+- **Pest:** 437 tes lulus, termasuk `Hd2dSceneLabTest` (admin bisa membuka; kasir dan bendahara ditolak; tamu diarahkan ke login).
+- **Lain-lain:** `tsc` bersih, Pint lulus, `npm run build` berhasil. Potongan `hd2d-scene` 23,9 KB (gzip 9,3 KB); three memakai potongan bersama.
+- **Lint:** dua peringatan lama di `docs/referensi-karakter/alat/`.
+- **Browser (Playwright, Intel UHD Graphics lewat ANGLE D3D11), 1366×768 dan 1920×1080:**
+  - konsol bersih;
+  - Tinggi: ±27,5 FPS (batas loop 30), CPU p50/p90 1,4/2,0 ms, ±109 draw call, ±1.500 segitiga;
+  - Ringan: CPU 1,0/1,3 ms, 91 draw call;
+  - pasang/lepas 20× tiga putaran: sisa 0 geometri dan 0 tekstur; heap JS naik-turun 30–50 MB, tidak terus naik;
+  - latar cadangan, konteks hilang (`WEBGL_lose_context`), dan gerak dikurangi: berfungsi.
+
+### Batasan
+
+- Waktu GPU belum diukur, karena pengukur GPU a3 bersifat privat di `webgl-view`. Angka resmi tetap dari pemilik di perangkatnya.
+- Draw call ±91–109 berasal dari banyak kotak kecil fasad (bingkai, kusen, tiang). Kotak-kotak itu bisa digabung bila perlu.
+- Puncak atap terpotong bingkai kamera, dan langit hanya terlihat di kiri dan kanan bangunan.
+- Tombol Efek Tinggi/Ringan baru ada di lab. Pemakaiannya di halaman kasir menunggu keputusan pemilik; tombol Suara tidak relevan untuk B2.
+
+### Saran untuk tahap berikutnya
+
+- Sesuai urutan pemilik: **Tahap 11B–11E (REST API)** dulu, sebelum B3–B6. Sonnet, upaya sedang; Opus bila logika checkout atau stok bermasalah.
+
+---
+
 ## Tahap HD-2D B1: Token desain dan komponen dasar (27 Nov 2026)
 
 Status: **disetujui pemilik dan di-commit (`5c7f494`), lalu di-push bersama catatan ini ke `origin/feature/hd2d-ui`.** Cabang ini juga sudah di-push sebelum B1 sebagai cadangan, atas permintaan pemilik.

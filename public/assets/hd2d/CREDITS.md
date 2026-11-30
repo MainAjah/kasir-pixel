@@ -26,3 +26,11 @@ Keempat tekstur bisa diulang tanpa sambungan dan sudah diuji dengan susunan 3×3
 Prompt lengkap tiap aset ada di `docs/hd2d-prompts.txt`. Berkas mentah beresolusi besar tidak disimpan di repo.
 
 Karakter penjaga toko (zombie) **bukan** buatan Higgsfield. Itu karakter gambar pemilik di `resources/js/diorama/sprites/referensi/`.
+
+## Greepy (Tahap B2b, 30 November 2026)
+
+`char/greepy-40.png` (40×41 px) adalah salinan kecil dari `char/greepy.png` (2048×2048, satu bingkai) milik pemilik proyek. Pada 30 November 2026 pemilik menyatakan gambar ini buatannya sendiri atau berlisensi untuk dipakai di proyek ini. Gambar ini bukan buatan Higgsfield.
+
+- **Pasca-proses:** konten diperkecil nearest ke 40×41 px (faktor ±41,35, piksel tengah tiap blok) dan alpha dibuat biner (ambang 128). Hasilnya 32 texel per satuan dunia, sama dengan properti.
+- **Isi gambar:** tidak digambar ulang, warnanya tidak diubah, dan tidak ada bingkai baru. Semua gerak di adegan dibuat dari transformasi bingkai yang sama.
+- **Berkas asli:** `char/greepy.png` (4,1 MB) tidak dimuat di halaman dan tidak di-commit.

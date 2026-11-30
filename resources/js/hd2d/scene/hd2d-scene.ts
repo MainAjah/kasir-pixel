@@ -1,0 +1,1122 @@
+/**
+ * HD2DScene (Tahap B2): adegan luar ruangan saat senja sebagai latar penuh
+ * di belakang antarmuka kasir. Fasad toko HD-2D di belakang, meja lapak dengan
+ * zombie (gambar pemilik) di depannya, jalan berbatu, dua lampu jalan, langit
+ * senja dengan bintang dan bulan sabit, kota jauh, kabut tipis, kunang-kunang.
+ *
+ * - Benda bercahaya (jendela, halo lampu, bulan) memakai MeshBasicMaterial
+ *   dengan warna di atas 1,0, bukan emissive.
+ * - Post-processing dari three/addons (post.ts): clamp → bloom → tilt-shift
+ *   berfokus di meja lapak → grading → OutputPass (ACES Filmic).
+ * - pixelRatio paling besar 1,5; loop 30 FPS yang ada (startLoop), berhenti
+ *   saat tab tersembunyi atau adegan tidak terlihat.
+ * - Mutu Ringan: tanpa post-processing dan tanpa bayangan.
+ * - prefers-reduced-motion: tanpa parallax, kedip lampu, kunang-kunang,
+ *   napas zombie, kelip bintang, dan grain bergerak.
+ * - dispose() membuang semua geometri, material, tekstur, target render, dan
+ *   konteks WebGL; mengembalikan sisa memori GPU (harus 0).
+ *
+ * Adegan hanya menampilkan; tidak membaca atau menulis data.
+ */
+import {
+    ACESFilmicToneMapping,
+    Color,
+    DirectionalLight,
+    DoubleSide,
+    Fog,
+    HemisphereLight,
+    Mesh,
+    MeshLambertMaterial,
+    PCFShadowMap,
+    PerspectiveCamera,
+    PlaneGeometry,
+    PointLight,
+    SRGBColorSpace,
+    Scene,
+    Vector3,
+    WebGLRenderer,
+} from 'three';
+import type {
+    Group,
+    MeshBasicMaterial,
+    Points,
+    ShaderMaterial,
+    SphereGeometry,
+    Texture,
+} from 'three';
+import { startLoop } from '@/diorama/engine/loop';
+import type { LoopHandle } from '@/diorama/engine/loop';
+import { FRAME_COUNT, frameAt } from '@/diorama/sprites/customer-sprite';
+import {
+    loadReferences,
+    referenceMatrix,
+} from '@/diorama/sprites/reference-loader';
+import {
+    motionFrame,
+    referenceByKey,
+    referenceFrameSize,
+    transformFrame,
+} from '@/diorama/sprites/reference-sprite';
+import { FrameStats } from '@/diorama/three/perf';
+import {
+    Bag,
+    buildClouds,
+    buildContactShadow,
+    buildFacade,
+    buildFireflies,
+    buildGround,
+    buildCroppedSprite,
+    buildHalo,
+    buildLayeredSprite,
+    buildMoon,
+    buildSky,
+    buildSpill,
+    buildSprite,
+    buildStars,
+    buildTown,
+    imageLuminance,
+    loadAssets,
+    loadCritterTexture,
+    matrixCanvas,
+    pixelTexture,
+    softDotTexture,
+} from './build';
+import type { Luminance, SkyLayer } from './build';
+import {
+    CAMERA,
+    FACADE,
+    LAMPS,
+    LAMP_BULB_PX,
+    LAYER_NO_REFLECTION,
+    LANTERN_ROWS,
+    PROPS,
+    STALL,
+    STALL_BACK_BAND,
+    STALL_BACK_DEPTH,
+    STALL_LIGHT,
+    TEXELS_PER_UNIT,
+    WALL_LANTERN_SCALE,
+    ZOMBIE,
+    bulbPosition,
+    focusPoint,
+} from './layout';
+import {
+    approach,
+    cappedPixelRatio,
+    flashLevel,
+    focusLine,
+    horizonDrift,
+    lampFlicker,
+    motionSettings,
+    parallaxTarget,
+} from './logic';
+import type { MotionSettings, QualityMode, RainLevel } from './logic';
+import { AMBIENT, FOG, HORIZON_DRIFT_PERIOD, SKY, SPILL } from './palette';
+import { Critter, CRITTER_PX } from './critter';
+import type { CritterState } from './critter';
+import { ALL_POST, HdPost } from './post';
+import type { PostSwitches } from './post';
+import { Puddles } from './puddles';
+import { MAX_TIER, QualityLadder, tierSettings } from './quality';
+import type { QualityTier } from './quality';
+import { wetPoints } from './water';
+import { Weather } from './weather';
+
+export type FallbackReason = 'tidak-didukung' | 'gagal' | 'hilang' | 'lambat';
+
+export type HD2DSceneOptions = {
+    /**
+     * Mutu: otomatis (bawaan untuk halaman kasir, tanpa tombol), atau dipaksa
+     * Tinggi (tingkat 0) / Ringan (tingkat 4) untuk pengujian di lab.
+     */
+    quality?: QualityMode;
+    /** Tingkat gerimis (Tahap B2b), bawaan Ringan. */
+    rain?: RainLevel;
+    post?: PostSwitches;
+    /** Dipanggil bila adegan tidak bisa lanjut; pemakai menampilkan latar cadangan. */
+    onFallback?: (reason: FallbackReason) => void;
+    onQualityChange?: (tier: QualityTier) => void;
+};
+
+export type HD2DStats = {
+    fps: number;
+    cpuP50: number;
+    cpuP90: number;
+    drawCalls: number;
+    triangles: number;
+    geometries: number;
+    textures: number;
+    pixelRatio: number;
+    width: number;
+    height: number;
+    /** Tingkat mutu 0 (penuh) … 4 (tanpa post-processing). */
+    tier: QualityTier;
+    qualityMode: QualityMode;
+    /** Mutu otomatis terkunci (sempat berayun). */
+    locked: boolean;
+    rain: RainLevel;
+    rainStreaks: number;
+    ripples: number;
+    critter: CritterState | null;
+    reducedMotion: boolean;
+    missingAssets: string[];
+};
+
+/** Warna lampu minyak (linear) dan kekuatannya (candela, redaman fisik). */
+const LAMP_COLOR = new Color('#ffad5e');
+const LAMP_INTENSITY = 26;
+const LANTERN_INTENSITY = 5;
+/** Cahaya lapak: cukup untuk membaca wajah zombie, tanpa bayangan. */
+const STALL_LIGHT_INTENSITY = 9;
+/** Halo lampu: di atas 1,0 agar bloom menangkapnya, tetapi tidak sampai putih. */
+const HALO_COLOR = new Color(1.25, 0.72, 0.28);
+const LAMP_HALO_SIZE = 1.5;
+const LANTERN_HALO_SIZE = 0.9;
+/** Kekuatan kilatan transaksi di grading (dikurangi saat gerak dikurangi). */
+const FLASH_STRENGTH = 0.32;
+
+type Lamp = {
+    light: PointLight;
+    halo: Mesh<PlaneGeometry, MeshBasicMaterial>;
+    /** Kekuatan dasar sebelum kedip. */
+    base: number;
+    seed: number;
+    castShadow: boolean;
+};
+
+export class HD2DScene {
+    private readonly renderer: WebGLRenderer;
+    private readonly canvas: HTMLCanvasElement;
+    private readonly scene = new Scene();
+    private readonly camera: PerspectiveCamera;
+    private readonly post: HdPost;
+    private readonly bag = new Bag();
+    private readonly lamps: Lamp[] = [];
+    private readonly extraLights: PointLight[] = [];
+    private readonly spills: {
+        mesh: Mesh<PlaneGeometry, MeshBasicMaterial>;
+        lamp: Lamp | null;
+    }[] = [];
+    /** Kecerahan tekstur batu: peta kilau jalan dan bentuk genangan. */
+    private cobble: Luminance | null = null;
+    private puddles: Puddles | null = null;
+    private weather: Weather | null = null;
+    private readonly billboards: Mesh[] = [];
+    private readonly stats = new FrameStats();
+    private ladder = new QualityLadder(0);
+    private ladderLocked = false;
+    private readonly focus = new Vector3(...focusPoint());
+    private readonly baseCamera = new Vector3(...CAMERA.position);
+    private readonly baseTarget = new Vector3(...CAMERA.target);
+    private readonly offset = { x: 0, y: 0 };
+    private readonly pointer = { x: 0, y: 0 };
+    private readonly cleanups: (() => void)[] = [];
+
+    private loop: LoopHandle | null = null;
+    private stars: SkyLayer<{
+        points: Points;
+        material: ShaderMaterial;
+    }> | null = null;
+    private moon: SkyLayer<{ group: Group }> | null = null;
+    private sky: Mesh<SphereGeometry, ShaderMaterial> | null = null;
+    private clouds: SkyLayer<{
+        group: Group;
+        update: (dt: number) => void;
+    }> | null = null;
+    private fireflies: { points: Points; material: ShaderMaterial } | null =
+        null;
+    private zombie: Mesh | null = null;
+    private zombieFrames: Texture[] = [];
+    private missing: string[] = [];
+    private readonly critter = new Critter(5);
+    private critterMesh: Mesh<PlaneGeometry, MeshLambertMaterial> | null = null;
+    private critterShadow: Mesh<PlaneGeometry, MeshBasicMaterial> | null = null;
+    private lure: Mesh<PlaneGeometry, MeshBasicMaterial> | null = null;
+    private critterState: CritterState | null = null;
+
+    private qualityMode: QualityMode;
+    /** Tingkat mutu yang berlaku (0 penuh … 4 tanpa post-processing). */
+    private tier: QualityTier = 0;
+    /** Tingkat dipaksa dari lab (null = ikut mode). */
+    private forcedTier: QualityTier | null = null;
+    private rainLevel: RainLevel;
+    private switches: PostSwitches;
+    private reducedMotion = false;
+    private finePointer = true;
+    private motion: MotionSettings = motionSettings(false);
+    private visible = true;
+    private lost = false;
+    private frozen = false;
+    /** Peta bayangan perlu digambar ulang (benda diam: tidak tiap bingkai). */
+    private shadowsDirty = true;
+    private disposed = false;
+    private time = 0;
+    private flashAt = -Infinity;
+    private lastFrameAt = 0;
+    private lastGovernorAt = 0;
+    private width = 1;
+    private height = 1;
+    private pixelRatio = 1;
+
+    private constructor(
+        renderer: WebGLRenderer,
+        private readonly options: HD2DSceneOptions,
+    ) {
+        this.renderer = renderer;
+        this.canvas = renderer.domElement;
+        this.qualityMode = options.quality ?? 'otomatis';
+        this.tier = this.qualityMode === 'ringan' ? MAX_TIER : 0;
+        this.rainLevel = options.rain ?? 'ringan';
+        this.switches = { ...(options.post ?? ALL_POST) };
+        this.camera = new PerspectiveCamera(
+            CAMERA.fov,
+            1,
+            CAMERA.near,
+            CAMERA.far,
+        );
+        this.camera.position.copy(this.baseCamera);
+        this.camera.lookAt(this.baseTarget);
+        // Kamera utama melihat semua; kamera pantulan hanya lapisan 0.
+        this.camera.layers.enable(LAYER_NO_REFLECTION);
+        this.post = new HdPost(renderer, this.scene, this.camera);
+        this.post.setSwitches(this.switches);
+    }
+
+    /**
+     * Membuat adegan di dalam `host`. Melempar galat bila WebGL2 tidak bisa
+     * dibuat; pemakai lalu menampilkan latar cadangan.
+     */
+    static async create(
+        host: HTMLElement,
+        options: HD2DSceneOptions = {},
+    ): Promise<HD2DScene> {
+        const renderer = new WebGLRenderer({
+            antialias: false,
+            alpha: false,
+            powerPreference: 'default',
+            failIfMajorPerformanceCaveat: true,
+        });
+        renderer.outputColorSpace = SRGBColorSpace;
+        renderer.toneMapping = ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.0;
+        renderer.shadowMap.enabled = true;
+        // PCFSoftShadowMap sudah dihapus di three 0.187; PCF + shadow.radius = lembut.
+        renderer.shadowMap.type = PCFShadowMap;
+        // Hampir semua benda diam: peta bayangan digambar ulang hanya bila perlu
+        // (awal, ganti mutu, bingkai napas zombie), bukan 6 sisi × 2 lampu tiap bingkai.
+        renderer.shadowMap.autoUpdate = false;
+        renderer.info.autoReset = false;
+
+        const scene = new HD2DScene(renderer, options);
+
+        try {
+            await scene.build();
+        } catch (error) {
+            scene.dispose();
+            throw error;
+        }
+
+        if (scene.disposed) {
+            return scene;
+        }
+
+        scene.attach(host);
+
+        return scene;
+    }
+
+    // ---- Membangun adegan ------------------------------------------------------
+
+    private async build(): Promise<void> {
+        const anisotropy = Math.min(
+            4,
+            this.renderer.capabilities.getMaxAnisotropy(),
+        );
+        const [assets] = await Promise.all([
+            loadAssets(this.bag, anisotropy),
+            loadReferences().catch(() => undefined),
+        ]);
+        this.missing = assets.missing;
+        const dot = softDotTexture(this.bag);
+        const scene = this.scene;
+
+        scene.background = new Color(SKY.top);
+        scene.fog = new Fog(FOG.color, FOG.near, FOG.far);
+
+        this.sky = buildSky(this.bag);
+        scene.add(this.sky);
+        scene.add(buildTown(this.bag));
+        this.moon = buildMoon(dot, this.bag);
+        scene.add(this.moon.group);
+        this.stars = buildStars(this.bag);
+        scene.add(this.stars.points);
+        this.clouds = buildClouds(this.bag);
+        scene.add(this.clouds.group);
+
+        // Jalan basah: kilau Phong hanya di texel tepi batu.
+        this.cobble = imageLuminance(assets.textures.jalan);
+        const ground = buildGround(
+            assets.textures.jalan,
+            this.cobble,
+            this.bag,
+        );
+        ground.layers.set(LAYER_NO_REFLECTION);
+        scene.add(ground);
+
+        // Genangan yang memantulkan langit, lampu, jendela, lapak, dan zombie.
+        this.puddles = new Puddles(this.cobble, this.bag);
+
+        for (const mesh of this.puddles.meshes) {
+            mesh.layers.set(LAYER_NO_REFLECTION);
+            scene.add(mesh);
+        }
+        const facade = buildFacade(assets.textures, this.bag);
+        scene.add(facade.group);
+
+        // Sehabis hujan: cahaya langit biru-ungu di sisi gelap, kontras dengan
+        // kolam cahaya lentera oranye. Cukup terang agar zombie tetap terbaca.
+        scene.add(
+            new HemisphereLight(AMBIENT.sky, AMBIENT.ground, AMBIENT.intensity),
+        );
+        const fill = new DirectionalLight(AMBIENT.fill, AMBIENT.fillIntensity);
+        fill.position.set(8, 12, 20);
+        scene.add(fill);
+
+        // Meja lapak dua lapis: zombie berdiri di antara palang belakang dan meja.
+        const stall = buildLayeredSprite(
+            assets.sprites[STALL.key],
+            STALL,
+            STALL_BACK_BAND,
+            STALL_BACK_DEPTH,
+            this.baseCamera,
+            this.bag,
+        );
+        this.addBillboard(stall.front, dot, true);
+        this.addBillboard(stall.back, dot, false);
+
+        // Sprite properti dan lampu jalan.
+        for (const placement of PROPS) {
+            this.addBillboard(
+                buildSprite(assets.sprites[placement.key], placement, this.bag),
+                dot,
+                placement.y === undefined,
+            );
+        }
+
+        for (const lamp of LAMPS) {
+            this.addBillboard(
+                buildSprite(assets.sprites[lamp.key], lamp, this.bag),
+                dot,
+                true,
+            );
+            const [x, y, z] = bulbPosition(lamp);
+            const light = new PointLight(LAMP_COLOR, LAMP_INTENSITY, 0, 2);
+            light.position.set(x, y, z + 0.25);
+            light.shadow.mapSize.set(512, 512);
+            light.shadow.bias = -0.004;
+            light.shadow.normalBias = 0.03;
+            light.shadow.radius = 4;
+            light.shadow.camera.near = 0.3;
+            light.shadow.camera.far = 30;
+            const halo = buildHalo(LAMP_HALO_SIZE, HALO_COLOR, dot, this.bag);
+            halo.position.set(x, y, z + 0.3);
+            scene.add(light, halo);
+            this.billboards.push(halo);
+            this.lamps.push({
+                light,
+                halo,
+                base: LAMP_INTENSITY,
+                seed: lamp.seed,
+                castShadow: lamp.castShadow,
+            });
+        }
+
+        // Lentera dinding di samping pintu: kepala lentera lampu jalan, cahaya
+        // kecil tanpa bayangan. Bola lampunya tepat di posisi cahaya.
+        const lanternBody = buildCroppedSprite(
+            assets.sprites.lampuJalan,
+            'lampuJalan',
+            LANTERN_ROWS,
+            WALL_LANTERN_SCALE,
+            facade.lantern
+                .clone()
+                .setY(
+                    facade.lantern.y +
+                        ((LAMP_BULB_PX[1] -
+                            (LANTERN_ROWS[0] + LANTERN_ROWS[1]) / 2) /
+                            TEXELS_PER_UNIT) *
+                            WALL_LANTERN_SCALE,
+                ),
+            this.bag,
+        );
+        scene.add(lanternBody);
+        this.billboards.push(lanternBody);
+        const lantern = new PointLight(LAMP_COLOR, LANTERN_INTENSITY, 0, 2);
+        lantern.position.copy(facade.lantern).setZ(facade.lantern.z + 0.2);
+        const lanternHalo = buildHalo(
+            LANTERN_HALO_SIZE,
+            HALO_COLOR,
+            dot,
+            this.bag,
+        );
+        lanternHalo.position.copy(facade.lantern);
+        scene.add(lantern, lanternHalo);
+        this.billboards.push(lanternHalo);
+        this.lamps.push({
+            light: lantern,
+            halo: lanternHalo,
+            base: LANTERN_INTENSITY,
+            seed: 13,
+            castShadow: false,
+        });
+
+        // Cahaya hangat lapak (tanpa halo: sumbernya tersembunyi di bawah kanopi).
+        const stallLight = new PointLight(
+            LAMP_COLOR,
+            STALL_LIGHT_INTENSITY,
+            0,
+            2,
+        );
+        stallLight.position.set(...STALL_LIGHT);
+        scene.add(stallLight);
+        this.extraLights.push(stallLight);
+
+        // Cahaya "tumpah" di jalan basah: garis kilau memanjang ke arah kamera
+        // di bawah tiap lampu jalan, lentera dinding, dan lentera lapak.
+        const spills: [number, number, number, Lamp | null][] = [
+            ...LAMPS.map((lamp, i): [number, number, number, Lamp | null] => {
+                const [x, , z] = bulbPosition(lamp);
+
+                return [x, z + 0.3, 1, this.lamps[i]];
+            }),
+            [
+                facade.lantern.x,
+                facade.lantern.z + 0.2,
+                0.55,
+                this.lamps[LAMPS.length],
+            ],
+            [STALL_LIGHT[0], STALL.z + 0.45, 0.75, null],
+        ];
+
+        for (const [x, z, strength, lamp] of spills) {
+            const spill = buildSpill(x, z, this.baseCamera, strength, this.bag);
+            spill.layers.set(LAYER_NO_REFLECTION);
+            scene.add(spill);
+            this.spills.push({ mesh: spill, lamp });
+        }
+
+        this.buildZombie(dot);
+
+        // Cuaca sehabis hujan: gerimis, percikan, tetesan, titik air bercahaya.
+        if (this.puddles) {
+            const glowSpots: [number, number, number][] = [
+                ...LAMPS.map(
+                    (lamp) =>
+                        [...bulbPosition(lamp)] as [number, number, number],
+                ),
+                [facade.lantern.x, facade.lantern.y, facade.lantern.z],
+                ...FACADE.windows.map((w): [number, number, number] => [
+                    w.x,
+                    w.y + w.height / 2,
+                    w.front,
+                ]),
+            ];
+            this.weather = new Weather(
+                this.bag,
+                wetPoints(this.puddles.masks, 160),
+                glowSpots,
+            );
+            this.weather.setRain(this.rainLevel, 1);
+
+            for (const object of this.weather.objects) {
+                scene.add(object);
+            }
+        }
+        // Greepy: satu bingkai gambar pemilik, 40×41 px = 32 texel per satuan
+        // (sama dengan properti). Bayangan lembut lewat bayangan kontak (bukan
+        // peta bayangan lampu, agar peta bayangan tidak digambar ulang tiap bingkai).
+        const critterTexture = await loadCritterTexture(this.bag);
+
+        if (critterTexture.missing) {
+            this.missing.push(critterTexture.missing);
+        }
+
+        const cw = CRITTER_PX[0] / TEXELS_PER_UNIT;
+        const ch = CRITTER_PX[1] / TEXELS_PER_UNIT;
+        const critterGeometry = this.bag.add(new PlaneGeometry(cw, ch));
+        critterGeometry.translate(0, ch / 2, 0);
+        this.critterMesh = new Mesh(
+            critterGeometry,
+            this.bag.add(
+                new MeshLambertMaterial({
+                    map: critterTexture.texture,
+                    alphaTest: 0.5,
+                    side: DoubleSide,
+                }),
+            ),
+        );
+        this.critterMesh.rotation.order = 'YXZ';
+        this.critterMesh.name = 'greepy';
+        scene.add(this.critterMesh);
+        this.critterShadow = buildContactShadow(
+            cw * 0.9,
+            0,
+            0,
+            dot,
+            this.bag,
+        ) as Mesh<PlaneGeometry, MeshBasicMaterial>;
+        scene.add(this.critterShadow);
+        this.lure = buildHalo(0.34, new Color(1.5, 1.9, 0.6), dot, this.bag);
+        this.lure.layers.set(LAYER_NO_REFLECTION);
+        this.lure.visible = false;
+        scene.add(this.lure);
+
+        this.fireflies = buildFireflies(this.bag);
+        scene.add(this.fireflies.points);
+
+        this.faceCamera();
+        this.applyTier();
+    }
+
+    private addBillboard(mesh: Mesh, dot: Texture, grounded: boolean): void {
+        this.scene.add(mesh);
+        this.billboards.push(mesh);
+
+        if (grounded) {
+            const width = Math.abs(
+                (mesh.geometry as PlaneGeometry).parameters.width,
+            );
+            this.scene.add(
+                buildContactShadow(
+                    Math.min(width, 3),
+                    mesh.position.x,
+                    mesh.position.z,
+                    dot,
+                    this.bag,
+                ),
+            );
+        }
+    }
+
+    /** Zombie dari gambar pemilik: gerak "diam" 2 bingkai yang sudah ada. */
+    private buildZombie(dot: Texture): void {
+        const character = referenceByKey('zombie');
+        const src = referenceMatrix('zombie');
+
+        if (!character || !src) {
+            this.missing.push('zombie (gambar pemilik belum termuat)');
+
+            return;
+        }
+
+        const size = referenceFrameSize(src);
+        this.zombieFrames = Array.from({ length: FRAME_COUNT.diam }, (_, f) =>
+            pixelTexture(
+                matrixCanvas(
+                    transformFrame(src, motionFrame(character, 'diam', f)),
+                ),
+                this.bag,
+            ),
+        );
+
+        const unit = ZOMBIE.scale / TEXELS_PER_UNIT;
+        const w = size.width * unit;
+        const h = size.height * unit;
+        const geometry = this.bag.add(new PlaneGeometry(w, h));
+        // Titik pijak (kaki) di titik asal.
+        geometry.translate(
+            w / 2 - (size.footX + 0.5) * unit,
+            h / 2 - (size.height - 1 - size.footY) * unit,
+            0,
+        );
+        const material = this.bag.add(
+            new MeshLambertMaterial({
+                map: this.zombieFrames[0],
+                alphaTest: 0.5,
+                side: DoubleSide,
+            }),
+        );
+        const zombie = new Mesh(geometry, material);
+        zombie.position.set(ZOMBIE.x, ZOMBIE.lift, ZOMBIE.z);
+        zombie.castShadow = true;
+        zombie.name = 'zombie';
+        this.scene.add(zombie);
+        this.billboards.push(zombie);
+        this.zombie = zombie;
+        this.scene.add(
+            buildContactShadow(w * 0.7, ZOMBIE.x, ZOMBIE.z, dot, this.bag),
+        );
+    }
+
+    /** Sprite menghadap kamera (putar sumbu y saja agar tetap tegak). */
+    private faceCamera(): void {
+        const cam = this.camera.position;
+
+        for (const mesh of this.billboards) {
+            mesh.rotation.y = Math.atan2(
+                cam.x - mesh.position.x,
+                cam.z - mesh.position.z,
+            );
+        }
+    }
+
+    // ---- Memasang ke halaman -------------------------------------------------
+
+    private attach(host: HTMLElement): void {
+        this.canvas.style.display = 'block';
+        this.canvas.style.width = '100%';
+        this.canvas.style.height = '100%';
+        this.canvas.setAttribute('aria-hidden', 'true');
+        host.appendChild(this.canvas);
+
+        const onLost = (event: Event) => {
+            event.preventDefault();
+            this.lost = true;
+            this.loop?.stop();
+            this.options.onFallback?.('hilang');
+        };
+        this.canvas.addEventListener('webglcontextlost', onLost);
+        this.cleanups.push(() =>
+            this.canvas.removeEventListener('webglcontextlost', onLost),
+        );
+
+        const resize = new ResizeObserver(([entry]) => {
+            this.resize(entry.contentRect.width, entry.contentRect.height);
+        });
+        resize.observe(host);
+        this.cleanups.push(() => resize.disconnect());
+        const rect = host.getBoundingClientRect();
+        this.resize(rect.width, rect.height);
+
+        const seen = new IntersectionObserver(([entry]) => {
+            this.visible = entry.isIntersecting;
+        });
+        seen.observe(host);
+        this.cleanups.push(() => seen.disconnect());
+
+        const onPointer = (event: PointerEvent) => {
+            const r = host.getBoundingClientRect();
+            this.pointer.x = ((event.clientX - r.left) / r.width) * 2 - 1;
+            this.pointer.y = -(((event.clientY - r.top) / r.height) * 2 - 1);
+        };
+        const onLeave = () => {
+            this.pointer.x = 0;
+            this.pointer.y = 0;
+        };
+        window.addEventListener('pointermove', onPointer, { passive: true });
+        document.documentElement.addEventListener('pointerleave', onLeave);
+        this.cleanups.push(() => {
+            window.removeEventListener('pointermove', onPointer);
+            document.documentElement.removeEventListener(
+                'pointerleave',
+                onLeave,
+            );
+        });
+
+        this.watchMedia('(prefers-reduced-motion: reduce)', (matches) => {
+            this.reducedMotion = matches;
+            this.motion = motionSettings(matches, this.finePointer);
+            // Hujan, riak, tetesan ikut mati/hidup.
+            this.applyTier();
+        });
+        this.watchMedia('(pointer: fine)', (matches) => {
+            this.finePointer = matches;
+            this.motion = motionSettings(this.reducedMotion, matches);
+        });
+
+        this.lastFrameAt = performance.now();
+        this.loop = startLoop((dt) => this.frame(dt));
+    }
+
+    private watchMedia(query: string, apply: (matches: boolean) => void): void {
+        if (typeof window.matchMedia !== 'function') {
+            return;
+        }
+
+        const media = window.matchMedia(query);
+        const onChange = () => apply(media.matches);
+        apply(media.matches);
+        media.addEventListener('change', onChange);
+        this.cleanups.push(() => media.removeEventListener('change', onChange));
+    }
+
+    resize(width: number, height: number): void {
+        if (this.disposed || width <= 0 || height <= 0) {
+            return;
+        }
+
+        this.width = width;
+        this.height = height;
+        this.pixelRatio = cappedPixelRatio(window.devicePixelRatio);
+        this.renderer.setPixelRatio(this.pixelRatio);
+        this.renderer.setSize(width, height, false);
+        this.camera.aspect = width / height;
+        this.camera.updateProjectionMatrix();
+        this.post.setSize(width, height, this.pixelRatio);
+        this.puddles?.setSize(width, height, this.pixelRatio);
+        this.weather?.setPixelRatio(this.pixelRatio);
+
+        for (const points of [this.stars, this.fireflies]) {
+            if (points) {
+                points.material.uniforms.pixelRatio.value = this.pixelRatio;
+            }
+        }
+
+        // Bulan dan bintang ditata menurut layar (aspek), dari posisi kamera dasar.
+        this.camera.position.copy(this.baseCamera);
+        this.camera.lookAt(this.baseTarget);
+        this.camera.updateMatrixWorld();
+        this.moon?.place(this.camera);
+        this.stars?.place(this.camera);
+        this.clouds?.place(this.camera);
+    }
+
+    // ---- Bingkai ----------------------------------------------------------------
+
+    private frame(dt: number): void {
+        if (this.disposed || this.lost || !this.visible) {
+            return;
+        }
+
+        const started = performance.now();
+        const step = this.frozen ? 0 : dt;
+        this.time += step;
+        const t = this.time;
+        const motion = this.motion;
+
+        // Parallax halus mengikuti kursor (pegas ±0,3 detik).
+        const target = parallaxTarget(
+            this.pointer.x,
+            this.pointer.y,
+            motion.parallax,
+        );
+        this.offset.x = approach(this.offset.x, target.x, dt, 0.3);
+        this.offset.y = approach(this.offset.y, target.y, dt, 0.3);
+        this.camera.position.set(
+            this.baseCamera.x + this.offset.x,
+            this.baseCamera.y + this.offset.y,
+            this.baseCamera.z,
+        );
+        this.camera.lookAt(
+            this.baseTarget.x + this.offset.x * 0.35,
+            this.baseTarget.y + this.offset.y * 0.35,
+            this.baseTarget.z,
+        );
+
+        // Garis fokus tilt-shift mengikuti meja lapak di layar.
+        const ndc = this.focus.clone().project(this.camera);
+        this.post.setFocus(focusLine(ndc.y));
+
+        for (const lamp of this.lamps) {
+            const k = motion.flicker ? lampFlicker(t, lamp.seed) : 1;
+            lamp.light.intensity = lamp.base * k;
+            lamp.halo.material.opacity = 0.55 + 0.45 * k;
+        }
+
+        // Kilau tumpah ikut berkedip bersama lampunya.
+        for (const spill of this.spills) {
+            const k = spill.lamp
+                ? spill.lamp.light.intensity / spill.lamp.base
+                : 1;
+            spill.mesh.material.opacity = SPILL.opacity * k;
+        }
+
+        if (this.zombie && this.zombieFrames.length > 0) {
+            const f = motion.breathing ? frameAt('diam', t) : 0;
+            const material = this.zombie.material as MeshLambertMaterial;
+            const next = this.zombieFrames[f % this.zombieFrames.length];
+
+            if (material.map !== next) {
+                material.map = next;
+                // Siluet zombie berubah: bayangannya ikut diperbarui.
+                this.shadowsDirty = true;
+            }
+        }
+
+        if (motion.clouds) {
+            this.clouds?.update(step);
+
+            if (this.sky) {
+                this.sky.material.uniforms.drift.value = horizonDrift(
+                    t,
+                    HORIZON_DRIFT_PERIOD,
+                );
+            }
+        }
+
+        if (this.stars) {
+            this.stars.material.uniforms.time.value = t;
+            this.stars.material.uniforms.twinkle.value = motion.twinkle ? 1 : 0;
+        }
+
+        if (this.fireflies) {
+            this.fireflies.points.visible = motion.fireflies;
+            this.fireflies.material.uniforms.time.value = t;
+        }
+
+        this.updateCritter(step);
+
+        const flash =
+            flashLevel(t - this.flashAt) *
+            FLASH_STRENGTH *
+            (this.reducedMotion ? 0.5 : 1);
+        this.post.setGrade({ flash, time: t, grain: motion.grain });
+
+        this.renderer.info.reset();
+
+        if (this.shadowsDirty) {
+            this.renderer.shadowMap.needsUpdate = true;
+            this.shadowsDirty = false;
+        }
+
+        // Pantulan genangan (buffer kecil, paling sering tiap 3 bingkai).
+        if (this.puddles) {
+            this.weather?.update(step, t, this.puddles);
+            this.puddles.update(this.renderer, this.scene, this.camera, t);
+        }
+
+        if (tierSettings(this.tier).post) {
+            this.post.render(dt);
+        } else {
+            this.renderer.render(this.scene, this.camera);
+        }
+
+        const now = performance.now();
+        this.stats.push({
+            interval: now - this.lastFrameAt,
+            cpu: now - started,
+        });
+        this.lastFrameAt = now;
+        this.updateGovernor(now / 1000);
+    }
+
+    /** Greepy: state machine murni (critter.ts) → sprite, bayangan, percikan. */
+    private updateCritter(dt: number): void {
+        const mesh = this.critterMesh;
+
+        if (!mesh) {
+            return;
+        }
+
+        const puddles = this.puddles;
+        const { pose, events } = this.critter.update(dt, {
+            motion: this.motion.critter,
+            isWet: (x, z) => puddles?.isWet(x, z) ?? false,
+        });
+        this.critterState = pose.state;
+        mesh.position.set(pose.x, pose.y, pose.z);
+        const cam = this.camera.position;
+        mesh.rotation.y = Math.atan2(cam.x - pose.x, cam.z - pose.z);
+        mesh.rotation.z = pose.lean;
+        // Berputar: lebar mengikuti kosinus sudut (tidak pernah tepat 0).
+        const turn = Math.cos(pose.spin);
+        const width =
+            Math.sign(turn || 1) *
+            Math.max(0.08, Math.abs(turn)) *
+            pose.squashX;
+        mesh.scale.set(pose.facing * width, pose.squashY, 1);
+
+        if (this.critterShadow) {
+            const lift = Math.min(1, pose.y / 0.6);
+            this.critterShadow.position.set(pose.x, 0.025, pose.z);
+            this.critterShadow.scale.setScalar(1 - lift * 0.45);
+            this.critterShadow.material.opacity = 0.5 * (1 - lift * 0.6);
+        }
+
+        if (this.lure) {
+            this.lure.visible = pose.lure !== null;
+
+            if (pose.lure) {
+                this.lure.position.set(pose.lure.x, pose.lure.y, pose.lure.z);
+                this.lure.rotation.y = mesh.rotation.y;
+                this.lure.material.opacity = pose.lure.glow;
+            }
+        }
+
+        for (const event of events) {
+            if (puddles && this.weather) {
+                this.weather.impact(
+                    event.x,
+                    event.z,
+                    this.time,
+                    event.strength,
+                    puddles,
+                );
+            }
+        }
+    }
+
+    private updateGovernor(nowSec: number): void {
+        if (
+            this.qualityMode !== 'otomatis' ||
+            this.forcedTier !== null ||
+            nowSec - this.lastGovernorAt < 0.5
+        ) {
+            return;
+        }
+
+        this.lastGovernorAt = nowSec;
+        const state = this.ladder.update(nowSec, this.stats);
+        this.ladderLocked = state.locked;
+
+        if (state.tier !== this.tier) {
+            this.tier = state.tier;
+            this.applyTier();
+            this.options.onQualityChange?.(state.tier);
+        }
+
+        if (state.fallback) {
+            this.options.onFallback?.('lambat');
+        }
+    }
+
+    /**
+     * Terapkan tingkat mutu dan pengaturan gerak: bayangan, pantulan, riak,
+     * percikan, jumlah hujan. Post-processing dibaca tiap bingkai.
+     */
+    private applyTier(): void {
+        const settings = tierSettings(this.tier);
+
+        for (const lamp of this.lamps) {
+            lamp.light.castShadow = settings.shadows && lamp.castShadow;
+        }
+
+        const ripples = settings.ripples && this.motion.rain;
+        this.puddles?.setFlags({
+            reflections: settings.reflections,
+            ripples,
+        });
+        this.puddles?.invalidate();
+        this.weather?.setRain(this.rainLevel, settings.rainScale);
+        this.weather?.setFlags({ motion: this.motion.rain, splashes: ripples });
+        this.shadowsDirty = true;
+    }
+
+    // ---- API untuk halaman --------------------------------------------------------
+
+    /**
+     * Mutu: "otomatis" (penjaga mutu, mulai dari penuh), "tinggi" (tingkat 0
+     * tetap) atau "ringan" (tingkat 4 tetap). Halaman kasir memakai otomatis
+     * tanpa tombol; Tinggi/Ringan hanya untuk lab.
+     */
+    setQuality(mode: QualityMode): void {
+        this.qualityMode = mode;
+        this.forcedTier = null;
+        this.tier = mode === 'ringan' ? MAX_TIER : 0;
+        this.ladder = new QualityLadder(0);
+        this.ladderLocked = false;
+        this.applyTier();
+        this.options.onQualityChange?.(this.tier);
+    }
+
+    /** Lab: paksa satu tingkat mutu (0…4) untuk melihat tiap langkah turun. */
+    setTier(tier: QualityTier | null): void {
+        this.forcedTier = tier;
+
+        if (tier !== null) {
+            this.tier = tier;
+        } else {
+            this.tier = this.qualityMode === 'ringan' ? MAX_TIER : 0;
+        }
+
+        this.applyTier();
+    }
+
+    /** Tingkat gerimis: Mati, Ringan (bawaan), Normal. */
+    setRain(level: RainLevel): void {
+        this.rainLevel = level;
+        this.weather?.setRain(level, tierSettings(this.tier).rainScale);
+    }
+
+    /**
+     * Greepy melompat dan berputar senang. Dipanggil efek transaksi di B4;
+     * di B2b dipicu dari tombol lab.
+     */
+    reactToCheckout(): void {
+        this.critter.reactToCheckout();
+    }
+
+    setPostSwitches(switches: PostSwitches): void {
+        this.switches = { ...switches };
+        this.post.setSwitches(this.switches);
+    }
+
+    /** Hentikan waktu adegan (untuk tangkapan layar dan pembanding). */
+    setFrozen(frozen: boolean): void {
+        this.frozen = frozen;
+    }
+
+    /** Kilatan hangat singkat (dipakai saat transaksi selesai di B4). */
+    flash(): void {
+        this.flashAt = this.time;
+    }
+
+    getStats(): HD2DStats {
+        const info = this.renderer.info;
+
+        return {
+            fps: this.stats.fps(),
+            cpuP50: this.stats.cpu(50),
+            cpuP90: this.stats.cpu(90),
+            drawCalls: info.render.calls,
+            triangles: info.render.triangles,
+            geometries: info.memory.geometries,
+            textures: info.memory.textures,
+            pixelRatio: this.pixelRatio,
+            width: Math.round(this.width * this.pixelRatio),
+            height: Math.round(this.height * this.pixelRatio),
+            tier: this.tier,
+            qualityMode: this.qualityMode,
+            locked: this.ladderLocked,
+            rain: this.rainLevel,
+            rainStreaks: this.weather?.streaks ?? 0,
+            ripples: this.puddles?.ripples.active(this.time) ?? 0,
+            critter: this.critterState,
+            reducedMotion: this.reducedMotion,
+            missingAssets: [...this.missing],
+        };
+    }
+
+    /**
+     * Buang semuanya. Mengembalikan sisa geometri dan tekstur di GPU setelah
+     * pembuangan (harus 0) untuk uji pasang/lepas di lab.
+     */
+    dispose(): { geometries: number; textures: number } {
+        if (this.disposed) {
+            return { geometries: 0, textures: 0 };
+        }
+
+        this.disposed = true;
+        this.loop?.stop();
+        this.loop = null;
+
+        for (const cleanup of this.cleanups.splice(0)) {
+            cleanup();
+        }
+
+        for (const lamp of this.lamps) {
+            lamp.light.dispose();
+        }
+
+        for (const light of this.extraLights) {
+            light.dispose();
+        }
+
+        this.post.dispose();
+        this.bag.dispose();
+        this.scene.clear();
+        const left = {
+            geometries: this.renderer.info.memory.geometries,
+            textures: this.renderer.info.memory.textures,
+        };
+        this.renderer.dispose();
+
+        // Konteks yang sudah hilang tidak perlu (dan tidak bisa) dilepas lagi.
+        if (!this.lost) {
+            this.renderer.forceContextLoss();
+        }
+        this.canvas.remove();
+
+        return left;
+    }
+}
