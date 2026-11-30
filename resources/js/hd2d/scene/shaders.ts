@@ -249,41 +249,47 @@ void main() {
 };
 
 /**
- * Gerimis (Tahap B2b): garis pendek 1 piksel, satu draw call untuk semua.
- * Posisi dihitung di shader dari waktu (tanpa kerja CPU per bingkai).
+ * Tetesan yang sedang jatuh (revisi B2b): titik persegi 2 piksel, tetesan
+ * besar 3 piksel. Dekat lampu, tetesan berkilau hangat (glow 0…1,5) dan
+ * ikut ditangkap bloom; jauh dari lampu, tetesan dingin pucat.
  */
-export const RAIN_SHADER = {
+export const DROP_SHADER = {
     vertexShader: /* glsl */ `
-attribute vec4 seed;
-attribute float endpoint;
+attribute float start;
+attribute float life;
+attribute float size;
+attribute float glow;
 uniform float time;
-uniform float height;
-uniform float streak;
-uniform vec2 wind;
-varying float vFade;
+uniform float pixelRatio;
+varying float vAlpha;
+varying float vGlow;
 
 void main() {
-    float y = mod(seed.z * height - time * seed.w, height);
-    float drop = endpoint * streak;
-    vec3 p = vec3(seed.x + wind.x * drop, y + drop * -1.0, seed.y + wind.y * drop);
-    // Pudar dekat jalan dan di puncak, ekor garis lebih redup.
-    vFade = smoothstep(0.0, 0.8, y) * smoothstep(height, height - 2.0, y) * mix(1.0, 0.35, endpoint);
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+    float age = time - start;
+    float alive = step(0.0, age) * step(age, life);
+    vAlpha = alive;
+    vGlow = glow;
+    gl_PointSize = size * pixelRatio * alive;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`,
     fragmentShader: /* glsl */ `
-uniform vec3 color;
-varying float vFade;
+uniform vec3 cool;
+uniform vec3 warm;
+varying float vAlpha;
+varying float vGlow;
 
 void main() {
-    gl_FragColor = vec4(color * vFade, 1.0);
+    if (vAlpha <= 0.0) discard;
+    vec3 col = mix(cool, warm, clamp(vGlow, 0.0, 1.0)) * (0.8 + vGlow);
+    gl_FragColor = vec4(col, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
 }`,
 };
 
 /**
- * Titik air singkat (percikan, tetesan jatuh): titik persegi 2 piksel,
- * muncul pada `start`, hilang setelah `life` detik.
+ * Percikan singkat saat tetesan atau greepy menyentuh air: titik persegi
+ * 2 piksel, muncul pada `start`, memantul kecil, hilang setelah `life` detik.
  */
 export const BURST_SHADER = {
     vertexShader: /* glsl */ `

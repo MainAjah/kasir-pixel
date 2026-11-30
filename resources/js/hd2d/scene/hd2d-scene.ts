@@ -110,7 +110,7 @@ import {
     motionSettings,
     parallaxTarget,
 } from './logic';
-import type { MotionSettings, QualityMode, RainLevel } from './logic';
+import type { DripLevel, MotionSettings, QualityMode } from './logic';
 import { AMBIENT, FOG, HORIZON_DRIFT_PERIOD, SKY, SPILL } from './palette';
 import { Critter, CRITTER_PX } from './critter';
 import type { CritterState } from './critter';
@@ -119,7 +119,6 @@ import type { PostSwitches } from './post';
 import { Puddles } from './puddles';
 import { MAX_TIER, QualityLadder, tierSettings } from './quality';
 import type { QualityTier } from './quality';
-import { wetPoints } from './water';
 import { Weather } from './weather';
 
 export type FallbackReason = 'tidak-didukung' | 'gagal' | 'hilang' | 'lambat';
@@ -130,8 +129,8 @@ export type HD2DSceneOptions = {
      * Tinggi (tingkat 0) / Ringan (tingkat 4) untuk pengujian di lab.
      */
     quality?: QualityMode;
-    /** Tingkat gerimis (Tahap B2b), bawaan Ringan. */
-    rain?: RainLevel;
+    /** Tingkat tetesan sehabis hujan (Tahap B2b), bawaan Ringan. */
+    drips?: DripLevel;
     post?: PostSwitches;
     /** Dipanggil bila adegan tidak bisa lanjut; pemakai menampilkan latar cadangan. */
     onFallback?: (reason: FallbackReason) => void;
@@ -154,8 +153,9 @@ export type HD2DStats = {
     qualityMode: QualityMode;
     /** Mutu otomatis terkunci (sempat berayun). */
     locked: boolean;
-    rain: RainLevel;
-    rainStreaks: number;
+    drips: DripLevel;
+    /** Tetesan yang sedang jatuh. */
+    fallingDrops: number;
     ripples: number;
     critter: CritterState | null;
     reducedMotion: boolean;
@@ -239,7 +239,7 @@ export class HD2DScene {
     private tier: QualityTier = 0;
     /** Tingkat dipaksa dari lab (null = ikut mode). */
     private forcedTier: QualityTier | null = null;
-    private rainLevel: RainLevel;
+    private dripLevel: DripLevel;
     private switches: PostSwitches;
     private reducedMotion = false;
     private finePointer = true;
@@ -266,7 +266,7 @@ export class HD2DScene {
         this.canvas = renderer.domElement;
         this.qualityMode = options.quality ?? 'otomatis';
         this.tier = this.qualityMode === 'ringan' ? MAX_TIER : 0;
-        this.rainLevel = options.rain ?? 'ringan';
+        this.dripLevel = options.drips ?? 'ringan';
         this.switches = { ...(options.post ?? ALL_POST) };
         this.camera = new PerspectiveCamera(
             CAMERA.fov,
@@ -507,26 +507,27 @@ export class HD2DScene {
 
         this.buildZombie(dot);
 
-        // Cuaca sehabis hujan: gerimis, percikan, tetesan, titik air bercahaya.
+        // Sehabis hujan (tidak ada hujan turun): tetesan lambat yang menimbulkan
+        // riak, percikan kecil, dan titik air bercahaya di sekitar cahaya.
         if (this.puddles) {
-            const glowSpots: [number, number, number][] = [
+            const lights: [number, number, number][] = [
                 ...LAMPS.map(
                     (lamp) =>
                         [...bulbPosition(lamp)] as [number, number, number],
                 ),
                 [facade.lantern.x, facade.lantern.y, facade.lantern.z],
+                [...STALL_LIGHT],
+            ];
+            const glowSpots: [number, number, number][] = [
+                ...lights.slice(0, LAMPS.length + 1),
                 ...FACADE.windows.map((w): [number, number, number] => [
                     w.x,
                     w.y + w.height / 2,
                     w.front,
                 ]),
             ];
-            this.weather = new Weather(
-                this.bag,
-                wetPoints(this.puddles.masks, 160),
-                glowSpots,
-            );
-            this.weather.setRain(this.rainLevel, 1);
+            this.weather = new Weather(this.bag, glowSpots, lights);
+            this.weather.setLevel(this.dripLevel, 1);
 
             for (const object of this.weather.objects) {
                 scene.add(object);
@@ -716,7 +717,7 @@ export class HD2DScene {
         this.watchMedia('(prefers-reduced-motion: reduce)', (matches) => {
             this.reducedMotion = matches;
             this.motion = motionSettings(matches, this.finePointer);
-            // Hujan, riak, tetesan ikut mati/hidup.
+            // Tetesan, percikan, dan riak ikut mati/hidup.
             this.applyTier();
         });
         this.watchMedia('(pointer: fine)', (matches) => {
@@ -972,7 +973,7 @@ export class HD2DScene {
 
     /**
      * Terapkan tingkat mutu dan pengaturan gerak: bayangan, pantulan, riak,
-     * percikan, jumlah hujan. Post-processing dibaca tiap bingkai.
+     * percikan, laju tetesan. Post-processing dibaca tiap bingkai.
      */
     private applyTier(): void {
         const settings = tierSettings(this.tier);
@@ -981,14 +982,17 @@ export class HD2DScene {
             lamp.light.castShadow = settings.shadows && lamp.castShadow;
         }
 
-        const ripples = settings.ripples && this.motion.rain;
+        const ripples = settings.ripples && this.motion.drips;
         this.puddles?.setFlags({
             reflections: settings.reflections,
             ripples,
         });
         this.puddles?.invalidate();
-        this.weather?.setRain(this.rainLevel, settings.rainScale);
-        this.weather?.setFlags({ motion: this.motion.rain, splashes: ripples });
+        this.weather?.setLevel(this.dripLevel, settings.dripScale);
+        this.weather?.setFlags({
+            motion: this.motion.drips,
+            splashes: ripples,
+        });
         this.shadowsDirty = true;
     }
 
@@ -1022,10 +1026,10 @@ export class HD2DScene {
         this.applyTier();
     }
 
-    /** Tingkat gerimis: Mati, Ringan (bawaan), Normal. */
-    setRain(level: RainLevel): void {
-        this.rainLevel = level;
-        this.weather?.setRain(level, tierSettings(this.tier).rainScale);
+    /** Tingkat tetesan sehabis hujan: Mati, Ringan (bawaan), Normal. */
+    setDrips(level: DripLevel): void {
+        this.dripLevel = level;
+        this.weather?.setLevel(level, tierSettings(this.tier).dripScale);
     }
 
     /**
@@ -1068,8 +1072,8 @@ export class HD2DScene {
             tier: this.tier,
             qualityMode: this.qualityMode,
             locked: this.ladderLocked,
-            rain: this.rainLevel,
-            rainStreaks: this.weather?.streaks ?? 0,
+            drips: this.dripLevel,
+            fallingDrops: this.weather?.activeDrops ?? 0,
             ripples: this.puddles?.ripples.active(this.time) ?? 0,
             critter: this.critterState,
             reducedMotion: this.reducedMotion,

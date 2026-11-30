@@ -367,11 +367,47 @@ export const DRIP_SOURCES: readonly DripSource[] = [
             every: [2.8, 5.5] as const,
         };
     }),
+    // Sesekali dari daun tanaman dan tepi tong (revisi B2b): jarang.
+    {
+        id: 'daun-tanaman-pintu',
+        position: propEdge('tanaman-pintu', 0.62, 0.72),
+        every: [4, 8.5] as const,
+    },
+    {
+        id: 'daun-pohon-kiri',
+        position: propEdge('pohon-kiri', 0.55, 0.42),
+        every: [3.2, 7.5] as const,
+    },
+    {
+        id: 'daun-semak-kanan',
+        position: propEdge('semak-kanan', -0.7, 0.6),
+        every: [4.5, 9.5] as const,
+    },
+    {
+        id: 'tepi-tong',
+        position: propEdge('tong', 0.82, 0.9),
+        every: [5, 11] as const,
+    },
 ];
 
 /**
+ * Titik di tepi sprite properti: `fx` dari tengah ke tepi kanan (−1…1 lebar
+ * separuh), `fy` dari kaki ke puncak (0…1), sedikit dimajukan ke arah kamera
+ * agar tetesannya di depan bidang sprite.
+ */
+function propEdge(id: string, fx: number, fy: number): Vec3 {
+    const prop = PROPS.find((p) => p.id === id)!;
+    const [w, h] = spriteWorldSize(prop.key, prop.scale);
+
+    return towardCamera(
+        [prop.x + (fx * w) / 2, (prop.y ?? 0) + fy * h, prop.z],
+        0.2,
+    );
+}
+
+/**
  * Lapisan kamera: benda di LAYER_NO_REFLECTION digambar kamera utama tetapi
- * tidak oleh kamera pantulan genangan (jalan, genangan, hujan, partikel kecil,
+ * tidak oleh kamera pantulan genangan (jalan, genangan, tetesan, partikel kecil,
  * bayangan kontak).
  */
 export const LAYER_NO_REFLECTION = 1;

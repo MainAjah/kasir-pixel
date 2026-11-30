@@ -8,7 +8,7 @@
  * kamera cermin per texel dunia, sehingga pantulannya berpiksel dan benar
  * secara geometri. Buffer diperbarui paling sering tiap 3 bingkai (±10 Hz),
  * bukan tiap bingkai, dan tidak digambar sama sekali saat pantulan dimatikan
- * penjaga mutu. Jalan, genangan, hujan, dan partikel kecil ada di lapisan 1
+ * penjaga mutu. Jalan, genangan, tetesan, dan partikel kecil ada di lapisan 1
  * sehingga tidak ikut terpantul.
  */
 import {

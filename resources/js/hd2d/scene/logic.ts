@@ -31,8 +31,8 @@ export type MotionSettings = {
     grain: boolean;
     /** Tahap B2b: awan bergeser dan cakrawala berubah pelan. */
     clouds: boolean;
-    /** Tahap B2b: gerimis, percikan, tetesan, dan riak. */
-    rain: boolean;
+    /** Tahap B2b: tetesan sehabis hujan, percikan, dan riak. */
+    drips: boolean;
     /** Tahap B2b: hewan berlari (bila mati: duduk diam di satu tempat). */
     critter: boolean;
 };
@@ -51,28 +51,69 @@ export function motionSettings(
         twinkle: on,
         grain: on,
         clouds: on,
-        rain: on,
+        drips: on,
         critter: on,
     };
 }
 
-/** Tingkat gerimis (Tahap B2b). Bawaan Ringan. */
-export type RainLevel = 'mati' | 'ringan' | 'normal';
+/**
+ * Tingkat tetesan sehabis hujan (revisi B2b: tidak ada hujan yang turun).
+ * Bawaan Ringan.
+ */
+export type DripLevel = 'mati' | 'ringan' | 'normal';
 
-export const RAIN_STREAKS: Record<RainLevel, number> = {
+/** Pengali laju tetesan per tingkat. */
+export const DRIP_RATE: Record<DripLevel, number> = {
     mati: 0,
-    ringan: 240,
-    normal: 480,
+    ringan: 1,
+    normal: 1.8,
 };
 
-/** Jumlah garis hujan setelah dikali skala mutu (0…1), dibulatkan. */
-export function rainCount(level: RainLevel, scale = 1): number {
-    return Math.round(RAIN_STREAKS[level] * Math.min(1, Math.max(0, scale)));
+/** Peluang satu tetesan adalah tetesan besar yang berkilau. */
+export const BIG_DROP_CHANCE = 0.16;
+
+/** Peluang tetes susulan cepat (dua tetes beruntun dari tepi yang sama). */
+export const FOLLOW_UP_CHANCE = 0.15;
+
+/**
+ * Jeda ke tetes berikutnya dari satu sumber (detik). Acak di rentang sumber
+ * lalu dibagi laju, sesekali tetes susulan cepat, sehingga irama tiap sumber
+ * tidak serempak. `rate` 0 = tidak menetes.
+ */
+export function nextDripDelay(
+    every: readonly [number, number],
+    rate: number,
+    r1: number,
+    r2: number,
+): number {
+    if (rate <= 0) {
+        return Infinity;
+    }
+
+    if (r2 < FOLLOW_UP_CHANCE) {
+        return 0.22 + r1 * 0.3;
+    }
+
+    return (every[0] + r1 * (every[1] - every[0])) / rate;
 }
 
-/** Percikan per detik di genangan dan jalan untuk sejumlah garis hujan. */
-export function splashRate(streaks: number): number {
-    return streaks * 0.014;
+/**
+ * Kilau tetesan dari cahaya terdekat (0…1,5): makin dekat lampu, makin
+ * berkilau. `lights` = posisi sumber cahaya.
+ */
+export function dropGlow(
+    point: readonly [number, number, number],
+    lights: readonly (readonly [number, number, number])[],
+): number {
+    let glow = 0;
+
+    for (const [x, y, z] of lights) {
+        const d2 =
+            (point[0] - x) ** 2 + (point[1] - y) ** 2 + (point[2] - z) ** 2;
+        glow += 2.2 / (1 + d2);
+    }
+
+    return Math.min(1.5, glow);
 }
 
 /** Waktu jatuh bebas (detik) dari ketinggian `height` dengan gravitasi `g`. */

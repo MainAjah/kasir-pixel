@@ -8,7 +8,12 @@ import {
     sliceChars,
     typedLength,
 } from './logic';
-import { HD_COLORS, HD_PANEL_ALPHA, cssVarName } from './tokens';
+import {
+    HD_COLORS,
+    HD_PANEL_ALPHA,
+    HD_PANEL_STOPS,
+    cssVarName,
+} from './tokens';
 import type { HdColor } from './tokens';
 
 const css = readFileSync(
@@ -51,6 +56,28 @@ describe('token desain HD-2D (Tahap B1)', () => {
             expect(contrastRatio(HD_COLORS[key], panel)).toBeGreaterThanOrEqual(
                 4.5,
             );
+        }
+    });
+
+    it('setiap titik gradasi panel (termasuk bagian atas) ≥ 4,5:1 di atas halo putih', () => {
+        // Revisi B2b: diukur di adegan, halo lampu kanan setelah bloom putih
+        // murni di belakang bagian atas panel kanan.
+        for (const stop of HD_PANEL_STOPS) {
+            expect(css).toContain(stop.css);
+            const panel = blend(stop.hex, stop.alpha, '#ffffff');
+
+            for (const key of [
+                'krem',
+                'kremRedup',
+                'emas',
+                'merah',
+                'hijau',
+            ] as const) {
+                expect(
+                    contrastRatio(HD_COLORS[key], panel),
+                    `${key} di ${stop.css}`,
+                ).toBeGreaterThanOrEqual(4.5);
+            }
         }
     });
 

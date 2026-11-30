@@ -8,7 +8,7 @@ import type { BackdropStatus } from '@/components/hd2d/scene-backdrop';
 import HdShopkeeperDialog from '@/components/hd2d/shopkeeper-dialog';
 import HdTabs from '@/components/hd2d/tabs';
 import type { HD2DScene, HD2DStats } from '@/hd2d/scene/hd2d-scene';
-import type { QualityMode, RainLevel } from '@/hd2d/scene/logic';
+import type { DripLevel, QualityMode } from '@/hd2d/scene/logic';
 import { ALL_POST } from '@/hd2d/scene/post';
 import type { PostSwitches } from '@/hd2d/scene/post';
 import { cn } from '@/lib/utils';
@@ -20,7 +20,7 @@ import { cn } from '@/lib/utils';
  * hanya untuk pengujian; halaman kasir memakai mutu otomatis tanpa tombol.
  *
  * Alamat: ?bersih=1 (tanpa panel), ?mutu=tinggi|ringan|otomatis,
- * ?tingkat=0…4, ?hujan=mati|ringan|normal, ?beku=1, ?cadangan=1,
+ * ?tingkat=0…4, ?tetes=mati|ringan|normal, ?beku=1, ?cadangan=1,
  * ?kasir=1 (panel kasir contoh).
  */
 
@@ -30,7 +30,7 @@ const QUALITIES: { value: QualityMode; label: string }[] = [
     { value: 'ringan', label: 'Ringan' },
 ];
 
-const RAINS: { value: RainLevel; label: string }[] = [
+const DRIPS: { value: DripLevel; label: string }[] = [
     { value: 'mati', label: 'Mati' },
     { value: 'ringan', label: 'Ringan' },
     { value: 'normal', label: 'Normal' },
@@ -50,7 +50,7 @@ const TIER_TEXT = [
     'penuh',
     'riak dan percikan mati',
     'genangan statis',
-    'hujan dikurangi',
+    'tetesan dikurangi',
     'tanpa post-processing dan bayangan',
 ];
 
@@ -82,8 +82,8 @@ export default function Hd2dSceneLab() {
         (QUALITIES.find((q) => q.value === params.get('mutu'))?.value ??
             'otomatis') as QualityMode,
     );
-    const [rain, setRain] = useState<RainLevel>(
-        RAINS.find((r) => r.value === params.get('hujan'))?.value ?? 'ringan',
+    const [drips, setDrips] = useState<DripLevel>(
+        DRIPS.find((r) => r.value === params.get('tetes'))?.value ?? 'ringan',
     );
     const [forced, setForced] = useState<string>(
         TIERS.find((t) => t.value === params.get('tingkat'))?.value ?? 'ikut',
@@ -109,10 +109,10 @@ export default function Hd2dSceneLab() {
         return () => window.clearInterval(timer);
     }, [scene]);
 
-    // Hujan dan tingkat paksa diterapkan langsung ke adegan (hanya lab).
+    // Tetesan dan tingkat paksa diterapkan langsung ke adegan (hanya lab).
     useEffect(() => {
-        scene?.setRain(rain);
-    }, [scene, rain]);
+        scene?.setDrips(drips);
+    }, [scene, drips]);
 
     useEffect(() => {
         scene?.setTier(
@@ -215,13 +215,13 @@ export default function Hd2dSceneLab() {
                             />
                         </Section>
 
-                        <Section title="Gerimis">
+                        <Section title="Tetesan">
                             <HdTabs
-                                id="lab-hujan"
-                                label="Tingkat gerimis"
-                                items={RAINS}
-                                value={rain}
-                                onValueChange={(v) => setRain(v as RainLevel)}
+                                id="lab-tetes"
+                                label="Tingkat tetesan"
+                                items={DRIPS}
+                                value={drips}
+                                onValueChange={(v) => setDrips(v as DripLevel)}
                             />
                         </Section>
 
@@ -367,7 +367,7 @@ function Hud({ stats }: { stats: HD2DStats }) {
             'Tingkat mutu',
             `${stats.tier} (${TIER_TEXT[stats.tier]})${stats.locked ? ', terkunci' : ''}`,
         ],
-        ['Hujan', `${stats.rain}, ${stats.rainStreaks} garis`],
+        ['Tetesan', `${stats.drips}, ${stats.fallingDrops} jatuh`],
         ['Riak hidup', String(stats.ripples)],
         ['Greepy', stats.critter ?? '-'],
         ['Gerak dikurangi', stats.reducedMotion ? 'Ya' : 'Tidak'],

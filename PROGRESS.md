@@ -2,7 +2,51 @@
 
 ## Tahap HD-2D B2b: Adegan senja sehabis hujan yang hidup (30 Nov 2026)
 
-Status: **disetujui pemilik (30 Nov 2026), belum di-commit.** B2 juga belum di-commit (pemilik belum meminta). Usulan perbaikan kontras panel B1 belum disetujui. Hanya modul adegan `resources/js/hd2d/scene/`, lab `/hd2d-scene-lab`, kelas latar cadangan di `hd2d.css`, `scene-backdrop.tsx` (bawaan mutu kini otomatis), dan `CREDITS.md` yang berubah. Halaman kasir, Beranda, dan tahap lain tidak disentuh. Higgsfield tidak dipanggil.
+Status:
+- **Versi pertama** disetujui pemilik, di-commit bersama B2 (`0e0b979`), dan di-push.
+- **Revisi pemilik "sehabis hujan, bukan hujan" (30 Nov 2026): selesai, menunggu persetujuan, belum di-commit.** Rinciannya ada di bagian "Revisi" di bawah.
+- **Berkas yang berubah:** hanya modul adegan `resources/js/hd2d/scene/`, lab `/hd2d-scene-lab`, `hd2d.css` (latar cadangan dan, pada revisi, gradasi atas panel B1), `tokens.ts` dan `hd2d.test.ts` B1 (revisi kontras), `scene-backdrop.tsx` (bawaan mutu otomatis), dan `CREDITS.md`.
+- Halaman kasir, Beranda, dan tahap lain tidak disentuh. Higgsfield tidak dipanggil.
+
+### Revisi pemilik: sehabis hujan, tanpa hujan turun (30 Nov 2026)
+
+1. **Gerimis dihapus seluruhnya:** garis hujan dari langit, `RAIN_SHADER`, percikan hujan acak di jalan, `rainCount`, `splashRate`, `RAIN_STREAKS`, `wetPoints`, beserta tesnya.
+   - Tingkat **Mati, Ringan (bawaan), Normal** kini mengatur **tetesan** (`DripLevel`, `DRIP_RATE` 0, 1, 1,8).
+   - Opsi adegan menjadi `drips`, API `setDrips()`, di lab "Tetesan" (`?tetes=`).
+2. **Dipertahankan dan diperkuat:**
+   - tetesan lambat dari tepi kanopi, lisplang atap, dan kepala lampu yang jatuh ke genangan dan menimbulkan riak;
+   - titik air bercahaya di sekitar halo dan jendela (14 per sumber, sebelumnya 10, sedikit lebih terang);
+   - kilau jalan basah dan pantulan genangan tetap sama.
+3. **Ditambahkan secukupnya:**
+   - tetesan sesekali dari daun tanaman (tanaman di pintu, pohon kiri, semak kanan) dan tepi tong, dengan jeda 3–11 detik, lebih jarang daripada kanopi;
+   - **tetesan besar berkilau** (peluang 16%): 3 piksel, riak lebih kuat. Kilaunya hangat menurut jarak ke lampu (`dropGlow`) dan ditangkap bloom; tetesan kecil hanya sedikit berkilau;
+   - **irama acak dan tidak serempak:** awal tiap sumber diacak, jeda diacak di rentang sumber, dan sesekali ada tetes susulan cepat (`nextDripDelay`).
+4. **Mutu otomatis:** urutan turun menjadi riak dan percikan mati → genangan statis → **tetesan dikurangi separuh** → post-processing dan bayangan mati → latar cadangan. Lab dan HUD (tetesan yang sedang jatuh) disesuaikan.
+5. **Gerak dikurangi:** tetesan, percikan, riak, awan, kunang-kunang, dan greepy berhenti (diuji di browser: 0 tetesan, 0 riak, greepy duduk).
+6. **Kontras panel (disetujui pemilik):**
+   - gradasi atas panel B1 dipekatkan dari `rgb(26 28 56 / 0.86)` menjadi **`rgb(18 19 40 / 0.92)`**;
+   - titik gradasi dicatat di `HD_PANEL_STOPS` (tokens.ts);
+   - tes kontras B1 diperketat: **setiap titik gradasi** di atas latar putih ≥ 4,5:1 untuk semua warna teks, dan CSS harus memakai titik yang sama.
+   - **Ukur ulang di adegan** (piksel paling terang di bawah panel kanan = putih, halo lampu kanan), kontras terburuk di seluruh gradasi:
+
+| Teks | Kontras terburuk |
+| --- | --- |
+| Krem | 10,86 |
+| Sekunder | 5,97 |
+| Emas | 7,72 |
+| **Merah galat** | **4,61** (di titik tengah; bagian atas sekitar 5,1) |
+| Hijau | 7,72 |
+
+   - Dialog kiri bawah: terburuk 5,55.
+7. **Pemeriksaan revisi:**
+   - Vitest **382 lulus**, Pest 437 lulus, `tsc` bersih, Pint lulus; lint hanya dua peringatan lama di `docs/`;
+   - browser 1366×768 dan 1920×1080, konsol bersih;
+   - mutu penuh: draw call 85, dan ±121 pada bingkai pantulan; CPU p50/p90 1,5/2,4 ms;
+   - Ringan: 0–5 tetesan jatuh sekaligus; tingkat Mati 0;
+   - pasang/lepas 20× dua putaran: sisa 0 geometri dan 0 tekstur; heap JS naik-turun 34–61 MB mengikuti GC.
+   - Tangkapan sebelum (bergerimis) dan sesudah ada di `.playwright-mcp/b2b-sesudah-*.png` dan `b2b-rev-sesudah-*.png` (tidak di-commit).
+
+Bagian di bawah ini menjelaskan versi pertama B2b. Hal yang berubah karena revisi (gerimis, tingkat hujan, urutan mutu) mengikuti bagian revisi di atas.
 
 ### Keputusan pemilik (30 Nov 2026)
 

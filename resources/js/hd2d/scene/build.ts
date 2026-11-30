@@ -435,7 +435,7 @@ export function buildFacade(
     const glass: MeshBasicMaterial[] = [];
     const wallH = 238 / TEXELS_PER_UNIT;
     // Bagian sebahan digabung menjadi satu geometri per bahan (Tahap B2b):
-    // fasad dari ±45 draw call menjadi ±9, memberi ruang untuk pantulan dan hujan.
+    // fasad dari ±45 draw call menjadi ±9, memberi ruang untuk pantulan dan tetesan.
     const plasterParts: BufferGeometry[] = [];
     const roofParts: BufferGeometry[] = [];
     const woodParts: BufferGeometry[] = [];
@@ -1161,7 +1161,7 @@ export function buildFireflies(bag: Bag): {
     material: ShaderMaterial;
 } {
     const rand = seededRandom(23);
-    // Tahap B2b: dikurangi dari 38 agar tidak ramai bersama hujan dan titik air.
+    // Tahap B2b: dikurangi dari 38 agar tidak ramai bersama tetesan dan titik air.
     const count = FIREFLY_COUNT;
     const positions: number[] = [];
     const seeds: number[] = [];

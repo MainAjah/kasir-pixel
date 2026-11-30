@@ -29,6 +29,17 @@ export type HdColor = keyof typeof HD_COLORS;
 /** Opasitas panel dari spesifikasi (sekitar 0,86). */
 export const HD_PANEL_ALPHA = 0.86;
 
+/**
+ * Titik gradasi latar panel (atas, 40%, bawah) seperti di hd2d.css. Atas
+ * dipekatkan pada revisi B2b agar teks merah galat ≥ 4,5:1 walau di belakang
+ * panel ada halo lampu putih. Tes kontras memeriksa setiap titik.
+ */
+export const HD_PANEL_STOPS = [
+    { hex: '#121328', alpha: 0.92, css: 'rgb(18 19 40 / 0.92)' },
+    { hex: '#0c0d1c', alpha: HD_PANEL_ALPHA, css: 'var(--hd-panel-latar) 40%' },
+    { hex: '#090a16', alpha: 0.9, css: 'rgb(9 10 22 / 0.9)' },
+] as const;
+
 /** Nama variabel CSS untuk tiap warna (mis. emasTua → --hd-emas-tua). */
 export function cssVarName(key: HdColor): string {
     return `--hd-${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`;

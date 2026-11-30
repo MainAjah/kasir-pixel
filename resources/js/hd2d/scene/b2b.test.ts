@@ -25,24 +25,26 @@ import {
     towardCamera,
 } from './layout';
 import {
-    RAIN_STREAKS,
+    BIG_DROP_CHANCE,
+    DRIP_RATE,
+    FOLLOW_UP_CHANCE,
+    dropGlow,
     fallTime,
     horizonDrift,
     motionSettings,
-    rainCount,
-    splashRate,
+    nextDripDelay,
 } from './logic';
 import { SKY } from './palette';
 import { cloudStripMatrix, edgeMask, spillStreakMatrix } from './pixel-art';
 import { LADDER, MAX_TIER, QualityLadder, tierSettings } from './quality';
-import { PUDDLE_SHADER, RAIN_SHADER } from './shaders';
+import * as shaders from './shaders';
+import { DROP_SHADER, PUDDLE_SHADER } from './shaders';
 import {
     RIPPLE_LIFE,
     RippleBuffer,
     isWet,
     puddleMask,
     stoneHeight,
-    wetPoints,
     wetRatio,
 } from './water';
 
@@ -110,10 +112,10 @@ describe('langit dan latar cadangan (B2b)', () => {
         expect(Math.abs(filledAt(0) - filledAt(63))).toBeLessThanOrEqual(6);
     });
 
-    it('gerak dikurangi mematikan awan, hujan, dan hewan', () => {
+    it('gerak dikurangi menghentikan awan, tetesan (dan riak), dan hewan', () => {
         const reduced = motionSettings(true);
 
-        expect([reduced.clouds, reduced.rain, reduced.critter]).toEqual([
+        expect([reduced.clouds, reduced.drips, reduced.critter]).toEqual([
             false,
             false,
             false,
@@ -178,16 +180,12 @@ describe('genangan', () => {
         ).toBeGreaterThan(0);
     });
 
-    it('cek basah, titik basah berbenih, dan buffer riak berputar', () => {
+    it('cek basah dan buffer riak berputar', () => {
         const masks = PUDDLES.map((p) => puddleMask(p, null));
         const p = PUDDLES[0];
 
         expect(isWet(masks, p.x, p.z)).toBe(true);
         expect(isWet(masks, p.x, p.z - 5)).toBe(false);
-        const points = wetPoints(masks, 20);
-        expect(points).toHaveLength(20);
-        expect(points.every(([x, z]) => isWet(masks, x, z))).toBe(true);
-        expect(wetPoints(masks, 5)).toEqual(wetPoints(masks, 5));
 
         const ripples = new RippleBuffer();
         for (let i = 0; i < 20; i++) {
@@ -207,15 +205,71 @@ describe('genangan', () => {
     });
 });
 
-describe('hujan dan tetesan', () => {
-    it('tiga tingkat: Mati, Ringan (bawaan ±240), Normal; mutu bisa mengurangi', () => {
-        expect(RAIN_STREAKS.mati).toBe(0);
-        expect(rainCount('ringan')).toBe(240);
-        expect(rainCount('normal')).toBe(480);
-        expect(rainCount('normal', 0.5)).toBe(240);
-        expect(rainCount('ringan', 2)).toBe(240);
-        expect(splashRate(240)).toBeGreaterThan(2);
-        expect(RAIN_SHADER.vertexShader).toContain('mod(');
+describe('tetesan sehabis hujan (tanpa hujan turun)', () => {
+    it('tidak ada lagi gerimis: shader dan tingkat hujan sudah dihapus', () => {
+        expect(Object.keys(shaders)).not.toContain('RAIN_SHADER');
+        expect(Object.keys(DRIP_RATE)).toEqual(['mati', 'ringan', 'normal']);
+    });
+
+    it('tiga tingkat tetesan: Mati, Ringan (bawaan), Normal', () => {
+        expect(DRIP_RATE.mati).toBe(0);
+        expect(DRIP_RATE.ringan).toBe(1);
+        expect(DRIP_RATE.normal).toBeGreaterThan(DRIP_RATE.ringan);
+        // Mati: tidak pernah menetes.
+        expect(nextDripDelay([2, 4], 0, 0.5, 0.9)).toBe(Infinity);
+        // Normal lebih rapat daripada Ringan untuk acakan yang sama.
+        expect(nextDripDelay([2, 4], DRIP_RATE.normal, 0.5, 0.9)).toBeLessThan(
+            nextDripDelay([2, 4], DRIP_RATE.ringan, 0.5, 0.9),
+        );
+        // Sesekali tetes susulan cepat (irama tidak teratur).
+        expect(
+            nextDripDelay([2, 4], 1, 0.5, FOLLOW_UP_CHANCE / 2),
+        ).toBeLessThan(1);
+    });
+
+    it('irama tiap sumber acak dan tidak serempak', () => {
+        let a = 0.11;
+        const next = () => {
+            a = (a * 9301 + 0.4927) % 1;
+
+            return a;
+        };
+        const delays = Array.from({ length: 12 }, () =>
+            nextDripDelay([3, 7], 1, next(), next()),
+        );
+
+        expect(new Set(delays.map((d) => d.toFixed(2))).size).toBeGreaterThan(
+            8,
+        );
+    });
+
+    it('tetesan besar sesekali, berkilau saat dekat lampu', () => {
+        const lamp = bulbPosition(LAMPS[0]);
+
+        expect(BIG_DROP_CHANCE).toBeGreaterThan(0.05);
+        expect(BIG_DROP_CHANCE).toBeLessThan(0.3);
+        expect(dropGlow(lamp, [lamp])).toBeGreaterThan(1);
+        expect(dropGlow([lamp[0] + 10, lamp[1], lamp[2]], [lamp])).toBeLessThan(
+            0.05,
+        );
+        expect(DROP_SHADER.vertexShader).toContain('attribute float glow');
+    });
+
+    it('sumber: kanopi, atap, lampu, sesekali daun tanaman dan tepi tong (jarang)', () => {
+        const ids = DRIP_SOURCES.map((s) => s.id);
+
+        expect(ids.some((id) => id.startsWith('daun-'))).toBe(true);
+        expect(ids).toContain('tepi-tong');
+
+        for (const s of DRIP_SOURCES) {
+            expect(s.every[0]).toBeGreaterThan(1);
+            expect(s.position[1]).toBeGreaterThan(0.5);
+        }
+
+        // Daun dan tong lebih jarang daripada kanopi.
+        const canopy = DRIP_SOURCES.find((s) => s.id.startsWith('kanopi'))!;
+        const barrel = DRIP_SOURCES.find((s) => s.id === 'tepi-tong')!;
+        expect(barrel.every[0]).toBeGreaterThan(canopy.every[0]);
     });
 
     it('tetesan dari kanopi jatuh ke genangan depan lapak; dari atap dan lampu juga ada', () => {
@@ -373,19 +427,19 @@ describe('mutu otomatis (tanpa tombol)', () => {
         }
     };
 
-    it('urutan turun: riak → pantulan → hujan → post-processing', () => {
+    it('urutan turun: riak → pantulan → tetesan → post-processing', () => {
         expect(tierSettings(0)).toEqual({
             ripples: true,
             reflections: true,
-            rainScale: 1,
+            dripScale: 1,
             post: true,
             shadows: true,
         });
         expect(tierSettings(1).ripples).toBe(false);
         expect(tierSettings(1).reflections).toBe(true);
         expect(tierSettings(2).reflections).toBe(false);
-        expect(tierSettings(2).rainScale).toBe(1);
-        expect(tierSettings(3).rainScale).toBe(0.5);
+        expect(tierSettings(2).dripScale).toBe(1);
+        expect(tierSettings(3).dripScale).toBe(0.5);
         expect(tierSettings(3).post).toBe(true);
         expect(tierSettings(MAX_TIER).post).toBe(false);
     });

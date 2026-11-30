@@ -7,7 +7,7 @@
  * Tanpa tombol dan tanpa pemberitahuan. Urutan turun (permintaan pemilik):
  *   1. riak dan percikan mati
  *   2. genangan tanpa pantulan (gelap berkilau statis)
- *   3. hujan dikurangi separuh
+ *   3. tetesan dikurangi separuh (revisi B2b: tidak ada hujan turun)
  *   4. post-processing berat dan bayangan mati
  *   lalu latar cadangan bila tingkat 4 masih berat 5 detik.
  *
@@ -24,8 +24,8 @@ export const MAX_TIER: QualityTier = 4;
 export type TierSettings = {
     ripples: boolean;
     reflections: boolean;
-    /** Pengali jumlah garis hujan. */
-    rainScale: number;
+    /** Pengali laju tetesan. */
+    dripScale: number;
     post: boolean;
     shadows: boolean;
 };
@@ -34,7 +34,7 @@ export function tierSettings(tier: QualityTier): TierSettings {
     return {
         ripples: tier < 1,
         reflections: tier < 2,
-        rainScale: tier < 3 ? 1 : 0.5,
+        dripScale: tier < 3 ? 1 : 0.5,
         post: tier < 4,
         shadows: tier < 4,
     };

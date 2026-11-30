@@ -89,9 +89,14 @@
         padding: 18px 20px;
         color: var(--hd-krem);
         font-family: var(--hd-font-isi);
+        /*
+         * Bagian atas dipekatkan (revisi B2b): di atas halo lampu yang putih,
+         * teks merah galat tetap ≥ 4,5:1. Titik gradasi sama dengan
+         * HD_PANEL_STOPS di tokens.ts (dicek tes).
+         */
         background: linear-gradient(
             180deg,
-            rgb(26 28 56 / 0.86),
+            rgb(18 19 40 / 0.92),
             var(--hd-panel-latar) 40%,
             rgb(9 10 22 / 0.9)
         );

@@ -1,10 +1,13 @@
 /**
- * Cuaca sehabis hujan (Tahap B2b): gerimis tipis, percikan di genangan,
- * tetesan lambat dari kanopi, atap, dan lampu, serta titik air bercahaya di
- * sekitar halo dan jendela. Semua di lapisan tanpa pantulan, aditif, dan
- * tidak menutupi panel (garis 1 piksel, titik 1–2 piksel).
+ * Suasana sehabis hujan (Tahap B2b, direvisi): tidak ada hujan yang turun.
+ * Yang ada hanya tetesan lambat dari tepi kanopi, lisplang atap, kepala lampu,
+ * daun tanaman, dan tepi tong, yang jatuh ke genangan dan menimbulkan riak;
+ * sesekali tetesan besar yang berkilau saat dekat cahaya lampu; percikan kecil
+ * saat air menyentuh jalan; dan titik air bercahaya di sekitar halo dan
+ * jendela. Irama tiap sumber acak dan tidak serempak.
  *
- * Draw call: gerimis 1, percikan 1, tetesan 1, titik air 1.
+ * Semua di lapisan tanpa pantulan, aditif, kecil (1–3 piksel), tidak
+ * menutupi panel. Draw call: tetesan 1, percikan 1, titik air 1.
  */
 import {
     AdditiveBlending,
@@ -12,30 +15,29 @@ import {
     BufferGeometry,
     Color,
     Float32BufferAttribute,
-    LineSegments,
     Points,
     ShaderMaterial,
-    Vector2,
 } from 'three';
 import type { Object3D } from 'three';
 import type { Bag } from './build';
 import { DRIP_SOURCES, LAYER_NO_REFLECTION } from './layout';
 import type { DripSource, Vec3 } from './layout';
 import {
-    RAIN_STREAKS,
+    BIG_DROP_CHANCE,
+    DRIP_RATE,
+    dropGlow,
     fallTime,
-    rainCount,
+    nextDripDelay,
     seededRandom,
-    splashRate,
 } from './logic';
-import type { RainLevel } from './logic';
-import { BURST_SHADER, MIST_SHADER, RAIN_SHADER } from './shaders';
+import type { DripLevel } from './logic';
+import { BURST_SHADER, DROP_SHADER, MIST_SHADER } from './shaders';
 
-/** Daerah gerimis (dunia): cukup menutup yang terlihat kamera. */
-const RAIN_BOX = { x0: -15, x1: 15, z0: -3.5, z1: 11, height: 13 } as const;
-const SPLASH_SLOTS = 32;
-const DROP_SLOTS = 16;
+const SPLASH_SLOTS = 24;
+const DROP_SLOTS = 20;
 const SPLASH_LIFE = 0.28;
+/** Titik air bercahaya per sumber cahaya (diperkuat dari 10). */
+const MIST_PER_SPOT = 14;
 
 /** Penerima air: genangan (riak) dan cek basah. */
 export type WaterSurface = {
@@ -54,6 +56,8 @@ type Drop = {
     z: number;
     start: number;
     duration: number;
+    big: boolean;
+    glow: number;
     landed: boolean;
 };
 
@@ -73,98 +77,83 @@ const additive = (
         }),
     );
 
+const points = (
+    bag: Bag,
+    attributes: Record<string, BufferAttribute>,
+    material: ShaderMaterial,
+) => {
+    const geometry = bag.add(new BufferGeometry());
+
+    for (const [name, attribute] of Object.entries(attributes)) {
+        geometry.setAttribute(name, attribute);
+    }
+
+    const object = new Points(geometry, material);
+    object.frustumCulled = false;
+
+    return object;
+};
+
 export class Weather {
     readonly objects: Object3D[] = [];
-    private readonly rain: LineSegments<BufferGeometry, ShaderMaterial>;
     private readonly bursts: Points<BufferGeometry, ShaderMaterial>;
     private readonly drops: Points<BufferGeometry, ShaderMaterial>;
     private readonly mist: Points<BufferGeometry, ShaderMaterial>;
     private readonly rand = seededRandom(97);
     private readonly nextDrip: number[];
     private readonly falling: Drop[] = [];
-    private nextSplash = 0;
     private burstSlot = 0;
-    private level: RainLevel = 'ringan';
+    private level: DripLevel = 'ringan';
     private scale = 1;
     private motion = true;
     private splashes = true;
 
     constructor(
         bag: Bag,
-        private readonly wetSpots: readonly [number, number][],
         glowSpots: readonly Vec3[],
+        /** Sumber cahaya untuk kilau tetesan (bola lampu, lentera). */
+        private readonly lights: readonly Vec3[],
         private readonly sources: readonly DripSource[] = DRIP_SOURCES,
     ) {
-        // Gerimis: dua titik per garis, posisi dari benih (shader).
-        const max = RAIN_STREAKS.normal;
-        const seeds = new Float32Array(max * 2 * 4);
-        const ends = new Float32Array(max * 2);
-        const rand = seededRandom(41);
+        const filled = (n: number, v: number) =>
+            new BufferAttribute(new Float32Array(n).fill(v), 1);
 
-        for (let i = 0; i < max; i++) {
-            const s = [
-                RAIN_BOX.x0 + rand() * (RAIN_BOX.x1 - RAIN_BOX.x0),
-                RAIN_BOX.z0 + rand() * (RAIN_BOX.z1 - RAIN_BOX.z0),
-                rand(),
-                7 + rand() * 3,
-            ];
-            seeds.set(s, i * 8);
-            seeds.set(s, i * 8 + 4);
-            ends[i * 2 + 1] = 1;
-        }
-
-        const rainGeometry = bag.add(new BufferGeometry());
-        // Posisi diisi shader; atribut wajib tetap ada untuk three.
-        rainGeometry.setAttribute(
-            'position',
-            new BufferAttribute(new Float32Array(max * 2 * 3), 3),
-        );
-        rainGeometry.setAttribute('seed', new BufferAttribute(seeds, 4));
-        rainGeometry.setAttribute('endpoint', new BufferAttribute(ends, 1));
-        this.rain = new LineSegments(
-            rainGeometry,
-            additive(bag, RAIN_SHADER, {
+        this.drops = points(
+            bag,
+            {
+                position: new BufferAttribute(
+                    new Float32Array(DROP_SLOTS * 3),
+                    3,
+                ),
+                start: filled(DROP_SLOTS, -10),
+                life: filled(DROP_SLOTS, 1),
+                size: filled(DROP_SLOTS, 2),
+                glow: filled(DROP_SLOTS, 0),
+            },
+            additive(bag, DROP_SHADER, {
                 time: { value: 0 },
-                height: { value: RAIN_BOX.height },
-                streak: { value: 0.32 },
-                wind: { value: new Vector2(-0.18, 0.06) },
-                color: { value: new Color(0.34, 0.42, 0.62) },
+                pixelRatio: { value: 1 },
+                cool: { value: new Color(0.62, 0.72, 0.95) },
+                warm: { value: new Color(1.5, 1.05, 0.55) },
             }),
         );
-        this.rain.frustumCulled = false;
 
-        // Percikan dan tetesan: kolam titik yang diisi CPU sesekali.
-        const pool = (slots: number, color: Color) => {
-            const geometry = bag.add(new BufferGeometry());
-            geometry.setAttribute(
-                'position',
-                new BufferAttribute(new Float32Array(slots * 3), 3),
-            );
-            geometry.setAttribute(
-                'start',
-                new BufferAttribute(new Float32Array(slots).fill(-10), 1),
-            );
-            geometry.setAttribute(
-                'life',
-                new BufferAttribute(
-                    new Float32Array(slots).fill(SPLASH_LIFE),
-                    1,
+        this.bursts = points(
+            bag,
+            {
+                position: new BufferAttribute(
+                    new Float32Array(SPLASH_SLOTS * 3),
+                    3,
                 ),
-            );
-            const points = new Points(
-                geometry,
-                additive(bag, BURST_SHADER, {
-                    time: { value: 0 },
-                    pixelRatio: { value: 1 },
-                    color: { value: color },
-                }),
-            );
-            points.frustumCulled = false;
-
-            return points;
-        };
-        this.bursts = pool(SPLASH_SLOTS, new Color(0.75, 0.85, 1.1));
-        this.drops = pool(DROP_SLOTS, new Color(0.9, 1.0, 1.3));
+                start: filled(SPLASH_SLOTS, -10),
+                life: filled(SPLASH_SLOTS, SPLASH_LIFE),
+            },
+            additive(bag, BURST_SHADER, {
+                time: { value: 0 },
+                pixelRatio: { value: 1 },
+                color: { value: new Color(0.75, 0.85, 1.1) },
+            }),
+        );
 
         // Titik air bercahaya di sekitar halo lampu dan jendela.
         const mistPositions: number[] = [];
@@ -172,88 +161,100 @@ export class Weather {
         const mrand = seededRandom(77);
 
         for (const [cx, cy, cz] of glowSpots) {
-            for (let i = 0; i < 10; i++) {
+            for (let i = 0; i < MIST_PER_SPOT; i++) {
                 mistPositions.push(
-                    cx + (mrand() - 0.5) * 1.8,
-                    cy + (mrand() - 0.5) * 1.4,
-                    cz + 0.3 + mrand() * 0.6,
+                    cx + (mrand() - 0.5) * 2,
+                    cy + (mrand() - 0.5) * 1.6,
+                    cz + 0.3 + mrand() * 0.7,
                 );
                 mistSeeds.push(mrand(), mrand(), mrand());
             }
         }
 
-        const mistGeometry = bag.add(new BufferGeometry());
-        mistGeometry.setAttribute(
-            'position',
-            new Float32BufferAttribute(mistPositions, 3),
-        );
-        mistGeometry.setAttribute(
-            'seed',
-            new Float32BufferAttribute(mistSeeds, 3),
-        );
-        this.mist = new Points(
-            mistGeometry,
+        this.mist = points(
+            bag,
+            {
+                position: new Float32BufferAttribute(mistPositions, 3),
+                seed: new Float32BufferAttribute(mistSeeds, 3),
+            },
             additive(bag, MIST_SHADER, {
                 time: { value: 0 },
                 pixelRatio: { value: 1 },
                 motion: { value: 1 },
-                color: { value: new Color(1.35, 1.05, 0.7) },
+                color: { value: new Color(1.55, 1.18, 0.78) },
             }),
         );
 
-        this.nextDrip = this.sources.map(() => this.rand() * 2);
-        this.objects.push(this.rain, this.bursts, this.drops, this.mist);
+        // Awal tiap sumber diacak agar tidak menetes serempak.
+        this.nextDrip = this.sources.map((s) => this.rand() * s.every[1]);
+        this.objects.push(this.drops, this.bursts, this.mist);
 
         for (const object of this.objects) {
             object.layers.set(LAYER_NO_REFLECTION);
         }
-
-        this.setRain('ringan', 1);
     }
 
-    /** Tingkat gerimis dan skala mutu (penjaga mutu mengurangi hujan). */
-    setRain(level: RainLevel, scale = this.scale): void {
+    /** Tingkat tetesan dan skala mutu (penjaga mutu mengurangi tetesan). */
+    setLevel(level: DripLevel, scale = this.scale): void {
         this.level = level;
         this.scale = scale;
-        this.applyCount();
+        this.applyVisibility();
+        this.wake();
     }
 
-    get rainLevel(): RainLevel {
+    /** Sumber yang berhenti (tingkat Mati) mulai lagi di waktu acak masing-masing. */
+    private wake(): void {
+        this.nextDrip.forEach((delay, i) => {
+            if (!Number.isFinite(delay)) {
+                this.nextDrip[i] = this.rand() * this.sources[i].every[1];
+            }
+        });
+    }
+
+    get dripLevel(): DripLevel {
         return this.level;
     }
 
-    /** Jumlah garis hujan yang sedang digambar. */
-    get streaks(): number {
-        return this.motion ? rainCount(this.level, this.scale) : 0;
+    /** Laju tetesan yang berlaku (0 = tidak menetes). */
+    get rate(): number {
+        return this.motion ? DRIP_RATE[this.level] * this.scale : 0;
+    }
+
+    /** Jumlah tetesan yang sedang jatuh. */
+    get activeDrops(): number {
+        return this.falling.length;
     }
 
     /**
-     * Gerak diizinkan (prefers-reduced-motion mematikan hujan, tetesan,
+     * Gerak diizinkan (prefers-reduced-motion menghentikan tetesan dan
      * percikan) dan percikan/riak diizinkan penjaga mutu.
      */
     setFlags(flags: { motion: boolean; splashes: boolean }): void {
         this.motion = flags.motion;
         this.splashes = flags.splashes;
-        this.applyCount();
         this.mist.material.uniforms.motion.value = flags.motion ? 1 : 0;
-    }
+        this.applyVisibility();
 
-    setPixelRatio(ratio: number): void {
-        for (const points of [this.bursts, this.drops, this.mist]) {
-            points.material.uniforms.pixelRatio.value = ratio;
+        if (!flags.motion) {
+            this.falling.length = 0;
+        } else {
+            this.wake();
         }
     }
 
-    private applyCount(): void {
-        const count = this.streaks;
-        this.rain.geometry.setDrawRange(0, count * 2);
-        this.rain.visible = count > 0;
-        this.drops.visible = this.motion;
+    setPixelRatio(ratio: number): void {
+        for (const object of [this.bursts, this.drops, this.mist]) {
+            object.material.uniforms.pixelRatio.value = ratio;
+        }
+    }
+
+    private applyVisibility(): void {
+        this.drops.visible = this.rate > 0;
         this.bursts.visible = this.motion && this.splashes;
     }
 
     update(dt: number, time: number, water: WaterSurface): void {
-        for (const object of [this.rain, this.bursts, this.drops, this.mist]) {
+        for (const object of [this.bursts, this.drops, this.mist]) {
             object.material.uniforms.time.value = time;
         }
 
@@ -261,33 +262,9 @@ export class Weather {
             return;
         }
 
-        // Percikan gerimis: sebagian besar di genangan (dengan riak), sisanya di jalan.
-        const rate = splashRate(this.streaks);
-        this.nextSplash -= dt;
+        const rate = this.rate;
 
-        while (rate > 0 && this.nextSplash <= 0) {
-            this.nextSplash += (0.5 + this.rand()) / rate;
-
-            if (this.rand() < 0.7 && this.wetSpots.length > 0) {
-                const [x, z] =
-                    this.wetSpots[
-                        Math.floor(this.rand() * this.wetSpots.length)
-                    ];
-                this.impact(x, z, time, 0.55, water);
-            } else {
-                this.impact(
-                    RAIN_BOX.x0 +
-                        3 +
-                        this.rand() * (RAIN_BOX.x1 - RAIN_BOX.x0 - 6),
-                    -2 + this.rand() * 9,
-                    time,
-                    0,
-                    water,
-                );
-            }
-        }
-
-        // Tetesan lambat: jatuh bebas lalu menimbulkan riak di genangan.
+        // Tiap sumber menetes dengan iramanya sendiri.
         this.sources.forEach((source, i) => {
             this.nextDrip[i] -= dt;
 
@@ -295,25 +272,38 @@ export class Weather {
                 return;
             }
 
-            const [lo, hi] = source.every;
-            this.nextDrip[i] = lo + this.rand() * (hi - lo);
-            const [x, y, z] = source.position;
+            this.nextDrip[i] = nextDripDelay(
+                source.every,
+                rate,
+                this.rand(),
+                this.rand(),
+            );
 
-            if (this.falling.length < DROP_SLOTS) {
-                this.falling.push({
-                    x,
-                    y0: y,
-                    z,
-                    start: time,
-                    duration: fallTime(y),
-                    landed: false,
-                });
+            if (rate <= 0 || this.falling.length >= DROP_SLOTS) {
+                return;
             }
+
+            const [x, y, z] = source.position;
+            const big = this.rand() < BIG_DROP_CHANCE;
+            this.falling.push({
+                x,
+                y0: y,
+                z,
+                start: time,
+                duration: fallTime(y),
+                big,
+                // Tetesan besar berkilau saat dekat lampu; kecil hanya sedikit.
+                glow: dropGlow(source.position, this.lights) * (big ? 1 : 0.35),
+                landed: false,
+            });
         });
 
-        const positions = this.drops.geometry.getAttribute('position');
-        const starts = this.drops.geometry.getAttribute('start');
-        const lives = this.drops.geometry.getAttribute('life');
+        const geometry = this.drops.geometry;
+        const positions = geometry.getAttribute('position');
+        const starts = geometry.getAttribute('start');
+        const lives = geometry.getAttribute('life');
+        const sizes = geometry.getAttribute('size');
+        const glows = geometry.getAttribute('glow');
 
         for (let i = 0; i < DROP_SLOTS; i++) {
             const drop = this.falling[i];
@@ -328,16 +318,18 @@ export class Weather {
             positions.setXYZ(i, drop.x, y, drop.z);
             starts.setX(i, drop.start);
             lives.setX(i, drop.duration + 0.05);
+            sizes.setX(i, drop.big ? 3 : 2);
+            glows.setX(i, drop.glow);
 
             if (age >= drop.duration && !drop.landed) {
                 drop.landed = true;
-                this.impact(drop.x, drop.z, time, 1, water);
+                this.impact(drop.x, drop.z, time, drop.big ? 1.35 : 1, water);
             }
         }
 
-        positions.needsUpdate = true;
-        starts.needsUpdate = true;
-        lives.needsUpdate = true;
+        for (const attribute of [positions, starts, lives, sizes, glows]) {
+            attribute.needsUpdate = true;
+        }
 
         // Buang tetesan yang sudah mendarat.
         for (let i = this.falling.length - 1; i >= 0; i--) {
@@ -347,7 +339,7 @@ export class Weather {
         }
     }
 
-    /** Air jatuh di (x, z): riak bila di genangan, percikan kecil di mana pun. */
+    /** Air menyentuh jalan di (x, z): riak bila di genangan, percikan kecil. */
     impact(
         x: number,
         z: number,

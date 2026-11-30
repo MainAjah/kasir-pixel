@@ -118,31 +118,6 @@ export function isWet(
     return false;
 }
 
-/** Titik air acak di genangan (untuk percikan hujan), berbenih. */
-export function wetPoints(
-    masks: readonly PuddleMask[],
-    count: number,
-    seed = 31,
-): [number, number][] {
-    const rand = seededRandom(seed);
-    const points: [number, number][] = [];
-    let guard = 0;
-
-    while (points.length < count && guard < count * 60 && masks.length > 0) {
-        guard++;
-        const m = masks[Math.floor(rand() * masks.length)];
-        const p = m.puddle;
-        const x = p.x - p.w / 2 + rand() * p.w;
-        const z = p.z - p.d / 2 + rand() * p.d;
-
-        if (isWet([m], x, z)) {
-            points.push([x, z]);
-        }
-    }
-
-    return points;
-}
-
 /** Riak lingkaran yang sedang hidup: pusat (x, z), waktu mulai, kekuatan. */
 export type Ripple = { x: number; z: number; start: number; strength: number };
 
