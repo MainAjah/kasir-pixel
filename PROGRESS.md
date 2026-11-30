@@ -1,8 +1,795 @@
 # PROGRESS
 
+## Tahap HD-2D A+: Kualitas aset pixel art Higgsfield (30 Nov 2026)
+
+Status: **selesai dan disetujui pemilik (30 Nov 2026), belum di-commit.** Cabang `feature/hd2d-ui`, di atas `cd9bc0d`. Halaman kasir, Beranda, dan logika bisnis tidak disentuh. Aset lama disimpan di `tmp/hd2d_lama/` (di luar commit) sampai pemilik menyetujui yang baru.
+
+### Akar masalah dan perbaikannya
+
+- **Audit 1920×1080** (piksel layar per texel): zombie 6,1; pohon 3,9–4,5; lapak, lampu, dan greepy 3,1–3,6; properti kecil 1,7–2,4.
+  - Skala penempatan properti berbeda-beda (0,7–1,7), sehingga kerapatan pikselnya 19–46 texel per satuan.
+  - Piksel seni hasil AI 1–1,5 piksel berkas, sehingga sebagian piksel menjadi 1 dan sebagian 2.
+  - Ikon ±64×70 ditampilkan di kotak 40 px (diperkecil ±0,6×), dan latar 672×380 ditarik 2,86× ke 1080p.
+- **Target yang disetujui (A):** 32 texel per satuan untuk semua aset Higgsfield. Zombie tetap 1,9× (16,8 texel per satuan), greepy tetap 32.
+- **Hasil kerapatan:**
+  - Properti: 1 piksel seni = 1 texel pada skala ±1. Ukuran berkas = ukuran dunia × 32, jadi ukuran dunianya sama seperti sebelumnya. Kerapatan 16 sempat diuji, tetapi botol dan peti menjadi gumpalan.
+  - Tekstur: AI menggambar dengan grid ±16 px sumber. Hasilnya diolah menjadi tepat 2×2 texel per piksel seni (16 per satuan, mendekati zombie), dan berkasnya tetap 256 px.
+  - Ikon 20×20 tampil tepat 2× di kotak 40 px. Latar 960×540 tampil tepat 2× di 1080p.
+- **Pasca-proses baru:**
+  - warna **mayoritas per blok**, bukan satu piksel tengah;
+  - palet 32 warna;
+  - alpha biner;
+  - serpih dan potongan properti tetangga dibuang;
+  - tekstur diuji dengan susunan 3×3. Plester punya balok ganda di tepi, jadi satu balok dibuang dan ukurannya menjadi 244×252.
+
+### Yang sudah selesai (pilihan pemilik)
+
+| Kelompok | Pilihan | Hasil |
+| --- | --- | --- |
+| a. Tekstur | jalan 1, plester 4, atap 6, kayu 10 (mode 2×2) | 256×256; plester 244×252 |
+| b. Properti lama | lembar A1 (lampu, pohon, semak, tanaman pot), B4 (lapak, papan nama, bangku, karung, tong, peti) | 32 texel per satuan, skala ±1 |
+| b. Properti tambahan | lembar C8 (tong air hujan, papan petunjuk, payung, lampion, ember), D10 (etalase, kotak bunga, keranjang, pot kecil, pagar) | ditempatkan di adegan (disetujui) |
+| c. Ikon | minuman 1, makanan ringan 4, sembako 7, kebutuhan rumah 10 | 36 ikon 20×20 (9 nama lama tetap sama) |
+| d. Latar judul | concept varian 1 (4K → 960×540, ruang logo di tengah atas) | `latar/konsep-senja.png` |
+
+### Perubahan kode (hanya yang dituntut aset baru)
+
+- **`assets.ts`:**
+  - ukuran sprite baru;
+  - plester 244×252;
+  - 10 slot sprite tambahan, masing-masing dengan cadangan dari kode.
+- **`layout.ts`:**
+  - skala penempatan dibuat ±1 dengan ukuran dunia tetap (dua pohon 1,08 dan 0,92; latar depan 1,53 dan 1,8);
+  - titik jangkar diukur ulang dari gambar baru: puncak meja 88, bawah kanopi 40, pita belakang lapak 41–87, bola lampu (24, 53), kepala lentera 0–72;
+  - penempatan 11 sprite tambahan;
+  - opsi `reflect: false` (tidak ikut dipantulkan genangan) dan `contact: false` (tanpa bayangan kontak), untuk menekan draw call.
+- **`build.ts`:**
+  - ukuran ulangan plester mengikuti `TEXTURES.dinding.size`;
+  - jendela toko memakai sprite etalase di atas latar ruangan hangat (`shopDisplayCanvas`). Bila gagal dimuat, rak lama dari kode dipakai sebagai cadangan.
+- **`hd2d-scene.ts`:** meneruskan gambar etalase dan menerapkan `reflect` dan `contact`.
+- **`hd2d.css` (B1):** ikon di `.hd-baris__ikon` berukuran tetap 40×40 (tepat 2×).
+- **Tes:**
+  - angka ukuran lapak dan tong;
+  - tes baru: aset tambahan tidak menghalangi jalur dan pos duduk greepy;
+  - tes baru: kotak bunga di bawah jendela atas dan lampion di bawah lisplang;
+  - tes baru: setiap slot sprite dipakai;
+  - tes baru: aset yang tidak dipantulkan tidak berbayangan;
+  - tes baru: etalase muat di jendela.
+
+### Penempatan aset tambahan
+
+| Aset | Tempat |
+| --- | --- |
+| etalase | isi jendela toko di sayap kanan (menggantikan rak polos dari kode) |
+| tong air hujan, ember, pot kecil | sudut kanan sayap, di bawah lisplang |
+| payung | dijemur terbalik di antara lapak dan sayap kanan (x 3, z −1,2) |
+| papan petunjuk | dekat pintu (x −6,2, z −1), di luar jalur greepy; usulan awal (x −7,2, z 2,6) tepat di jalur lari greepy |
+| lampion | di bawah lisplang bangunan utama, di antara dua jendela atas |
+| kotak bunga ×2 | di bawah dua jendela atas |
+| keranjang buah | di atas dudukan bangku |
+| pagar | sisi kanan, di depan semak kanan |
+
+- Payung dan pot kecil dipindah dari usulan awal karena tertutup bangku dan peti.
+- Di halaman kasir (1366), aset di sisi kanan sayap berada di bawah panel kanan, jadi hanya terlihat di lab dan layar yang lebih lebar.
+
+### Pemeriksaan
+
+- Vitest **384 lulus** (termasuk tes kontras B1), Pest **437 lulus**, `tsc` bersih, Pint lulus; lint hanya dua peringatan lama di `docs/`.
+- **Browser 1366×768 dan 1920×1080:** konsol bersih, dan semua aset termuat tanpa cadangan.
+- **Draw call dan CPU (mutu penuh, lab):**
+
+| | Sebelum A+ | Sesudah A+ |
+| --- | --- | --- |
+| Draw call bingkai biasa | 85 | 99–100 |
+| Draw call bingkai pantulan (tiap 3 bingkai) | ±121 | 139–140 |
+| CPU p50 / p90 | 1,5 / 2,4 ms | 1,2–1,4 / 2,0–2,1 ms |
+
+  - Kenaikan draw call berasal dari 10 sprite baru dan bayangan kontaknya.
+  - Sebelum dihemat, angkanya 101 dan 146. Ada dua langkah penghematan:
+    - enam aset kecil yang jauh dari genangan tidak ikut dipantulkan;
+    - ember dan pot kecil tidak diberi bayangan kontak.
+  - CPU tidak memburuk.
+- **Pasang/lepas 20×:** sisa paling banyak **0 geometri, 0 tekstur**; heap JS 52,3 MB.
+- **Lab komponen B1:** 9 ikon termuat 20×20 dan tampil 40×40.
+- **Tangkapan** (tidak di-commit, di `.playwright-mcp/`):
+  - sebelum: `aplus-sebelum-1366.png` dan `aplus-sebelum-1920-adegan.png` (keadaan `cd9bc0d`), serta `aplus-sebelum-1920.png` (dengan panel lab);
+  - sesudah: `aplus-sesudah-1366.png` dan `aplus-sesudah-1920.png`;
+  - per kelompok: `aplus-2a-*`, `aplus-2b-*`, `aplus-2c-*`, `aplus-tambahan*`.
+
+### Biaya Higgsfield
+
+| Kelompok | Gambar | Pengaturan | Kredit |
+| --- | --- | --- | --- |
+| a. Tekstur | 12 | xhigh, 2k, 3 varian | 42 |
+| b. Lembar properti A–D | 12 | xhigh, 2k, transparan, 3 varian | 42 |
+| c. Lembar ikon | 12 | xhigh, 2k, transparan, 3 varian | 42 |
+| d. Concept senja | 2 | xhigh, 4k, 16:9 | 11 |
+| **Jumlah A+** | **38** | | **137** (sesuai perkiraan) |
+
+- **Saldo:** 977,25 sebelum A+, **840,25** sesudahnya.
+- **Proyek ini:** Tahap A 12,75 + A+ 137 = **149,75 dari anggaran 300** (sisa 150,25).
+- Quality max tidak dipakai. Tidak ada job yang gagal, nsfw, atau ip_detected, dan tidak ada generate ulang.
+- Empat permintaan per kelompok sempat ditolak antrean (batas 8 job berjalan). Permintaan itu tidak ditagih dan dikirim setelah slot kosong, sehingga totalnya tetap 12 per kelompok.
+- Prompt, job tiap varian, dan pilihan pemilik tercatat di `docs/hd2d-prompts.txt`; kredit aset di `public/assets/hd2d/CREDITS.md`.
+
+### Berkas di luar commit
+
+- `tmp/hd2d_raw/`: berkas mentah 2048 dan 4K, catatan job `jobs_2*.json`.
+- `tmp/hd2d_kandidat/`: semua varian olahan.
+- `tmp/hd2d_lama/`: aset Tahap A yang diganti.
+- `.playwright-mcp/`: tangkapan layar.
+- Folder `tmp/` belum ada di `.gitignore`, jadi folder ini dibiarkan tidak di-stage.
+- Berkas lama di `tmp/hd2d_lama/` bisa dihapus setelah pemilik menyetujui A+. Penghapusan baru dilakukan bila pemilik memintanya.
+
+### Batasan
+
+- Grid piksel AI tidak beraturan (±8–21 px sumber), jadi tiap piksel hasil berupa warna mayoritas. Ada detail kecil yang menyatu, misalnya uap kopi tipis.
+- Zombie (16,8 texel per satuan) tetap lebih kasar dari properti (32), sesuai keputusan target A.
+- Aset tambahan berupa sprite saja: lampion dan etalase tidak memancarkan cahaya baru.
+
+### Saran untuk tahap berikutnya
+
+- Setujui A+ lalu commit (tanpa `tmp/`, `.playwright-mcp/`, dan `greepy.png` asli).
+- Lanjutkan **Tahap 11B–11E (REST API)**: Sonnet, upaya sedang, di sesi baru. Sesudahnya B3–B6 (layar judul memakai `latar/konsep-senja.png`, kasir memakai ikon 20×20 tampil 2×).
+
+## Tahap HD-2D B2b: Adegan senja sehabis hujan yang hidup (30 Nov 2026)
+
+Status:
+- **Versi pertama** disetujui pemilik, di-commit bersama B2 (`0e0b979`), dan di-push.
+- **Revisi pemilik "sehabis hujan, bukan hujan" (30 Nov 2026):** disetujui, di-commit sebagai `cd9bc0d`, dan di-push.
+- **Berkas yang berubah:** hanya modul adegan `resources/js/hd2d/scene/`, lab `/hd2d-scene-lab`, `hd2d.css` (latar cadangan dan, pada revisi, gradasi atas panel B1), `tokens.ts` dan `hd2d.test.ts` B1 (revisi kontras), `scene-backdrop.tsx` (bawaan mutu otomatis), dan `CREDITS.md`.
+- Halaman kasir, Beranda, dan tahap lain tidak disentuh. Higgsfield tidak dipanggil.
+
+### Revisi pemilik: sehabis hujan, tanpa hujan turun (30 Nov 2026)
+
+1. **Gerimis dihapus seluruhnya:** garis hujan dari langit, `RAIN_SHADER`, percikan hujan acak di jalan, `rainCount`, `splashRate`, `RAIN_STREAKS`, `wetPoints`, beserta tesnya.
+   - Tingkat **Mati, Ringan (bawaan), Normal** kini mengatur **tetesan** (`DripLevel`, `DRIP_RATE` 0, 1, 1,8).
+   - Opsi adegan menjadi `drips`, API `setDrips()`, di lab "Tetesan" (`?tetes=`).
+2. **Dipertahankan dan diperkuat:**
+   - tetesan lambat dari tepi kanopi, lisplang atap, dan kepala lampu yang jatuh ke genangan dan menimbulkan riak;
+   - titik air bercahaya di sekitar halo dan jendela (14 per sumber, sebelumnya 10, sedikit lebih terang);
+   - kilau jalan basah dan pantulan genangan tetap sama.
+3. **Ditambahkan secukupnya:**
+   - tetesan sesekali dari daun tanaman (tanaman di pintu, pohon kiri, semak kanan) dan tepi tong, dengan jeda 3–11 detik, lebih jarang daripada kanopi;
+   - **tetesan besar berkilau** (peluang 16%): 3 piksel, riak lebih kuat. Kilaunya hangat menurut jarak ke lampu (`dropGlow`) dan ditangkap bloom; tetesan kecil hanya sedikit berkilau;
+   - **irama acak dan tidak serempak:** awal tiap sumber diacak, jeda diacak di rentang sumber, dan sesekali ada tetes susulan cepat (`nextDripDelay`).
+4. **Mutu otomatis:** urutan turun menjadi riak dan percikan mati → genangan statis → **tetesan dikurangi separuh** → post-processing dan bayangan mati → latar cadangan. Lab dan HUD (tetesan yang sedang jatuh) disesuaikan.
+5. **Gerak dikurangi:** tetesan, percikan, riak, awan, kunang-kunang, dan greepy berhenti (diuji di browser: 0 tetesan, 0 riak, greepy duduk).
+6. **Kontras panel (disetujui pemilik):**
+   - gradasi atas panel B1 dipekatkan dari `rgb(26 28 56 / 0.86)` menjadi **`rgb(18 19 40 / 0.92)`**;
+   - titik gradasi dicatat di `HD_PANEL_STOPS` (tokens.ts);
+   - tes kontras B1 diperketat: **setiap titik gradasi** di atas latar putih ≥ 4,5:1 untuk semua warna teks, dan CSS harus memakai titik yang sama.
+   - **Ukur ulang di adegan** (piksel paling terang di bawah panel kanan = putih, halo lampu kanan), kontras terburuk di seluruh gradasi:
+
+| Teks | Kontras terburuk |
+| --- | --- |
+| Krem | 10,86 |
+| Sekunder | 5,97 |
+| Emas | 7,72 |
+| **Merah galat** | **4,61** (di titik tengah; bagian atas sekitar 5,1) |
+| Hijau | 7,72 |
+
+   - Dialog kiri bawah: terburuk 5,55.
+7. **Pemeriksaan revisi:**
+   - Vitest **382 lulus**, Pest 437 lulus, `tsc` bersih, Pint lulus; lint hanya dua peringatan lama di `docs/`;
+   - browser 1366×768 dan 1920×1080, konsol bersih;
+   - mutu penuh: draw call 85, dan ±121 pada bingkai pantulan; CPU p50/p90 1,5/2,4 ms;
+   - Ringan: 0–5 tetesan jatuh sekaligus; tingkat Mati 0;
+   - pasang/lepas 20× dua putaran: sisa 0 geometri dan 0 tekstur; heap JS naik-turun 34–61 MB mengikuti GC.
+   - Tangkapan sebelum (bergerimis) dan sesudah ada di `.playwright-mcp/b2b-sesudah-*.png` dan `b2b-rev-sesudah-*.png` (tidak di-commit).
+
+Bagian di bawah ini menjelaskan versi pertama B2b. Hal yang berubah karena revisi (gerimis, tingkat hujan, urutan mutu) mengikuti bagian revisi di atas.
+
+### Keputusan pemilik (30 Nov 2026)
+
+- **Greepy** (`public/assets/hd2d/char/greepy.png`):
+  - gambar pemilik sendiri atau berlisensi, menurut pemilik, dicatat di CREDITS.md. Sebelumnya saya melaporkan kemiripannya dengan karakter game komersial.
+  - Semua gerak dibuat dari transformasi satu bingkai.
+  - Dipakai salinan kecil 40×41 px; berkas asli 4,1 MB tidak dimuat dan **tidak di-commit**.
+- **Tanpa tombol di halaman kasir:** tidak ada tombol Efek Tinggi/Ringan, tidak ada tombol Suara, tidak ada audio apa pun. Mutu diatur otomatis. Tombol mutu, tingkat, dan hujan hanya ada di lab.
+- **Revisi aturan kredit Higgsfield** (menggantikan batas 15/8 kredit):
+  - batas proyek ini 300 kredit (saldo ±987 dibagi 3 proyek);
+  - quality xhigh boleh; resolusi 2k untuk aset biasa dan 4k untuk gambar utama (layar judul, latar);
+  - 3–4 varian per prompt; quality max hanya untuk gambar kunci;
+  - tetap wajib `estimate_image_cost`, total perkiraan, dan persetujuan; tidak ada generate ulang otomatis;
+  - hasil dirapikan dengan nearest dan kuantisasi palet;
+  - kredit hanya dipakai di tahap aset yang diminta eksplisit. B2b dan B4 tidak memanggil Higgsfield.
+
+### Pemeriksaan greepy (dilaporkan sebelum dipakai)
+
+- **Berkas:** 2048×2048 RGBA, **satu bingkai** (bukan lembar animasi). Konten 1654×1677 px, menghadap depan agak miring. Alpha hampir biner.
+- **Animasi:** tidak ada animasi lari, duduk, kibas, atau putar.
+- **Piksel seni:** tidak seragam (blok 1–13 px).
+- **Skala yang dipilih:** diperkecil nearest ke **40×41 px = 1,25 × 1,28 satuan, 32 texel per satuan**, sama dengan properti; kira-kira setengah tinggi zombie.
+
+### Yang sudah selesai
+
+1. **Langit** (`palette.ts`, `shaders.ts`, `build.ts`):
+   - gradasi indigo-teal → ungu → merah muda → cakrawala oranye, yang bergeser sangat pelan ke merah muda (periode 140 detik);
+   - dua lapis awan piksel dari kode (`cloudStripMatrix`, bisa diulang) bergerak sangat pelan dengan tepi bawah oranye senja; lapis dekat sesekali menutup bulan;
+   - bintang tetap berkelip;
+   - cahaya langit biru-ungu dan grading memberi sisi gelap nuansa dingin, kontras dengan lentera oranye. Zombie dan lapak tetap terang.
+2. **Jalan basah:**
+   - batu lebih gelap kebiruan; kilau Phong hanya di texel tepi batu (`edgeMask` dari tekstur jalan), jadi kilaunya tetap berpiksel;
+   - garis kilau "tumpah" ber-dither memanjang ke arah kamera di bawah kedua lampu jalan, lentera dinding, dan lentera lapak, ikut berkedip bersama lampunya.
+3. **Genangan** (`water.ts`, `puddles.ts`):
+   - 4 genangan: depan lapak, bawah lampu kiri, sisi kiri, lantai depan kanan; tidak ada yang di bawah panel kasir pada 1366×768 (dites);
+   - bentuknya elips bergelombang dikurangi tinggi batu, sehingga tepinya mengikuti cekungan;
+   - **cara pantulan:** kamera cermin merender lapisan 0 ke buffer ¼ layar (NearestFilter, HalfFloat), **paling sering tiap 3 bingkai (±10 Hz)**. Buffer dibaca per texel dunia, ditambah warna langit menurut sudut pantul (seperti Fresnel). Jalan, genangan, hujan, dan partikel ada di lapisan 1 dan tidak ikut terpantul;
+   - riak lingkaran dihitung di shader dari 16 titik jatuh terakhir, dikunci ke grid 32 texel per satuan.
+4. **Hujan** (`weather.ts`):
+   - gerimis garis 1 piksel dalam satu draw call, posisi dihitung di shader. Tiga tingkat: Mati 0, **Ringan 240 (bawaan)**, Normal 480;
+   - percikan 2 piksel (70% di genangan dengan riak);
+   - tetesan lambat dari tepi kanopi, lisplang atap, dan kepala lampu. Tetesan kanopi dimajukan ke arah kamera (`towardCamera`) supaya jatuh ke genangan depan lapak;
+   - titik air bercahaya di sekitar halo dan jendela; kunang-kunang dikurangi dari 38 ke 16.
+5. **Greepy** (`critter.ts`):
+   - **jalur:** angka delapan di sisi kiri (mengitari lampu kiri dan area dekat tong), tidak melewati lapak, zombie, tiang lampu, atau bangku, dan tidak masuk celah tengah antarpanel (dites);
+   - **state:** lari (memantul, condong), diam, duduk (memipih), kejar kunang-kunang (lompat lebih tinggi mengikuti kunang-kunang yang lalu terbang menghilang), lompat, kibas sesudah keluar genangan, senang;
+   - di genangan memercik (riak dan percikan) dan pantulannya ikut terlihat;
+   - `reactToCheckout()` membuatnya melompat dua kali sambil berputar, dipicu tombol "Greepy senang" di lab;
+   - bayangan lembut berupa bayangan kontak yang mengecil saat melompat; urutan kedalaman benar terhadap tiang lampu, bangku, dan tong;
+   - saat gerak dikurangi: duduk diam di satu tempat.
+6. **Mutu otomatis** (`quality.ts`, memakai `FrameStats` dan ambang `GOVERNOR` dari perf.ts):
+   - urutan turun: 1 riak dan percikan mati → 2 genangan gelap berkilau statis → 3 hujan separuh → 4 post-processing dan bayangan mati → latar cadangan;
+   - histeresis: naik hanya sesudah 30 detik ringan, dan **terkunci** bila turun lagi dalam 60 detik sesudah naik.
+7. **Lain-lain:**
+   - fasad digabung per bahan (`mergeGeometries`), dari ±45 menjadi ±9 draw call;
+   - latar cadangan CSS memakai gradasi langit baru;
+   - lab: mutu Otomatis/Tinggi/Ringan, tingkat paksa 0–4, gerimis Mati/Ringan/Normal, "Greepy senang", dan HUD (tingkat, hujan, riak hidup, state greepy).
+
+### Pemeriksaan
+
+- **Vitest:** 377 tes lulus, termasuk 24 tes baru `hd2d/scene/b2b.test.ts`:
+  - langit dan latar cadangan, peta kilau, garis kilau;
+  - genangan di luar panel, bentuk mengikuti batu, cek basah, buffer riak;
+  - hujan, tetesan ke genangan, `towardCamera`;
+  - jalur dan perilaku greepy (memercik, kibas, senang, duduk saat gerak dikurangi);
+  - tangga mutu (urutan, kecepatan turun, histeresis, kunci, cadangan).
+- **Pest:** 437 lulus. **Lain-lain:** `tsc` bersih, Pint lulus. Lint hanya dua peringatan lama di `docs/referensi-karakter/alat/`.
+- **Browser (Playwright, Intel UHD lewat ANGLE D3D11), konsol bersih:**
+
+| Tingkat | Draw call | CPU p50 / p90 | Catatan |
+| --- | --- | --- | --- |
+| 0 (penuh) | 86, dan ±122 pada bingkai pantulan | 1,1–1,5 / 2,3 ms | |
+| 2 | 85 | 1,2 / 1,9 ms | |
+| 4 | 67 | 1,0 / 1,3 ms | |
+
+  - FPS ±27 (batas loop 30), sesuai sasaran (< 200 draw call, CPU p50 < 3 ms);
+  - pasang/lepas 20× dua putaran: sisa 0 geometri dan 0 tekstur, heap ±45 MB stabil;
+  - gerak dikurangi: hujan 0, riak 0, greepy duduk, awan diam;
+  - latar cadangan bergradasi langit baru tampil.
+- **Kontras teks panel di atas latar baru** (diukur dari piksel nyata di bawah area panel, 1366×768 dan 1920×1080):
+  - **dialog kiri bawah:** semua warna teks ≥ 4,56:1 (galat 4,56; krem 10,7; emas 7,6);
+  - **panel kanan:** piksel paling terang adalah inti halo lampu kanan setelah bloom (putih). Di bagian atas gradasi panel (rgb 26,28,56 pada 0,86), **teks merah galat hanya 3,75:1**; krem 8,8, sekunder 4,85, emas 6,3, hijau 6,3. Di warna dasar panel, merah 4,61:1.
+  - Tes kontras B1 tetap lulus karena hanya memakai warna dasar panel. Halo putih ini sudah ada sejak B2.
+  - **Usulan (perlu izin karena menyentuh CSS panel B1):** pekatkan gradasi atas panel, misalnya rgb(18 19 40 / 0.92). Tes B1 juga diperketat agar memakai warna gradasi atas.
+
+### Batasan
+
+- Pantulan diperbarui ±10 Hz, sehingga pantulan greepy dan riak di buffer sedikit tertinggal dari gerak aslinya (riak di shader tetap tiap bingkai).
+- Greepy tidak memakai peta bayangan lampu, hanya bayangan kontak, supaya peta bayangan tidak digambar ulang tiap bingkai.
+- Awan dan bulan hanya terlihat di langit kiri dan kanan bangunan.
+- Waktu GPU belum terukur. Angka resmi tetap dari laptop pemilik.
+
+### Saran untuk tahap berikutnya
+
+- Sesuai urutan pemilik: **Tahap 11B–11E (REST API)**, lalu B3–B6. Sonnet, upaya sedang.
+- Bila disetujui: perbaikan kontras panel B1 (perubahan kecil CSS dan tes).
+
+---
+
+## Tahap HD-2D B2: Modul HD2DScene, adegan luar ruangan saat senja (27 Nov 2026)
+
+Status: **selesai, menunggu persetujuan pemilik, belum di-commit.** Halaman kasir, Beranda, dan lab lama tidak disentuh. Tidak ada kredit Higgsfield yang terpakai.
+
+### Yang sudah selesai
+
+- **Modul `resources/js/hd2d/scene/`** (semua berkas baru, three@0.187.0 yang sudah terpasang, tanpa paket tambahan):
+  - **`hd2d-scene.ts` (kelas `HD2DScene`):**
+    - API: `create(host)`, `resize`, `setQuality('tinggi'|'ringan'|'otomatis')`, `setPostSwitches`, `setFrozen`, `flash()` (kilatan transaksi untuk B4), `getStats()`, `dispose()`. `dispose()` mengembalikan sisa geometri dan tekstur di GPU.
+    - Adegan hanya menampilkan; tidak membaca atau menulis data.
+  - **`assets.ts`:** objek `TEXTURES`/`SPRITES` yang menunjuk ke PNG Tahap A. Tiap slot punya cadangan piksel dari kode bila berkasnya gagal dimuat.
+  - **`layout.ts`:** tata letak murni (fasad, meja, zombie, lampu, properti, kamera) dan proyeksi untuk tes.
+  - **`post.ts`:** pass dari `three/addons`, berurutan RenderPass → clamp → UnrealBloomPass → tilt-shift horizontal dan vertikal → grading → OutputPass (ACES Filmic).
+  - **`shaders.ts`:** clamp, grading (saturasi, split-toning senja, vinyet, kilatan, grain), langit bergradasi dengan dither 4×4, bintang, dan kunang-kunang.
+  - **Lain-lain:** `build.ts` (pembangun objek dan `Bag` untuk dispose), `pixel-art.ts` (bulan sabit, isi etalase, siluet kota jauh dari kode), `logic.ts` (fungsi murni), `support.ts` (cek WebGL2 sebelum three dimuat).
+- **Isi adegan:**
+  - **Fasad:** dua badan bangunan. Sayap toko sedikit mundur sehingga sisi bangunan utama terlihat. Bertekstur plester + balok, atap genteng, alas papan kayu.
+  - **Pintu, jendela, papan nama:** pintu kayu berbingkai. Jendela menyala memakai `MeshBasicMaterial` dengan warna di atas 1,0 (bukan emissive). Etalase berisi rak botol. Papan nama ramuan tergantung.
+  - **Jalan dan meja lapak:**
+    - jalan berbatu;
+    - meja lapak dua lapis: palang belakang, botol, dan peti di lapisan belakang, kanopi dan badan meja di depan;
+    - zombie (gambar pemilik, gerak "diam" 2 bingkai yang ada, tidak digambar ulang) berdiri di antaranya, diterangi lentera lapak.
+  - **Cahaya:**
+    - dua lampu jalan dengan `PointLight` oranye yang berkedip dan berbayangan, plus halo;
+    - lentera dinding yang memakai kepala lentera dari sprite lampu jalan (bukan gambar baru).
+  - **Properti:** tong, peti, tanaman, karung, bangku, semak, dan pohon sebagai sprite (`alphaTest` 0,5), dengan bayangan kontak.
+  - **Langit:** senja bergradasi dengan bintang, bulan sabit, siluet kota dan kastel, kabut tipis, dan kunang-kunang.
+  - **Kamera:** FOV 30, sudut tiga perempat sedikit di atas, parallax halus mengikuti kursor.
+- **Aturan pemilik yang diterapkan:**
+  - pass clamp sebelum bloom;
+  - tilt-shift berfokus pada permukaan meja lapak, dihitung tiap bingkai dari proyeksi kamera;
+  - pixelRatio paling besar 1,5;
+  - `dispose()` lengkap;
+  - cadangan gradien gelap bila WebGL2 tidak ada, three gagal dimuat, konteks hilang, atau terlalu lambat (mode otomatis);
+  - `prefers-reduced-motion` mematikan parallax, kedip lampu, kunang-kunang, napas zombie, kelip bintang, dan grain bergerak;
+  - loop 30 FPS yang ada (`startLoop`) berhenti saat tab tersembunyi; render juga berhenti saat adegan tidak terlihat (IntersectionObserver).
+- **Dipakai ulang dari a3 dan diorama:** `FrameStats`/`PerfGovernor` (`perf.ts`), `startLoop`, pemuat dan gerak karakter pemilik (`reference-loader`, `transformFrame`, `motionFrame`, `frameAt`), serta pola dispose dan uji pasang/lepas.
+- **Komponen React `components/hd2d/scene-backdrop.tsx`:** latar penuh. three dimuat dengan `import()` hanya bila WebGL2 tersedia. Komponen ini disembunyikan dari pembaca layar dan tidak menangkap klik.
+- **Lab `/hd2d-scene-lab`** (`pages/hd2d-scene-lab.tsx`, hanya admin):
+  - kendali: mutu Tinggi/Ringan/Otomatis, sakelar tiap pass, bekukan waktu, kilatan transaksi, latar cadangan, panel kasir contoh, uji pasang/lepas 20×;
+  - HUD beban;
+  - alamat `?bersih=1`, `?mutu=`, `?beku=1`, `?cadangan=1`, `?kasir=1`.
+- **Perubahan kecil pada berkas lama:**
+  - `routes/web.php`: satu rute lab di grup admin;
+  - `resources/css/hd2d.css` (milik B1): kelas `.hd-latar-cadangan`.
+
+### Keputusan teknis yang perlu diketahui pemilik
+
+- **`PCFSoftShadowMap` sudah dihapus di three 0.187** (otomatis diganti dengan peringatan). Bayangan lembut dibuat dengan `PCFShadowMap` + `shadow.radius`.
+- **`customDepthMaterial` tidak perlu dipasang manual:** three 0.187 otomatis memakai `map` + `alphaTest` material untuk peta bayangan, termasuk lampu titik. Bayangan tetap mengikuti bentuk sprite.
+- **Pass clamp memakai cek bit (`floatBitsToUint`), bukan `isnan()`.** Kompiler shader D3D (ANGLE di Windows) memberi peringatan bahwa `isnan()` boleh dibuang.
+- **Peta bayangan tidak digambar tiap bingkai.** Bendanya diam, jadi bayangan hanya diperbarui saat awal, saat ganti mutu, dan saat bingkai napas zombie berganti. Hasilnya, draw call turun dari 223 ke 109 dan CPU p50 dari 3,5 ke 1,4 ms.
+- **Tekstur:** diperbesar nearest, sehingga piksel tetap tajam. Permukaan berulang (jalan, dinding, atap) memakai mipmap saat mengecil agar jalan jauh tidak berkilau.
+- **Zombie diperbesar 1,9× dan berdiri di pijakan 0,3** supaya kepala dan bahunya tampil di antara meja dan kanopi. Akibatnya pikselnya lebih besar daripada piksel properti (perlu dinilai pemilik).
+
+### Pemeriksaan
+
+- **Vitest:** 353 tes lulus, termasuk 17 tes baru `hd2d/scene/scene.test.ts`:
+  - aset: berkas ada dan ukurannya cocok, cadangan dari kode;
+  - tata letak: zombie di antara lapisan meja, lampu, adegan terlihat di 16:9, 4:3, dan 16:10;
+  - logika: pixelRatio ≤ 1,5, mode Ringan, gerak dikurangi, kedip lampu, garis fokus, pegas, kilatan;
+  - gambar piksel dari kode, dan shader.
+- **Pest:** 437 tes lulus, termasuk `Hd2dSceneLabTest` (admin bisa membuka; kasir dan bendahara ditolak; tamu diarahkan ke login).
+- **Lain-lain:** `tsc` bersih, Pint lulus, `npm run build` berhasil. Potongan `hd2d-scene` 23,9 KB (gzip 9,3 KB); three memakai potongan bersama.
+- **Lint:** dua peringatan lama di `docs/referensi-karakter/alat/`.
+- **Browser (Playwright, Intel UHD Graphics lewat ANGLE D3D11), 1366×768 dan 1920×1080:**
+  - konsol bersih;
+  - Tinggi: ±27,5 FPS (batas loop 30), CPU p50/p90 1,4/2,0 ms, ±109 draw call, ±1.500 segitiga;
+  - Ringan: CPU 1,0/1,3 ms, 91 draw call;
+  - pasang/lepas 20× tiga putaran: sisa 0 geometri dan 0 tekstur; heap JS naik-turun 30–50 MB, tidak terus naik;
+  - latar cadangan, konteks hilang (`WEBGL_lose_context`), dan gerak dikurangi: berfungsi.
+
+### Batasan
+
+- Waktu GPU belum diukur, karena pengukur GPU a3 bersifat privat di `webgl-view`. Angka resmi tetap dari pemilik di perangkatnya.
+- Draw call ±91–109 berasal dari banyak kotak kecil fasad (bingkai, kusen, tiang). Kotak-kotak itu bisa digabung bila perlu.
+- Puncak atap terpotong bingkai kamera, dan langit hanya terlihat di kiri dan kanan bangunan.
+- Tombol Efek Tinggi/Ringan baru ada di lab. Pemakaiannya di halaman kasir menunggu keputusan pemilik; tombol Suara tidak relevan untuk B2.
+
+### Saran untuk tahap berikutnya
+
+- Sesuai urutan pemilik: **Tahap 11B–11E (REST API)** dulu, sebelum B3–B6. Sonnet, upaya sedang; Opus bila logika checkout atau stok bermasalah.
+
+---
+
+## Tahap HD-2D B1: Token desain dan komponen dasar (27 Nov 2026)
+
+Status: **disetujui pemilik dan di-commit (`5c7f494`), lalu di-push bersama catatan ini ke `origin/feature/hd2d-ui`.** Cabang ini juga sudah di-push sebelum B1 sebagai cadangan, atas permintaan pemilik.
+
+### Keputusan pemilik untuk sisa Tahap B (27 Nov 2026)
+
+- **Urutan kerja:**
+  1. B2 `HD2DScene`;
+  2. Tahap 11B–11E (REST API);
+  3. B3–B6;
+  4. B7.
+
+  Tiap tahap berhenti untuk persetujuan, satu tahap per sesi. B2 dikerjakan pemilik di sesi baru.
+- **B3–B6, halaman yang diganti (hanya tampilan; alur, data, dan API tetap):**
+  - **Login:** judul besar Cinzel berpendar emas, teks "klik untuk memulai" berkedip pelan. Form login memakai alur otentikasi yang sudah ada.
+  - **Kasir utama:**
+    - adegan `HD2DScene` sebagai latar penuh;
+    - kanan: panel Daftar Barang dan Keranjang;
+    - kiri atas: papan nama, jam, kasir, level, XP, jumlah transaksi, omzet;
+    - kiri bawah: dialog zombie.
+  - **Struk:** modal gulungan perkamen dengan animasi buka.
+  - **Halaman lain** (laporan, produk dan stok, pengguna, pengaturan):
+    - latar gelap buram, tanpa adegan 3D penuh;
+    - panel dan tabel bergaya sama;
+    - tabel tetap padat dan bisa diurutkan.
+- **B7:** tes, lint, dan ringkasan biaya.
+- **Tombol Suara On/Off dan tombol Efek Tinggi/Ringan: BELUM DIPUTUSKAN.**
+  - Pesan pemilik berisi isian templat yang belum dipilih: "[ADA / TIDAK ADA]".
+  - Spesifikasi HD-2D awal meminta kedua tombol itu. Sebaliknya, keputusan lama pemilik (Tahap 5D/5E) membuang tombol senyap dan mode hemat daya.
+  - Harus ditanyakan sebelum B2 atau B4 membuatnya.
+- **Aturan kredit Higgsfield:**
+  - batas tambahan 8 kredit;
+  - satu gambar per prompt (tanpa `batch_size`/`count` > 1), quality high, tanpa xhigh atau max;
+  - selalu `estimate_image_cost` dulu, lalu tunggu persetujuan pemilik;
+  - tidak ada generate ulang aset yang sudah ada, kecuali diminta.
+  - Satu-satunya generate yang direncanakan: concept art senja 4k (±3,25 kredit) untuk latar layar judul, dan itu pun setelah disetujui.
+    - Prompt: prompt v2 yang sama ditambah kalimat dari pemilik, "True low-resolution pixel art, as if drawn on a small pixel grid and scaled up with nearest neighbor: … Limited palette of at most 32 colors. Flat neutral lighting from the upper left with no baked-in shadows."
+    - Hasilnya diperkecil nearest ke 960×540 agar pas digandakan 2× ke 1080p.
+  - Catatan: jatah Unlimited Higgsfield ditolak dari Claude Code (lihat Tahap A). Generate lewat Claude chat hanya bila pemilik memintanya.
+
+### Yang sudah selesai
+
+- **Token desain:** `resources/css/hd2d.css` (variabel `--hd-*`, dipakai sebagai kelas `hd-*`) dan `resources/js/components/hd2d/tokens.ts`.
+  - Warna sesuai spesifikasi: emas #e3c27a/#b8954f, krem #f1e8d6, sekunder #b9ad95, panel #0c0d1c 0,86, merah #e57a6a, hijau #9fd39a.
+  - Font: Cinzel untuk judul, Spectral untuk isi. Angka memakai `tabular-nums`.
+  - Fokus keyboard: garis emas 2 px.
+  - `prefers-reduced-motion` mematikan kedip, animasi masuk, dan transisi.
+- **Komponen** di `resources/js/components/hd2d/`, semuanya berkas baru:
+  - **`panel.tsx`:** panel gelap setengah tembus, garis emas ganda, berlian di empat sudut, judul Cinzel.
+  - **`button.tsx`:** tombol primer (emas) dan sekunder (garis emas); ukuran kecil, sedang, besar; keadaan nonaktif.
+  - **`input.tsx`:** label, petunjuk, galat merah lembut yang terhubung lewat `aria-describedby`, awalan "Rp", mode angka.
+  - **`tabs.tsx`:** tab bergaya menu game dengan berlian. Panah, Home, dan End berfungsi (pola tablist WAI-ARIA). Bila tidak muat, tab turun ke baris kedua.
+  - **`list-row.tsx`:** `HdList` (listbox) dan `HdListRow`.
+    - Isi baris: ikon piksel, nama asli, nama RPG miring emas sebagai hiasan, harga tabular, stok.
+    - Baris terpilih punya kursor berlian berkedip; hover memberi gradasi emas.
+    - Stok habis membuat baris redup. Kliknya tetap diteruskan agar penjaga bisa menjelaskan alasannya.
+  - **`modal.tsx`:** di atas Radix Dialog yang sudah ada. Fokus terkunci di dalam, Esc menutup, dan fokus kembali ke pemicunya.
+  - **`shopkeeper-dialog.tsx`:** potret zombie dada ke atas, memakai `BigPortrait` yang ada tanpa digambar ulang.
+    - Kalimat muncul seperti diketik (45 huruf per detik). Pembaca layar menerima kalimat utuh lewat wilayah status.
+    - Nada galat dan sukses punya warna sendiri.
+  - **`banner.tsx`:** "Transaksi Selesai" beserta rincian, lalu memudar sendiri. Tidak menangkap klik, dan diumumkan lewat wilayah status.
+  - **Pendukung:** `logic.ts` (fungsi murni) dan `use-reduced-motion.ts`.
+- **Lab `/hd2d-lab`** (`pages/hd2d-lab.tsx`, hanya admin, data contoh):
+  - semua komponen di atas latar `konsep-senja.png`, dengan susunan seperti kasir;
+  - bisa dicoba: panah/Enter menambah barang, bayar kurang, bayar lebih, stok habis, modal, dan banner.
+- **Perubahan kecil pada berkas lama** (bukan halaman):
+  - `routes/web.php`: satu rute lab di grup admin;
+  - `vite.config.ts`: Cinzel dan Spectral lewat `google()` dari laravel-vite-plugin, mekanisme yang sama dengan font yang sudah ada. Tanpa preload, jadi halaman lain tidak ikut mengunduh. Font diunduh saat build dan disajikan dari `public/build`.
+
+### Pemeriksaan
+
+- **Vitest:** 336 tes lulus, termasuk 13 tes baru `components/hd2d/hd2d.test.ts`:
+  - token TS sama dengan CSS;
+  - semua warna teks ≥ 4,5:1 bahkan bila panel berada di atas latar putih;
+  - teks tombol emas, kolom isian, efek mengetik, tab, dan baris aktif.
+- **Pest:** 433 tes lulus, termasuk `Hd2dLabTest` (admin bisa membuka; kasir dan bendahara ditolak; tamu diarahkan ke login).
+- **Lain-lain:** `tsc` bersih, Pint lulus, `npm run build` berhasil.
+- **Lint:** dua peringatan, keduanya di berkas lama `docs/referensi-karakter/alat/` yang tidak disentuh.
+- **Browser (Playwright, 1366×768, 1920×1080, 390×844):**
+  - konsol bersih;
+  - tidak ada gulir mendatar di HP;
+  - Cinzel dan Spectral termuat.
+
+### Batasan
+
+- Lab memakai gambar concept art sebagai latar sementara; adegan three.js baru dibuat di B2.
+- Efek interaksi kasir (ikon di meja, percikan, total berputar, getar panel, bunyi, XP) belum ada. Itu bagian B4, bukan komponen dasar.
+- Peringatan build "fontaine" berasal dari font lama (Instrument Sans, Pixelify Sans). Font baru sudah memakai `optimizedFallbacks: false`.
+
+### Saran untuk tahap berikutnya
+
+- **B2, `HD2DScene` eksterior** (three.js; memakai ulang pipa a3 dan pass dari `three/addons`; ada cadangan bila WebGL gagal): Opus, upaya tinggi.
+
+---
+
+## Tahap HD-2D A: Aset pixel art dari Higgsfield (27 Nov 2026)
+
+Status: **aset selesai dan sudah dipasca-proses, belum di-commit.** Cabang: `feature/hd2d-ui`. Tahap B (mengganti frontend) belum dimulai.
+
+### Keputusan pemilik
+
+- **Lingkungan:** luar ruangan, yaitu jalan depan toko saat senja. Toko item fantasi berdinding plester dan balok kayu, atap genteng, jendela hangat, papan nama botol ramuan, meja lapak, jalan berbatu, lampu jalan, dan langit senja dengan bulan sabit.
+- **Concept art:**
+  - v1 memakai prompt saya; diganti setelah pemilik merevisi.
+  - **v2 memakai prompt dari pemilik dan disetujui ("Pakai versi 2").** v2 menjadi referensi gaya untuk semua aset berikutnya dan sekaligus latar layar judul (tidak dibuat latar terpisah).
+- **Penjaga toko:** hanya zombie (gambar pemilik), tidak dibuat dengan AI.
+- **Ikon barang:** 9 ikon disesuaikan dengan kategori di database.
+  - Minuman: air mineral, teh botol, kopi.
+  - Makanan ringan: biskuit, keripik, cokelat.
+  - Sembako: beras, mi instan.
+  - Kebutuhan rumah: sabun.
+  - Empat produk yang sudah ada (Air mineral 600 ml, Biskuit kelapa, Keripik singkong, Cokelat batang) semuanya punya ikon.
+- **Batas kredit:** 15. Tiap generate didahului perkiraan biaya dan persetujuan.
+
+### Yang sudah selesai
+
+- **Aset di `public/assets/hd2d/` (24 berkas PNG, ±408 KB):**
+  - `latar/konsep-senja.png` (672×380);
+  - `tekstur/` jalan-batu, dinding-plester, atap-genteng, papan-kayu (256 px);
+  - `properti/` lampu-jalan, tong, peti, tanaman-pot, pohon-kecil, semak, bangku, papan-nama-ramuan, meja-lapak, karung;
+  - `ikon/` 9 barang di atas.
+- **Pasca-proses** (skrip Node tanpa paket tambahan, memakai pembaca PNG `docs/referensi-karakter/alat/png.js`):
+  - diperkecil 4× dengan nearest;
+  - palet 32 warna per gambar atau lembar;
+  - properti dengan alpha biner;
+  - ikon dengan 4 tingkat alpha, agar botol, plastik, uap, dan gelembung tetap bening;
+  - dipotong per komponen atau per sel;
+  - serpih kecil dibuang.
+- **`public/assets/hd2d/CREDITS.md`:** Higgsfield GPT Image 2.6, tanggal, dan job tiap aset.
+- **`docs/hd2d-prompts.txt`:** prompt lengkap, job, resolusi, referensi, dan kredit tiap gambar.
+
+### Biaya Higgsfield
+
+| Aset | Resolusi | Kredit |
+| --- | --- | --- |
+| Concept v1 (tidak dipakai) | 2k | 2 |
+| Concept v2 (disetujui) | 2k | 2 |
+| 4 tekstur + 2 lembar properti | 1k, referensi v2 | 7,5 |
+| Lembar 9 ikon | 1k, referensi v2 | 1,25 |
+| **Jumlah** | | **12,75 dari batas 15** |
+
+Saldo akun setelahnya 987,25 kredit. Tidak ada generate ulang, dan fitur Unlim atau gratis tidak dipakai.
+
+### Temuan saat diperiksa
+
+- **Uji ubin 3×3:**
+  - jalan batu, genteng, dan papan kayu langsung tersambung mulus;
+  - plester punya balok ganda di sambungan atas–bawah. Pola baloknya berulang tiap ±320 px, jadi tekstur dipotong ke baris 12–962 (tiga ulangan pola penuh) dan sekarang mulus tanpa kredit tambahan. Ukurannya menjadi 256×238 (tidak persegi; WebGL2 tetap bisa mengulang).
+- **Ukuran "piksel seni" hasil AI tidak tepat di grid** (sekitar 4–6 px sumber). Karena itu sebagian piksel hasil kecil tampak sedikit tidak rata. Ini bawaan sumbernya.
+
+### Batasan
+
+- Berkas mentah (1024 px dan 2688×1520) hanya ada di scratchpad sesi dan tidak masuk repo. Bila hilang, bisa diunduh ulang dari Higgsfield lewat job di `docs/hd2d-prompts.txt`.
+- Belum ada kode yang memakai aset ini. Itu bagian Tahap B.
+- Tidak ikut di-commit tanpa keputusan pemilik: `.playwright-mcp/`, `docs/referensi-antarmuka/hd2d-acuan.png`, `docs/referensi-diorama/5h-a3/coba-*.png`.
+
+### Saran untuk tahap berikutnya
+
+- **B1, token desain dan komponen dasar** (Cinzel + Spectral dari Google Fonts, warna dari palet aset): Sonnet, upaya tinggi.
+- **B2, `HD2DScene` eksterior three.js** (memakai ulang pipa a3: bloom, tilt-shift, kabut, olah warna, PointLight, penjaga performa): Opus, upaya tinggi.
+- Sebelum B, pertimbangkan dulu menyelesaikan Tahap 11B–11E, karena menyentuh halaman yang sama.
+
+---
+
+## Tahap 5H langkah a3: Rantai cahaya sore (WIP, 26–27 Nov 2026)
+
+Status: **belum selesai, di-commit sebagai WIP atas pilihan pemilik (27 Nov 2026), tanpa baris Co-Authored-By.** Tahap 5H kemudian **digantikan konsep baru** "toko item fantasi malam, aset Higgsfield" (lihat bagian keputusan di bawah). Kode a3 disimpan supaya bagiannya bisa dipakai ulang.
+
+### Yang sudah ada di kode (lab `/diorama-3d-lab`)
+
+- **Cahaya:**
+  - matahari jingga rendah (±18°) dengan peta bayangan 1024;
+  - penghalang sinar dinding kanan yang berlubang tepat di kaca jendela dan berkusen silang;
+  - cahaya langit hemisfer + oklusi ambien di warna vertex;
+  - dua lampu dinding (PointLight) + halo;
+  - berkas sinar jendela, debu berkilau di dalam berkas.
+- **Sprite karakter:**
+  - ikut gelap-terang: uji sinar analitik per texel, sama dengan `sunVisible` di TS;
+  - rim keemasan 1 texel;
+  - bayangan kontak dan bayangan panjang (quad penghasil bayangan menghadap matahari, `customDepthMaterial`);
+  - opsi garis luar.
+- **Pipa pasca:** target resolusi dalam (+ tekstur kedalaman) → bloom dual Kawase 3 tingkat → blur ½ dan ¼ → satu komposit (nearest atau sharp bilinear, DOF atau tilt-shift, kabut, olah warna, vinyet, dither).
+- **Kendali dan ukuran:**
+  - HUD `?hud=1`;
+  - penjaga performa tingkat 0–3;
+  - sakelar per efek, `?efek=`, `?tingkat=`;
+  - "Bekukan dunia", "Bandingkan dengan Canvas" (dunia sama, saat sama), uji pasang/lepas 20×.
+- **Tes:** Vitest `three/a3.test.ts` (cahaya, geometri, efek, penjaga performa). Diorama 292 tes lulus; tsc dan lint bersih.
+
+### Hasil ukur yang sempat diambil
+
+Browser Playwright merender dengan **Intel UHD Graphics (grafis terpadu)** laptop pemilik.
+
+- **Beban di 1920 × 1080, tingkat 0, semua efek:**
+  - ±27,5 FPS (batas 30);
+  - CPU 0,8–0,9 ms p50, 1,1–1,3 ms p90;
+  - GPU 4,1–4,2 ms p50, 5,1–6,4 ms p90;
+  - 20 draw call, ±1.000 segitiga.
+- **Uji pasang/lepas 20× (4 putaran):**
+  - sisa geometri dan tekstur di GPU selalu 0;
+  - heap JS kembali ke ±14–15 MB saat istirahat, tidak bocor.
+
+### Yang belum dikerjakan (karena arah diganti)
+
+- Tangkapan per efek di 1366 × 768 dan 1920 × 1080, dan penilaian daftar cek bagian 7.
+- Pemeriksa shader (agen) belum selesai: sesi berakhir sebelum hasilnya keluar.
+- Pemeriksa threejs-devtools lewat proxy belum tersambung.
+- `docs/referensi-diorama/5h-a3/coba-*.png` hanya tangkapan coba, tidak ikut di-commit.
+
+---
+
+## Keputusan pemilik 27 Nov 2026: konsep HD-2D "toko item fantasi malam"
+
+- **Konsep baru menggantikan Tahap 5H** (toko koperasi sore, tanpa gambar AI). Langkah 5H b–d dibatalkan.
+- **Aset gambar dibuat dengan Higgsfield** (paket Plus, 1.000 kredit). Biaya dan tiap generate menunggu persetujuan pemilik.
+- **Karakter:** hanya zombie (gambar pemilik) yang dipakai, sebagai penjaga toko. Penjaga toko baru dari prompt (rambut putih, topi merah) tidak dibuat.
+- **Cabang kerja baru:** `feature/hd2d-ui`, dibuat dari commit WIP a3.
+
+---
+
+## Tahap 5H langkah a2: Perabot, lampu, zombie, dan satu pelanggan (26 Nov 2026)
+
+Status: **langkah a2 selesai dan disetujui pemilik (26 Nov 2026); di-commit di cabang `tahap-5h-diorama-3d` tanpa baris Co-Authored-By, belum di-push.** Keputusan sharp bilinear sebagai bawaan masih menunggu pemilik.
+
+### Yang sudah selesai (semua di `/diorama-3d-lab`)
+
+- **Perabot**: kotak bertekstur procedural, satu geometri dan satu draw call bersama balok toko. Posisi dan tinggi dari denah yang tidak berubah.
+  - **Rak A**:
+    - badan walnut, lis kuningan, tiga tingkat papan, tiang di tiap potongan;
+    - **barang menurut `shelfFills`** (fungsi yang sama dengan Beranda). Isi tiap potongan menentukan barang mana yang tampil; letak barang tetap saat stok berubah;
+    - muka depan rak dan kulkas dilukis ulang di atlas saat isinya berubah.
+  - **Meja kasir**: permukaan marmer bertepi gelap, badan walnut dengan panel cekung, lis kuningan, plint.
+  - **Kulkas**: badan krem enamel, tutup walnut, pintu kaca dengan empat rak dan botol menurut isi, gagang kuningan, kisi.
+  - **Tanaman pot**: pot terakota (kotak kecil) + rimbun daun procedural sebagai sprite.
+- **Lampu dinding kanan**: gambar lampu 5C yang sudah disetujui (`lampMatrix(false)`, mati, palet 24) ditempel di dinding seperti di Canvas (1 kolom gambar = 1 piksel layar).
+- **Zombie** berdiri diam di tempat penjaga, di balik meja, dengan gerak "diam" yang sudah ada.
+- **Satu pelanggan** dari `DioramaWorld` yang sama dengan Beranda: `stagePretend('pembeli')`, hanya animasi tanpa data.
+  - Ia masuk, mengambil barang, antre, dilayani, lalu pergi; setelah toko kosong 1,5 detik, pembeli berikutnya masuk.
+  - Logika jalan dan antrean tidak disentuh. Karakter, aksi, dan arah memakai `customerCharacter`, `headingOf`, `customerAction` yang sama dengan Canvas.
+- **Atlas karakter**: bingkai dibuat saat pertama dibutuhkan (kanvas 1024², penempatan bertahap, diunggah sekali per bingkai bila ada yang baru).
+- **Billboard 1 piksel gambar = 1 piksel dalam** (`three/sprite-quad.ts`):
+  - **tanpa resample dan tanpa diskala menurut jarak**;
+  - **titik pijak dibulatkan** ke sudut piksel; piksel kaki diletakkan seperti `drawImage(x − footX, y − footY)` di Canvas;
+  - **kedalaman seluruh sprite = titik pijaknya** (digeser 0,05 ubin ke arah kamera supaya kaki menang dari lantai), jadi zombie tertutup meja dengan benar;
+  - semua sprite dalam **satu draw call**;
+  - memudar di ambang pintu memakai dither Bayer, seperti alfa di Canvas.
+- **Sakelar perbesaran skala pecahan** di lab:
+  - **nearest murni**, atau
+  - **sharp bilinear**: nearest sampai kelipatan bulat di atas skala (×2 untuk 1,53), lalu linear turun ke skala sebenarnya, sehingga hanya batas antartexel yang dicampur, paling lebar 1 piksel.
+  - Pada skala bulat keduanya identik.
+- **Lembar tekstur 4×** kini juga berisi semua tekstur perabot dan lampu.
+
+### Hasil penilaian di browser
+
+- **Tangkapan layar:** `docs/referensi-diorama/5h-a2/`.
+  - Panel pratinjau memotong tangkapan saat ukuran diemulasikan, jadi gambar ikhtisar diambil dari isi kanvas.
+- **1920 × 1080** (skala Windows 125%): ×2 bulat, gambar dalam 960 × 540.
+  - **3 draw call** (balok + perabot, sprite, perbesaran), 265 segitiga;
+  - 3 sprite; 19 bingkai di atlas karakter setelah beberapa pelanggan.
+- **1366 × 768:** ×1,53 pecahan, gambar dalam 896 × 503.
+  - **Nearest vs sharp bilinear: sharp bilinear lebih rapi.**
+    - Dengan nearest, lebar piksel bergantian 1 dan 2 piksel layar, sehingga tangga garis papan tidak rata dan lis kuningan rak tampak putus-putus.
+    - Dengan sharp bilinear, tangga rata dan garis menyambung. Harganya tepi sedikit lebih lembut (campuran 1 piksel).
+  - Usul: sharp bilinear menjadi bawaan untuk skala pecahan.
+- **Keserasian karakter (penilaian saya):**
+  - **Kepadatan piksel serasi.** Satu piksel karakter sama tinggi dengan satu texel dunia, dicek pada perbesaran 3–5×. Karakter tajam dan proporsinya terhadap meja dan rak sama dengan Canvas.
+  - **Yang belum serasi: karakter tampak sedikit "ditempel".**
+    - Belum ada bayangan kontak di kaki, karena cahaya baru di a3.
+    - Pencahayaannya rata.
+    - Garis tepi gelap dan warna jenuhnya lebih menonjol dari dunia yang redup.
+  - Ini sesuai rencana untuk diselesaikan di a3 (bayangan kontak, bayangan panjang, rim, olah warna), bukan dengan mengubah gambar.
+- Konsol bersih. FPS tidak terukur di panel pratinjau (0–2 bingkai/detik karena diperlambat browser).
+
+### Pemeriksaan
+
+- Vitest **305** lulus; baru: `three/a2.test.ts`, 12 tes:
+  - tinggi perabot = denah;
+  - palet dunia, dan lampu memakai gambar 5C apa adanya;
+  - isi rak mengikuti stok dan letak barang tetap;
+  - ukuran bingkai isi tetap;
+  - kotak perabot dan muka menghadap kamera;
+  - lampu 1 kolom = 1 piksel;
+  - kotak sprite 1:1 dan kaki dibulatkan;
+  - pelanggan memakai karakter yang sama dengan Canvas;
+  - zombie;
+  - penempatan atlas.
+- Pest **429** lulus (`kasir_test`).
+- tsc dan Pint bersih; lint bersih (2 peringatan lama di `docs/referensi-karakter/alat`).
+- `npm run build`: potongan three **137,1 KB gzip**.
+- `vp fmt` hanya dijalankan pada berkas yang dibuat atau diubah.
+- **Tidak berubah:** Beranda, `DioramaCanvas`, `/diorama-lab`, dan sprite Canvas.
+
+### Batasan
+
+- Pelanggan kadang menuju Rak B atau dua kulkas lain yang belum digambar (perabot lengkap di langkah b). Ia juga masuk menembus dinding kiri karena pintu belum ada (langkah b).
+- Zombie selalu memakai gerak "diam", juga saat logika sedang melayani (sesuai permintaan a2). Gerak melayani yang sudah ada dipasang di langkah b.
+- Gerak karakter tetap "cara 1" yang sudah disetujui. Pergeseran dan regangan 1 piksel itu bagian dari animasi lama; renderer 3D sendiri tidak me-resample.
+- Lampu kecil (7 × 9) dan sebagian tertutup kulkas, sama dengan letaknya di Canvas.
+
+### Saran untuk langkah a3 (menunggu persetujuan a2)
+
+- **Model dan upaya:** Opus, upaya tinggi, sesi baru.
+- **Isi a3**, rantai cahaya sore sesuai rencana bagian 3:
+  - matahari rendah lewat jendela (jendela di dinding kanan, `jendela` tile 11);
+  - bayangan peta 1024 termasuk quad bayangan karakter yang menghadap matahari;
+  - bayangan kontak elips di kaki sprite;
+  - berkas sinar dan debu (debu mati bila `prefers-reduced-motion`);
+  - lampu dinding menyala dengan `PointLight` + halo;
+  - bloom, DOF/tilt-shift, kabut tipis, olah warna, vinyet, bayangan jatuh balok;
+  - HUD `?hud=1` dan penjaga performa;
+  - tombol "bandingkan dengan Canvas".
+  - Sprite diberi pencahayaan adegan dan rim keemasan di shader, tanpa mengubah gambar.
+- **Perlu keputusan pemilik sebelum a3:**
+  - sharp bilinear sebagai bawaan untuk skala pecahan (usul: ya);
+  - lensa perspektif atau ortografik tetap diputuskan setelah ada cahaya.
+
+---
+
+## Tahap 5H langkah a1: Diorama 3D, fondasi dan balok toko (26 Nov 2026)
+
+Status: **langkah a1 selesai dan disetujui pemilik (26 Nov 2026); di-commit di cabang `tahap-5h-diorama-3d` tanpa baris Co-Authored-By, belum di-push.** Kemiringan bawaan 30° dan lantai 16 texel per ubin disetujui; alasannya dicatat di `docs/rencana-tahap-5h.md` bagian 1 dan 2.
+
+- **Cabang:** `tahap-5h-diorama-3d`, dari `main` `fa52982` (sudah berisi Tahap 11A).
+- **Tag:** `versi-aman-canvas` beranotasi di `fa52982`, **hanya lokal**. Belum di-push sampai pemilik memastikan repo GitHub privat.
+- **Rencana lengkap:** `docs/rencana-tahap-5h.md`.
+
+### Keputusan pemilik
+
+- Rencana Tahap 5H disetujui.
+- Paket `three@0.187.0` dan `@types/three@0.187.0` diizinkan dan sudah dipasang dengan versi pasti. Keduanya rilis 30 Okt 2026 (≥ 2 minggu), versi stabil terbaru, dan versi tipenya sama.
+- `prefers-reduced-motion` dihormati: geser kamera mati bila sistem meminta gerak dikurangi. Debu menyusul di a3.
+- Sesi ini hanya a1. Beranda, `DioramaCanvas`, dan `/diorama-lab` tidak disentuh.
+
+### Yang sudah selesai
+
+- **Halaman `/diorama-3d-lab`** (rute `diorama.lab3d`, hanya admin):
+  - panggung 3D dengan pilihan kemiringan (30°/35°/40°), lensa (perspektif 10° atau ortografik), dan geser kursor nyala/mati;
+  - mode **Layar penuh** (portal ke `<body>`, ukurannya sama dengan Beranda);
+  - angka: skala, gambar dalam, draw call, segitiga, dan memori GPU;
+  - **lembar tekstur 4×** beserta palet dunia.
+- **three.js dimuat dengan `import()` dinamis**, sehingga potongannya terpisah: `webgl-view` 535 KB, **133,7 KB gzip** (anggaran ≤ 200 KB).
+- **Antarmuka `DioramaView`** (`diorama/view/types.ts`) + **`WebGLView`** dasar (`diorama/three/webgl-view.ts`):
+  - adegan dirender ke target resolusi dalam (sRGB 8-bit, nearest), lalu diperbesar dengan shader nearest;
+  - geser kamera dibulatkan ke grid piksel dalam, dan sisa pecahannya diterapkan saat memperbesar;
+  - `toScreen` sudah ada (untuk tombol pos di langkah c);
+  - `pick` masih `null`, karena pelanggan baru ada di a2;
+  - `dispose` melepas semua sumber daya;
+  - `webglcontextlost` diteruskan ke `onLost`.
+- **Kamera** (`camera-math.ts`, murni):
+  - basis kamera arah 45°;
+  - bingkai balok dengan target di **kedalaman tengah balok**. Tanpa ini lensa perspektif memperbesar balok ±13%, ditemukan dan diperbaiki saat dicoba;
+  - pegas teredam kritis (±0,6 detik), geser ±0,15 ubin;
+  - mati di layar sentuh dan saat gerak dikurangi.
+- **Skala tampilan:**
+  - bulat bila kelipatan bulat tidak mengecilkan balok lebih dari 20%;
+  - selain itu pecahan, seperti diorama Canvas sekarang.
+- **Palet dunia** (`three/palette-world.ts`): **55 warna**. Nada walnut dan beberapa warna dinding/rak sama dengan palet bahan v4. Palet antarmuka 24 warna tidak berubah dan dijaga tes.
+- **Generator tekstur procedural** (`assets/procedural/`, berbenih, hanya palet dunia):
+  - `brick`: alas 23 texel, lis kuningan, 3 lapis berselang, nada per bata, derau, sudut gempil, kotor ke bawah;
+  - `wood`: papan walnut 4 texel, ruas acak berselang, serat, mata kayu; satu tekstur 192 × 144 untuk seluruh lantai, jadi papan menyambung lintas ubin;
+  - `wall`: plester mawar/ivory berbintik halus, mahkota bergaris kuningan, lis kursi, panel wainscot, plint walnut; tinggi 80 texel;
+  - `marble` dan `leaf` (untuk a2).
+  - Pembantunya: `noise` dan `dither` (Bayer 4×4).
+- **Atlas** (`assets/atlas.ts`):
+  - shelf packing;
+  - padding diisi ulangan tepi (anti-rembes);
+  - UV dihitung dari atas;
+  - `AtlasRegistry` dengan urutan prioritas sumber; kunci yang hilang jatuh ke sumber berikutnya.
+- **Sumber aset:** `ProceduralSource` dengan kunci semantik (`tex/lantai/walnut`, `tex/dinding/kiri`, …). Paket berlisensi nanti cukup menjadi sumber kedua.
+- **Balok toko** (`three/build-store.ts`):
+  - lantai satu quad per ubin, dengan variasi kecerahan ±3%;
+  - dua dinding (muka dalam, ujung, tutup), alas bata dua muka;
+  - **satu geometri, satu bahan: 2 draw call per bingkai** (adegan + perbesaran), 233 segitiga;
+  - belum ada cahaya; kecerahan per muka tetap (sisi +x 0,84), hanya agar bentuknya terbaca.
+
+### Temuan saat dibuat (perlu diketahui pemilik)
+
+- **Kepadatan texel:** rencana menulis "48 texel per ubin". Kenyataannya:
+  - kamera berskala **45,25 piksel per ubin** (diagonal ubin 64 px, sama persis dengan Canvas);
+  - **lantai dan arah sepanjang dinding 16 texel per ubin**;
+  - **arah tegak 1 texel = 1 piksel**.
+
+  Hanya dengan angka ini, pada kemiringan **30°**, tiap texel lantai menjadi langkah 2 × 1 piksel seperti garis iso pixel art (dicek pada perbesaran 4×). Karakter (a2) tetap 1 piksel = 1 texel.
+- **Kemiringan 30° paling tajam.** Pada 35° dan 40° langkah texel lantai tidak rata lagi (1 dan 2 piksel bercampur), bisa dibandingkan di lab. Usul: 30° menjadi bawaan.
+- **Lensa:** perspektif 10° dan ortografik hampir sama di mata. Ortografik sedikit lebih rata langkah pikselnya, perspektif memberi sedikit kesan kedalaman. Keputusan diserahkan ke pemilik setelah cahaya ada (a3).
+- **Skala bulat:**
+  - di 1920 × 1080 fisik (skala Windows 125%) didapat **×2 bulat**, gambar dalam 960 × 540;
+  - di 1366 × 768 bulat ×1 terlalu kecil, sehingga dipakai pecahan (sekitar 1,6), sama dengan Canvas sekarang.
+
+### Pemeriksaan
+
+- **Tes:**
+  - Vitest **293** lulus; baru: `palette-world`, `procedural`, `atlas`, `camera-math`, `build-store`;
+  - Pest **429** lulus; baru: `Diorama3dLabTest` (admin, kasir/bendahara 403, tamu ke login).
+- **Alat cek:**
+  - tsc bersih;
+  - lint bersih (2 peringatan lama di `docs/referensi-karakter/alat`);
+  - Pint bersih;
+  - `npm run build` berhasil.
+- **Browser** (panel pratinjau, juga diemulasikan 1536 × 864 @ 125% = 1920 × 1080 fisik):
+  - balok tampil utuh di panggung dan layar penuh;
+  - lantai, dinding, dan alas tajam pada perbesaran 4×;
+  - geser kursor bekerja;
+  - konsol bersih.
+- **FPS tidak bisa diukur di panel pratinjau** (diperlambat browser, 2–6 bingkai/detik seperti di 5F). Beban per bingkai sangat kecil (2 draw call). Pengukuran resmi oleh pemilik menyusul di a3 bersama HUD.
+- `components/beranda/side-menu.tsx` sempat dirapikan otomatis oleh `vp fmt`, lalu dikembalikan: Beranda tidak berubah.
+
+### Batasan
+
+- Belum ada perabot, aktor, cahaya, bayangan, vinyet, atau bayangan jatuh balok (a2–a3).
+- Pintu dan jendela belum digambar di dinding (jendela datang bersama sinar matahari di a3, pintu di b).
+- Mode layar penuh menyembunyikan gulir halaman selama aktif.
+
+### Saran untuk langkah a2 (menunggu persetujuan a1)
+
+- **Model dan upaya:** Opus, upaya tinggi, sesi baru.
+- **Isi a2:**
+  - beberapa perabot sebagai kotak bertekstur procedural: 1 rak walnut berisi barang menurut `shelfFills`, meja kasir bermarmer + zombie diam, satu kulkas, satu tanaman pot dari tekstur daun;
+  - **satu pelanggan** berjalan dari logika `DioramaWorld` yang ada (billboard menghadap kamera, kedalaman tegak di titik pijak, atlas karakter dari `reference-loader`);
+  - satu lampu dinding (belum menyala; cahaya di a3).
+- **Yang masih menunggu pemilik:** tag `versi-aman-canvas` boleh di-push atau tidak (setelah repo dipastikan privat). Kemiringan bawaan 30° sudah disetujui.
+
+---
+
 ## Tahap 5G: Konsep v4 "cozy elegan" di diorama aplikasi (25 Nov 2026)
 
-Status: **kedua langkah selesai dan disetujui pemilik; di-commit tanpa baris Co-Authored-By, belum di-push.**
+Status: **kedua langkah selesai dan disetujui pemilik; di-commit tanpa baris Co-Authored-By (`2f169ba`) dan sudah di-push ke GitHub (`origin/main`).**
 
 ### Asal-usul
 
@@ -59,7 +846,7 @@ Status: **kedua langkah selesai dan disetujui pemilik; di-commit tanpa baris Co-
 
 ### Saran untuk tahap berikutnya
 
-- **Pemilik mencoba di browsernya**, termasuk FPS di DevTools Performance (siang dan malam). Setelah setuju, push `e7ace4c` (5F) dan commit 5G ke GitHub.
+- **Pemilik mencoba di browsernya**, termasuk FPS di DevTools Performance (siang dan malam). (5F dan 5G sudah di-push; yang tersisa hanya pengukuran FPS.)
 - **Bila ingin dipoles** (Sonnet, upaya sedang; perlu persetujuan karena mengubah sprite):
   - isi rak berbentuk toples, botol, dan kaleng sungguhan;
   - papan kulkas tanpa tulisan "MINUM".
@@ -68,7 +855,7 @@ Status: **kedua langkah selesai dan disetujui pemilik; di-commit tanpa baris Co-
 
 ## Tahap 5F: Diorama toko 2.5D bergaya HD-2D (25 Nov 2026)
 
-Status: **ketiga langkah selesai; di-commit atas izin pemilik sebelum Tahap 5G (`e7ace4c`, tanpa baris Co-Authored-By), belum di-push.** Pengukuran FPS di browser pemilik masih ditunggu.
+Status: **ketiga langkah selesai; di-commit atas izin pemilik sebelum Tahap 5G (`e7ace4c`, tanpa baris Co-Authored-By) dan sudah di-push ke GitHub (`origin/main`).** Pengukuran FPS di browser pemilik masih ditunggu.
 
 ### Keputusan pemilik
 
@@ -145,7 +932,7 @@ Status: **ketiga langkah selesai; di-commit atas izin pemilik sebelum Tahap 5G (
 
 ### Saran untuk tahap berikutnya
 
-- **Pemilik mencoba di browsernya:** FPS di DevTools Performance (siang dan malam), di layar 1366 × 768 dengan skala 125% bila ada. Setelah setuju: commit (tanpa Co-Authored-By) dan push.
+- **Pemilik mencoba di browsernya:** FPS di DevTools Performance (siang dan malam), di layar 1366 × 768 dengan skala 125% bila ada. (Commit dan push sudah dilakukan.)
 - **Bila ingin dipoles lagi** (Sonnet, upaya sedang): isi rak menjadi barang dagangan dan jendela kedua agar sinar matahari jatuh di area lebih lapang. Perlu persetujuan, karena mengubah sprite dan denah.
 
 ---
