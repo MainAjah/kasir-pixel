@@ -516,9 +516,11 @@
         height: 40px;
     }
 
+    /* Tahap A+: ikon 20×20 ditampilkan tepat 2× (tajam di layar 1× dan 1,5×). */
     .hd-baris__ikon img {
-        max-width: 40px;
-        max-height: 40px;
+        width: 40px;
+        height: 40px;
+        object-fit: contain;
         image-rendering: pixelated;
     }
 

@@ -1,10 +1,142 @@
 # PROGRESS
 
+## Tahap HD-2D A+: Kualitas aset pixel art Higgsfield (30 Nov 2026)
+
+Status: **selesai dan disetujui pemilik (30 Nov 2026), belum di-commit.** Cabang `feature/hd2d-ui`, di atas `cd9bc0d`. Halaman kasir, Beranda, dan logika bisnis tidak disentuh. Aset lama disimpan di `tmp/hd2d_lama/` (di luar commit) sampai pemilik menyetujui yang baru.
+
+### Akar masalah dan perbaikannya
+
+- **Audit 1920×1080** (piksel layar per texel): zombie 6,1; pohon 3,9–4,5; lapak, lampu, dan greepy 3,1–3,6; properti kecil 1,7–2,4.
+  - Skala penempatan properti berbeda-beda (0,7–1,7), sehingga kerapatan pikselnya 19–46 texel per satuan.
+  - Piksel seni hasil AI 1–1,5 piksel berkas, sehingga sebagian piksel menjadi 1 dan sebagian 2.
+  - Ikon ±64×70 ditampilkan di kotak 40 px (diperkecil ±0,6×), dan latar 672×380 ditarik 2,86× ke 1080p.
+- **Target yang disetujui (A):** 32 texel per satuan untuk semua aset Higgsfield. Zombie tetap 1,9× (16,8 texel per satuan), greepy tetap 32.
+- **Hasil kerapatan:**
+  - Properti: 1 piksel seni = 1 texel pada skala ±1. Ukuran berkas = ukuran dunia × 32, jadi ukuran dunianya sama seperti sebelumnya. Kerapatan 16 sempat diuji, tetapi botol dan peti menjadi gumpalan.
+  - Tekstur: AI menggambar dengan grid ±16 px sumber. Hasilnya diolah menjadi tepat 2×2 texel per piksel seni (16 per satuan, mendekati zombie), dan berkasnya tetap 256 px.
+  - Ikon 20×20 tampil tepat 2× di kotak 40 px. Latar 960×540 tampil tepat 2× di 1080p.
+- **Pasca-proses baru:**
+  - warna **mayoritas per blok**, bukan satu piksel tengah;
+  - palet 32 warna;
+  - alpha biner;
+  - serpih dan potongan properti tetangga dibuang;
+  - tekstur diuji dengan susunan 3×3. Plester punya balok ganda di tepi, jadi satu balok dibuang dan ukurannya menjadi 244×252.
+
+### Yang sudah selesai (pilihan pemilik)
+
+| Kelompok | Pilihan | Hasil |
+| --- | --- | --- |
+| a. Tekstur | jalan 1, plester 4, atap 6, kayu 10 (mode 2×2) | 256×256; plester 244×252 |
+| b. Properti lama | lembar A1 (lampu, pohon, semak, tanaman pot), B4 (lapak, papan nama, bangku, karung, tong, peti) | 32 texel per satuan, skala ±1 |
+| b. Properti tambahan | lembar C8 (tong air hujan, papan petunjuk, payung, lampion, ember), D10 (etalase, kotak bunga, keranjang, pot kecil, pagar) | ditempatkan di adegan (disetujui) |
+| c. Ikon | minuman 1, makanan ringan 4, sembako 7, kebutuhan rumah 10 | 36 ikon 20×20 (9 nama lama tetap sama) |
+| d. Latar judul | concept varian 1 (4K → 960×540, ruang logo di tengah atas) | `latar/konsep-senja.png` |
+
+### Perubahan kode (hanya yang dituntut aset baru)
+
+- **`assets.ts`:**
+  - ukuran sprite baru;
+  - plester 244×252;
+  - 10 slot sprite tambahan, masing-masing dengan cadangan dari kode.
+- **`layout.ts`:**
+  - skala penempatan dibuat ±1 dengan ukuran dunia tetap (dua pohon 1,08 dan 0,92; latar depan 1,53 dan 1,8);
+  - titik jangkar diukur ulang dari gambar baru: puncak meja 88, bawah kanopi 40, pita belakang lapak 41–87, bola lampu (24, 53), kepala lentera 0–72;
+  - penempatan 11 sprite tambahan;
+  - opsi `reflect: false` (tidak ikut dipantulkan genangan) dan `contact: false` (tanpa bayangan kontak), untuk menekan draw call.
+- **`build.ts`:**
+  - ukuran ulangan plester mengikuti `TEXTURES.dinding.size`;
+  - jendela toko memakai sprite etalase di atas latar ruangan hangat (`shopDisplayCanvas`). Bila gagal dimuat, rak lama dari kode dipakai sebagai cadangan.
+- **`hd2d-scene.ts`:** meneruskan gambar etalase dan menerapkan `reflect` dan `contact`.
+- **`hd2d.css` (B1):** ikon di `.hd-baris__ikon` berukuran tetap 40×40 (tepat 2×).
+- **Tes:**
+  - angka ukuran lapak dan tong;
+  - tes baru: aset tambahan tidak menghalangi jalur dan pos duduk greepy;
+  - tes baru: kotak bunga di bawah jendela atas dan lampion di bawah lisplang;
+  - tes baru: setiap slot sprite dipakai;
+  - tes baru: aset yang tidak dipantulkan tidak berbayangan;
+  - tes baru: etalase muat di jendela.
+
+### Penempatan aset tambahan
+
+| Aset | Tempat |
+| --- | --- |
+| etalase | isi jendela toko di sayap kanan (menggantikan rak polos dari kode) |
+| tong air hujan, ember, pot kecil | sudut kanan sayap, di bawah lisplang |
+| payung | dijemur terbalik di antara lapak dan sayap kanan (x 3, z −1,2) |
+| papan petunjuk | dekat pintu (x −6,2, z −1), di luar jalur greepy; usulan awal (x −7,2, z 2,6) tepat di jalur lari greepy |
+| lampion | di bawah lisplang bangunan utama, di antara dua jendela atas |
+| kotak bunga ×2 | di bawah dua jendela atas |
+| keranjang buah | di atas dudukan bangku |
+| pagar | sisi kanan, di depan semak kanan |
+
+- Payung dan pot kecil dipindah dari usulan awal karena tertutup bangku dan peti.
+- Di halaman kasir (1366), aset di sisi kanan sayap berada di bawah panel kanan, jadi hanya terlihat di lab dan layar yang lebih lebar.
+
+### Pemeriksaan
+
+- Vitest **384 lulus** (termasuk tes kontras B1), Pest **437 lulus**, `tsc` bersih, Pint lulus; lint hanya dua peringatan lama di `docs/`.
+- **Browser 1366×768 dan 1920×1080:** konsol bersih, dan semua aset termuat tanpa cadangan.
+- **Draw call dan CPU (mutu penuh, lab):**
+
+| | Sebelum A+ | Sesudah A+ |
+| --- | --- | --- |
+| Draw call bingkai biasa | 85 | 99–100 |
+| Draw call bingkai pantulan (tiap 3 bingkai) | ±121 | 139–140 |
+| CPU p50 / p90 | 1,5 / 2,4 ms | 1,2–1,4 / 2,0–2,1 ms |
+
+  - Kenaikan draw call berasal dari 10 sprite baru dan bayangan kontaknya.
+  - Sebelum dihemat, angkanya 101 dan 146. Ada dua langkah penghematan:
+    - enam aset kecil yang jauh dari genangan tidak ikut dipantulkan;
+    - ember dan pot kecil tidak diberi bayangan kontak.
+  - CPU tidak memburuk.
+- **Pasang/lepas 20×:** sisa paling banyak **0 geometri, 0 tekstur**; heap JS 52,3 MB.
+- **Lab komponen B1:** 9 ikon termuat 20×20 dan tampil 40×40.
+- **Tangkapan** (tidak di-commit, di `.playwright-mcp/`):
+  - sebelum: `aplus-sebelum-1366.png` dan `aplus-sebelum-1920-adegan.png` (keadaan `cd9bc0d`), serta `aplus-sebelum-1920.png` (dengan panel lab);
+  - sesudah: `aplus-sesudah-1366.png` dan `aplus-sesudah-1920.png`;
+  - per kelompok: `aplus-2a-*`, `aplus-2b-*`, `aplus-2c-*`, `aplus-tambahan*`.
+
+### Biaya Higgsfield
+
+| Kelompok | Gambar | Pengaturan | Kredit |
+| --- | --- | --- | --- |
+| a. Tekstur | 12 | xhigh, 2k, 3 varian | 42 |
+| b. Lembar properti A–D | 12 | xhigh, 2k, transparan, 3 varian | 42 |
+| c. Lembar ikon | 12 | xhigh, 2k, transparan, 3 varian | 42 |
+| d. Concept senja | 2 | xhigh, 4k, 16:9 | 11 |
+| **Jumlah A+** | **38** | | **137** (sesuai perkiraan) |
+
+- **Saldo:** 977,25 sebelum A+, **840,25** sesudahnya.
+- **Proyek ini:** Tahap A 12,75 + A+ 137 = **149,75 dari anggaran 300** (sisa 150,25).
+- Quality max tidak dipakai. Tidak ada job yang gagal, nsfw, atau ip_detected, dan tidak ada generate ulang.
+- Empat permintaan per kelompok sempat ditolak antrean (batas 8 job berjalan). Permintaan itu tidak ditagih dan dikirim setelah slot kosong, sehingga totalnya tetap 12 per kelompok.
+- Prompt, job tiap varian, dan pilihan pemilik tercatat di `docs/hd2d-prompts.txt`; kredit aset di `public/assets/hd2d/CREDITS.md`.
+
+### Berkas di luar commit
+
+- `tmp/hd2d_raw/`: berkas mentah 2048 dan 4K, catatan job `jobs_2*.json`.
+- `tmp/hd2d_kandidat/`: semua varian olahan.
+- `tmp/hd2d_lama/`: aset Tahap A yang diganti.
+- `.playwright-mcp/`: tangkapan layar.
+- Folder `tmp/` belum ada di `.gitignore`, jadi folder ini dibiarkan tidak di-stage.
+- Berkas lama di `tmp/hd2d_lama/` bisa dihapus setelah pemilik menyetujui A+. Penghapusan baru dilakukan bila pemilik memintanya.
+
+### Batasan
+
+- Grid piksel AI tidak beraturan (±8–21 px sumber), jadi tiap piksel hasil berupa warna mayoritas. Ada detail kecil yang menyatu, misalnya uap kopi tipis.
+- Zombie (16,8 texel per satuan) tetap lebih kasar dari properti (32), sesuai keputusan target A.
+- Aset tambahan berupa sprite saja: lampion dan etalase tidak memancarkan cahaya baru.
+
+### Saran untuk tahap berikutnya
+
+- Setujui A+ lalu commit (tanpa `tmp/`, `.playwright-mcp/`, dan `greepy.png` asli).
+- Lanjutkan **Tahap 11B–11E (REST API)**: Sonnet, upaya sedang, di sesi baru. Sesudahnya B3–B6 (layar judul memakai `latar/konsep-senja.png`, kasir memakai ikon 20×20 tampil 2×).
+
 ## Tahap HD-2D B2b: Adegan senja sehabis hujan yang hidup (30 Nov 2026)
 
 Status:
 - **Versi pertama** disetujui pemilik, di-commit bersama B2 (`0e0b979`), dan di-push.
-- **Revisi pemilik "sehabis hujan, bukan hujan" (30 Nov 2026): selesai, menunggu persetujuan, belum di-commit.** Rinciannya ada di bagian "Revisi" di bawah.
+- **Revisi pemilik "sehabis hujan, bukan hujan" (30 Nov 2026):** disetujui, di-commit sebagai `cd9bc0d`, dan di-push.
 - **Berkas yang berubah:** hanya modul adegan `resources/js/hd2d/scene/`, lab `/hd2d-scene-lab`, `hd2d.css` (latar cadangan dan, pada revisi, gradasi atas panel B1), `tokens.ts` dan `hd2d.test.ts` B1 (revisi kontras), `scene-backdrop.tsx` (bawaan mutu otomatis), dan `CREDITS.md`.
 - Halaman kasir, Beranda, dan tahap lain tidak disentuh. Higgsfield tidak dipanggil.
 

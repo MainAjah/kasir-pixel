@@ -81,6 +81,7 @@ import {
     pixelTexture,
     softDotTexture,
 } from './build';
+import { SPRITES } from './assets';
 import type { Luminance, SkyLayer } from './build';
 import {
     CAMERA,
@@ -370,7 +371,11 @@ export class HD2DScene {
             mesh.layers.set(LAYER_NO_REFLECTION);
             scene.add(mesh);
         }
-        const facade = buildFacade(assets.textures, this.bag);
+        // Etalase (Tahap A+): gambar rak ramuan, atau rak dari kode bila gagal dimuat.
+        const shopDisplay = assets.missing.includes(SPRITES.etalase.url)
+            ? null
+            : (assets.sprites.etalase.image as HTMLImageElement);
+        const facade = buildFacade(assets.textures, this.bag, shopDisplay);
         scene.add(facade.group);
 
         // Sehabis hujan: cahaya langit biru-ungu di sisi gelap, kontras dengan
@@ -396,10 +401,20 @@ export class HD2DScene {
 
         // Sprite properti dan lampu jalan.
         for (const placement of PROPS) {
+            const mesh = buildSprite(
+                assets.sprites[placement.key],
+                placement,
+                this.bag,
+            );
+
+            if (placement.reflect === false) {
+                mesh.layers.set(LAYER_NO_REFLECTION);
+            }
+
             this.addBillboard(
-                buildSprite(assets.sprites[placement.key], placement, this.bag),
+                mesh,
                 dot,
-                placement.y === undefined,
+                placement.y === undefined && placement.contact !== false,
             );
         }
 

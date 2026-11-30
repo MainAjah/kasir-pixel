@@ -24,7 +24,18 @@ export type SpriteKey =
     | 'bangku'
     | 'papanNama'
     | 'mejaLapak'
-    | 'karung';
+    | 'karung'
+    // Tahap A+: aset tambahan suasana sehabis hujan.
+    | 'tongAirHujan'
+    | 'papanPetunjuk'
+    | 'payung'
+    | 'lampion'
+    | 'ember'
+    | 'etalase'
+    | 'kotakBunga'
+    | 'keranjang'
+    | 'potKecil'
+    | 'pagar';
 
 type Slot = {
     url: string;
@@ -46,7 +57,8 @@ export const TEXTURES: Record<TextureKey, Slot & { color: string }> = {
     },
     dinding: {
         url: `${ASSET_BASE}/tekstur/dinding-plester.png`,
-        size: [256, 238],
+        // Tahap A+: satu balok tepi yang berganda dibuang agar sambungan rapi.
+        size: [244, 252],
         color: '#e8c9a8',
     },
     atap: {
@@ -73,17 +85,32 @@ const prop = (
     color,
 });
 
+/**
+ * Tahap A+: semua properti 32 texel per satuan pada skala 1 (1 piksel seni =
+ * 1 texel). Ukuran berkas = ukuran dunia × 32, jadi skala penempatan ±1.
+ */
 export const SPRITES: Record<SpriteKey, SpriteSlot> = {
-    lampuJalan: prop('lampu-jalan', [47, 221], 'tiang', '#4a3628'),
-    tong: prop('tong', [60, 79], 'kotak', '#8a5a34'),
-    peti: prop('peti', [68, 70], 'kotak', '#9a6a3c'),
-    tanamanPot: prop('tanaman-pot', [65, 75], 'bulat', '#6f9a4a'),
-    pohonKecil: prop('pohon-kecil', [119, 113], 'bulat', '#6a8c3c'),
-    semak: prop('semak', [68, 62], 'bulat', '#5d8a3e'),
-    bangku: prop('bangku', [95, 74], 'kotak', '#7a4e2c'),
-    papanNama: prop('papan-nama-ramuan', [65, 91], 'kotak', '#7a4e2c'),
-    mejaLapak: prop('meja-lapak', [138, 127], 'kotak', '#8a5a34'),
-    karung: prop('karung', [91, 81], 'kotak', '#b08a5a'),
+    lampuJalan: prop('lampu-jalan', [49, 221], 'tiang', '#4a3628'),
+    tong: prop('tong', [52, 66], 'kotak', '#8a5a34'),
+    peti: prop('peti', [47, 49], 'kotak', '#9a6a3c'),
+    tanamanPot: prop('tanaman-pot', [49, 52], 'bulat', '#6f9a4a'),
+    pohonKecil: prop('pohon-kecil', [192, 173], 'bulat', '#6a8c3c'),
+    semak: prop('semak', [69, 55], 'bulat', '#5d8a3e'),
+    bangku: prop('bangku', [84, 61], 'kotak', '#7a4e2c'),
+    papanNama: prop('papan-nama-ramuan', [64, 83], 'kotak', '#7a4e2c'),
+    mejaLapak: prop('meja-lapak', [117, 127], 'kotak', '#8a5a34'),
+    karung: prop('karung', [67, 55], 'kotak', '#b08a5a'),
+    tongAirHujan: prop('tong-air-hujan', [49, 82], 'kotak', '#8a5a34'),
+    papanPetunjuk: prop('papan-petunjuk', [48, 79], 'tiang', '#7a4e2c'),
+    payung: prop('payung', [48, 47], 'bulat', '#8a2f3a'),
+    lampion: prop('lampion', [56, 39], 'bulat', '#e0782c'),
+    ember: prop('ember', [23, 33], 'kotak', '#8a5a34'),
+    /** Isi jendela toko (bukan sprite berdiri), lihat buildFacade. */
+    etalase: prop('etalase', [133, 83], 'kotak', '#7a4e2c'),
+    kotakBunga: prop('kotak-bunga', [58, 31], 'kotak', '#7a4e2c'),
+    keranjang: prop('keranjang', [34, 32], 'bulat', '#b08a5a'),
+    potKecil: prop('pot-kecil', [22, 29], 'bulat', '#b0603a'),
+    pagar: prop('pagar', [100, 31], 'kotak', '#8a5a34'),
 };
 
 /**

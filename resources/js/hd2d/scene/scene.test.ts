@@ -133,9 +133,55 @@ describe('tata letak adegan luar ruangan', () => {
         expect(LAMPS.some((l) => l.x > STALL.x)).toBe(true);
     });
 
+    it('aset tambahan A+: kotak bunga di bawah jendela atas, lampion di bawah lisplang', () => {
+        const byId = (id: string) => ALL_PLACEMENTS.find((p) => p.id === id)!;
+        const main = FACADE.volumes[0];
+
+        for (const [id, windowId] of [
+            ['kotak-bunga-kiri', 'atas-kiri'],
+            ['kotak-bunga-tengah', 'atas-tengah'],
+        ] as const) {
+            const box = byId(id);
+            const win = FACADE.windows.find((w) => w.id === windowId)!;
+            const [, h] = spriteWorldSize(box.key, box.scale);
+
+            expect(box.x).toBeCloseTo(win.x);
+            // Bunga menutupi sedikit bagian bawah jendela, kotaknya di bawah ambang.
+            expect(box.y!).toBeLessThan(win.y);
+            expect(box.y! + h).toBeGreaterThan(win.y);
+            expect(box.y! + h).toBeLessThan(win.y + win.height / 2);
+        }
+
+        const lantern = byId('lampion');
+        const [lw, lh] = spriteWorldSize(lantern.key, lantern.scale);
+
+        expect(lantern.y! + lh).toBeLessThan(main.height);
+        // Di antara dua jendela atas, tidak menutupi keduanya.
+        expect(lantern.x - lw / 2).toBeGreaterThan(-5.6 + 1.7 / 2);
+        expect(lantern.x + lw / 2).toBeLessThan(-1.2 - 1.7 / 2);
+
+        // Setiap slot sprite tambahan dipakai: berdiri di adegan atau etalase.
+        const used = new Set(ALL_PLACEMENTS.map((p) => p.key));
+
+        for (const key of Object.keys(SPRITES) as SpriteKey[]) {
+            expect(used.has(key) || key === 'etalase', key).toBe(true);
+        }
+
+        // Yang tidak dipantulkan tidak boleh berbayangan (peta bayangan bisa
+        // diperbarui saat kamera cermin merender, tanpa lapisan 1).
+        for (const p of ALL_PLACEMENTS.filter((q) => q.reflect === false)) {
+            expect(p.shadow, p.id).toBeFalsy();
+        }
+
+        // Etalase muat di jendela toko pada 32 texel per satuan.
+        const shop = FACADE.windows.find((w) => w.shop)!;
+        expect(SPRITES.etalase.size[0]).toBeLessThanOrEqual(shop.width * 32);
+        expect(SPRITES.etalase.size[1]).toBeLessThanOrEqual(shop.height * 32);
+    });
+
     it('ukuran sprite mengikuti 32 texel per satuan', () => {
-        expect(spriteWorldSize('mejaLapak')).toEqual([138 / 32, 127 / 32]);
-        expect(spriteWorldSize('tong', 2)[0]).toBeCloseTo((60 / 32) * 2);
+        expect(spriteWorldSize('mejaLapak')).toEqual([117 / 32, 127 / 32]);
+        expect(spriteWorldSize('tong', 2)[0]).toBeCloseTo((52 / 32) * 2);
     });
 
     it('meja lapak, lampu, dan fasad terlihat di layar 16:9, 4:3, dan 16:10', () => {

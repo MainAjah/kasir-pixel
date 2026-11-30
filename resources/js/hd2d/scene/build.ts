@@ -265,6 +265,9 @@ function tiledPlane(
 }
 
 const TILE = 256 / TEXELS_PER_UNIT;
+/** Ubin plester (Tahap A+: tidak persegi, lihat TEXTURES.dinding.size). */
+const WALL_TILE_W = TEXTURES.dinding.size[0] / TEXELS_PER_UNIT;
+const WALL_TILE_H = TEXTURES.dinding.size[1] / TEXELS_PER_UNIT;
 
 // ---- Jalan ---------------------------------------------------------------------
 
@@ -419,9 +422,49 @@ export type FacadeParts = {
     lantern: Vector3;
 };
 
+/**
+ * Isi jendela toko (Tahap A+): sprite etalase (rak ramuan) di atas latar
+ * ruangan hangat, 32 texel per satuan, rata tengah dan rata bawah. Tanpa
+ * gambar (gagal dimuat), rak sederhana dari kode seperti sebelumnya.
+ */
+export function shopDisplayCanvas(
+    display: HTMLImageElement | null,
+    width: number,
+    height: number,
+): HTMLCanvasElement {
+    if (!display) {
+        return matrixCanvas(shopWindowMatrix());
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(width * TEXELS_PER_UNIT);
+    canvas.height = Math.round(height * TEXELS_PER_UNIT);
+    const ctx = canvas.getContext('2d');
+
+    if (ctx) {
+        ctx.imageSmoothingEnabled = false;
+        ctx.fillStyle = SHOP_INTERIOR;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(
+            display,
+            Math.floor((canvas.width - display.width) / 2),
+            canvas.height - display.height,
+        );
+    }
+
+    return canvas;
+}
+
+/** Warna ruangan di balik etalase (cahaya lampu toko). */
+const SHOP_INTERIOR = '#f0b45e';
+/** Pengali warna etalase (linear): hangat, sedikit di atas 1 agar ikut bloom. */
+const SHOP_DISPLAY_TINT = [1.05, 0.82, 0.6] as const;
+
 export function buildFacade(
     textures: Record<TextureKey, Texture>,
     bag: Bag,
+    /** Gambar etalase (Tahap A+); null = rak dari kode. */
+    shopDisplay: HTMLImageElement | null = null,
 ): FacadeParts {
     const group = new Group();
     const plaster = bag.add(new MeshLambertMaterial({ map: textures.dinding }));
@@ -433,7 +476,8 @@ export function buildFacade(
     );
     const darkWood = bag.add(new MeshLambertMaterial({ color: '#3a2418' }));
     const glass: MeshBasicMaterial[] = [];
-    const wallH = 238 / TEXELS_PER_UNIT;
+    const wallW = WALL_TILE_W;
+    const wallH = WALL_TILE_H;
     // Bagian sebahan digabung menjadi satu geometri per bahan (Tahap B2b):
     // fasad dari ±45 draw call menjadi ±9, memberi ruang untuk pantulan dan tetesan.
     const plasterParts: BufferGeometry[] = [];
@@ -456,13 +500,13 @@ export function buildFacade(
 
         // Dinding depan bertekstur plester + balok.
         const front = new PlaneGeometry(width, v.height);
-        scaleUv(front, width / TILE, v.height / wallH);
+        scaleUv(front, width / wallW, v.height / wallH);
         front.translate(cx, v.height / 2, v.front);
         plasterParts.push(front);
 
         // Sisi kanan (terlihat untuk bangunan utama karena sayap mundur).
         const side = new PlaneGeometry(v.depth, v.height);
-        scaleUv(side, v.depth / TILE, v.height / wallH);
+        scaleUv(side, v.depth / wallW, v.height / wallH);
         side.rotateY(Math.PI / 2);
         side.translate(v.x1, v.height / 2, v.front - v.depth / 2);
         plasterParts.push(side);
@@ -480,9 +524,9 @@ export function buildFacade(
                 ],
                 [
                     [0, 0],
-                    [v.depth / TILE, 0],
-                    [v.depth / 2 / TILE, (v.ridge - v.height) / wallH],
-                    [v.depth / 2 / TILE, (v.ridge - v.height) / wallH],
+                    [v.depth / wallW, 0],
+                    [v.depth / 2 / wallW, (v.ridge - v.height) / wallH],
+                    [v.depth / 2 / wallW, (v.ridge - v.height) / wallH],
                 ],
             ),
         );
@@ -569,8 +613,15 @@ export function buildFacade(
     );
 
     // Jendela menyala: MeshBasicMaterial dengan warna di atas 1,0 (bukan emissive).
-    const shopCanvas = matrixCanvas(shopWindowMatrix());
-    const shopTexture = pixelTexture(shopCanvas, bag);
+    const shopWindow = FACADE.windows.find((w) => w.shop);
+    const shopTexture = pixelTexture(
+        shopDisplayCanvas(
+            shopDisplay,
+            shopWindow?.width ?? 4.6,
+            shopWindow?.height ?? 2.6,
+        ),
+        bag,
+    );
 
     for (const w of FACADE.windows) {
         const color = new Color(
@@ -581,7 +632,13 @@ export function buildFacade(
         const material = bag.add(
             new MeshBasicMaterial(
                 w.shop
-                    ? { map: shopTexture, color: color.multiplyScalar(0.62) }
+                    ? {
+                          map: shopTexture,
+                          // Rak etalase berwarna asli: hanya dihangatkan sedikit.
+                          color: shopDisplay
+                              ? new Color(...SHOP_DISPLAY_TINT)
+                              : color.multiplyScalar(0.62),
+                      }
                     : { color },
             ),
         );

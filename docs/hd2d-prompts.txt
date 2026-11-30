@@ -104,3 +104,177 @@ Pixel art item icon sheet, original HD-2D-inspired style, fully transparent back
 
 ========================================================================
 Total kredit: 12.75 (batas yang disetujui pemilik: 15)
+
+
+########################################################################
+TAHAP A+ (30 Nov 2026): kualitas aset ditingkatkan
+########################################################################
+Semua memakai gpt_image_2_6, quality xhigh, use_unlim false (dibayar kredit),
+image_references = concept v2 (68dd4edb-921c-4e1b-bb5c-c441df8afb4f).
+Tekstur dan lembar: 2k (2048x2048), 1:1, 3 varian (3,5 kredit per gambar).
+Concept: 4k (3840x2160), 16:9, 2 varian (5,5 kredit per gambar).
+Batch dikirim 8 + 4 karena antrean Higgsfield maksimal 8 job sekaligus
+(4 permintaan pertama ditolak antrean, tidak ditagih, lalu dikirim setelah
+slot kosong). Tidak ada job yang gagal, nsfw, atau ip_detected.
+Pasca-proses dan kerapatan piksel: lihat public/assets/hd2d/CREDITS.md.
+
+Kalimat penutup yang ditambahkan di akhir setiap prompt (permintaan pemilik):
+True low-resolution pixel art, as if drawn on a small pixel grid and scaled
+up with nearest neighbor: every pixel is a clear solid square, hard edges
+only, no anti-aliasing, no smooth gradients, no blur, no soft shadows, no
+glow. Limited palette of at most 32 colors with clean hue-shifted shading and
+selective dithering. Flat neutral lighting from the upper left with no
+baked-in shadows. Match the art style, palette and pixel density of the
+reference image.
+(Untuk concept, disetujui pemilik: "no soft shadows, no glow" dan "Flat
+neutral lighting ... baked-in shadows" diganti "Keep the warm-and-cool dusk
+lighting of the reference.")
+
+========================================================================
+A+1. Tekstur (jalan, plester, genteng, kayu) - 4 prompt x 3 varian
+========================================================================
+Prompt dasar Tahap A (nomor 3-6 di atas) + "Drawn on a 256 by 256 pixel
+grid." + kalimat penutup. "Match the art style, palette, lighting and pixel
+density of the reference image." dari prompt lama dihapus karena sudah ada di
+kalimat penutup. Plester diberi tambahan: "The plaster is mostly smooth with
+only sparse subtle speckles, not a busy pattern; the beams are thick,
+straight and aligned to the pixel grid, and the diagonal braces are drawn as
+clean pixel staircases." dan "tile seamlessly in both directions".
+jalan   : a72e1a42-97d4-4926-b190-7e46391422d1, ad4f0b46-82ec-4b23-8533-00f21b430c8f (DIPILIH), fda6d621-3957-4bf7-ad89-4cdaf8eb49e7
+plester : 62f0c26e-959e-4363-98e1-80e2982342cd, 78561b13-b624-46e6-9e44-8654efc9a86c (DIPILIH), 87e034da-5a74-4b3e-a5be-d952cbdd7f59
+genteng : f2f3f16c-4168-43e9-8cb8-33b01a2c3974 (DIPILIH), 1a4159e3-2d18-4e52-8519-601f1d6b6589, dfc971af-adfb-4a0f-abc2-b6a60f62f931
+kayu    : fe41d83b-4100-499f-a782-6e30aa29c943, eace8b71-f045-4d86-b6b1-c0a6f2f4239a (DIPILIH), 42b83c5c-3cbb-43a5-9521-c5cf3bbe0b51
+kredit  : 12 x 3,5 = 42
+
+========================================================================
+A+2. Lembar properti A-D - 4 prompt x 3 varian (latar transparent)
+========================================================================
+Lembar disusun ulang menurut ukuran (lembar A berisi properti besar).
+
+A: Pixel art prop sprite sheet, original HD-2D-inspired style, fully
+transparent background. The whole sheet is one 128 by 128 pixel grid and
+every prop uses exactly the same pixel size, so the sizes below are in grid
+pixels: an iron street lamp on a tall post, the lantern head's glass panes
+painted warm yellow as if lit but with no halo, about 24 wide and 110 tall; a
+small leafy tree with a visible trunk, about 90 wide and 88 tall; a round
+green bush with a few small white flowers, about 32 by 29; a flowering plant
+in a clay pot, about 24 by 27. [ekor bersama] + kalimat penutup.
+
+B: ... grid pixels: a wooden market stall with a counter in front, two posts
+holding a red-and-cream striped fabric canopy with a scalloped edge on top,
+and open empty space between the counter and the canopy reserved for a
+shopkeeper (leave it empty), with a few potion bottles on a low back rail,
+about 69 wide and 64 tall; a wooden park bench, about 41 by 32; a hanging
+wooden shop sign with a painted red potion bottle icon (no text) hanging by
+chains from an iron wall bracket, about 31 by 43; a stack of three burlap
+sacks, about 32 by 29; a wooden barrel with metal bands, about 26 by 34; a
+wooden crate, about 24 by 25. [ekor bersama] + kalimat penutup.
+
+C (tambahan, "a quiet street just after the rain"): an open umbrella left
+upside-down on the ground to dry, wet and glossy, about 26 by 22; a wooden
+rain barrel full of water under a short metal downspout pipe, about 22 wide
+and 45 tall; a wooden signpost with two blank arrow boards pointing left and
+right (no text), about 21 by 45; a pair of round paper lanterns hanging from
+a short rope, the paper painted warm orange as if lit but with no halo, about
+29 by 19; a small wooden bucket holding rainwater, about 14 by 13.
+[ekor bersama] + kalimat penutup.
+
+D (tambahan): a wooden window flower box with small colorful flowers, about
+35 by 13; a woven wicker basket full of fruit, about 19 by 14; a small clay
+flower pot with a little plant, about 11 by 14; a shop window display shelf
+with three wooden shelves full of small colorful potion bottles and jars,
+seen straight from the front, about 74 wide and 42 tall; a low wooden picket
+fence section, about 48 by 16. [ekor bersama] + kalimat penutup.
+
+[ekor bersama]: Separate props arranged in a loose grid with generous empty
+spacing (at least 6 grid pixels) between them, front three-quarter view,
+consistent top-left lighting, dark outlines, no ground, no shadows, no text.
+Avoid: blurry, anti-aliased, smooth gradients, realistic, 3D render, photo,
+text, watermark, jpeg artifacts.
+
+A : db6397fd-eb1e-480b-ac2b-bc05194b16bc, 0ed58dbc-943c-4a02-a6b8-77afea10e878 (DIPILIH), d1eee547-7a33-4fd5-9dc3-b7c31818dd13
+B : e93e8ad4-80ab-4264-a1d2-f8843f91c421, 7a3a4191-ce77-4aa5-98e6-218825a0ef45 (DIPILIH), 1450abfe-457b-43ff-aa4b-1aa403ae797f
+C : 6fa0815a-dc93-488c-837c-e6aa3d6cfb01, 8f3e0422-e7cf-4a23-a540-5c39d737ab03, a320e318-c593-4f01-8a64-d3848d2f4882 (DIPILIH)
+D : a146b5cc-97f9-443f-9f2d-a32efd82c576, e008f101-3034-445f-a63a-fc88cf3ae0fa (DIPILIH), aae071da-6abf-4f1a-b2a6-e772f4fb316d
+kredit : 12 x 3,5 = 42
+
+========================================================================
+A+3. Lembar ikon per kategori - 4 prompt x 3 varian (latar transparent)
+========================================================================
+Pixel art item icon sheet, original HD-2D-inspired style, fully transparent
+background: nine small shop <drink | snack | grocery staple | household
+goods> icons arranged in a neat 3 by 3 grid with generous empty spacing, each
+centered in its own cell and each drawn on its own 20 by 20 pixel grid with
+the same pixel size. Row 1: ... Row 2: ... Row 3: ... Plain unbranded
+packaging with no logos and no letters. Front three-quarter view, consistent
+top-left lighting, dark outlines, no ground, no shadows, no text. Avoid:
+blurry, anti-aliased, smooth gradients, realistic, 3D render, photo, text,
+watermark, jpeg artifacts. + kalimat penutup.
+
+Minuman: a clear plastic bottle of mineral water with a blue cap, a glass
+bottle of amber iced tea, a steaming mug of black coffee / a small carton of
+milk with a straw, a bottle of orange juice, a plain soda can / a small brown
+carton of tea with a straw, a tall bottle of red syrup, a large blue water
+gallon jug.
+Makanan ringan: a pack of coconut biscuits, a bag of cassava chips, a bar of
+chocolate with partly peeled foil / a bag of peanuts in their shells, a pack
+of wafer sticks, a few wrapped candies / a loaf of bread in a plastic bag, a
+clear bag of puffy crackers, a small jelly cup with a peel-off lid.
+Sembako: a small burlap sack of rice, a pack of instant noodles, a bag of
+white sugar / a bottle of golden cooking oil, a tray with six eggs, a paper
+sack of flour / a small box of salt, a bottle of dark soy sauce, a sardine
+can.
+Kebutuhan rumah: a bar of soap with a few bubbles, a shampoo bottle, a tube
+of toothpaste / a toothbrush, a box of laundry detergent powder, a bottle of
+dish soap / a box of tissues, a bottle of floor cleaner, a small box of
+matches.
+
+minuman        : efea1e14-f99c-4f20-96e9-75fade0eb309, 38781b1f-9c8e-42e6-b7b2-5eb494723aa4 (DIPILIH), 2fe24415-e752-48e8-b205-7411b0841d80
+makanan ringan : 7881f63a-fe33-4913-a703-b95ae9382a40, d3df0d2f-8967-475b-aac0-cd1e87167c0b (DIPILIH), 1e8dc867-dc7d-402b-87ac-11919564d08b
+sembako        : 986b034b-45ac-453d-9d5a-b427d04c9186, 5e59d2ad-5d37-49a2-a358-5b2b28727092 (DIPILIH), 65334572-c008-4117-b4a6-ac76ed289fa3
+kebutuhan rumah: 4eba8e9c-1ca8-4970-8fe2-279670ed2b3d, f6f49b64-3ca1-4d53-a985-b210721bfb74 (DIPILIH), 433c8a39-4349-4829-8dc7-7f21c99ba8cb
+kredit : 12 x 3,5 = 42
+
+========================================================================
+A+4. Concept senja 4K untuk latar layar judul - 1 prompt x 2 varian
+========================================================================
+Original HD-2D-inspired pixel art diorama of a cozy fantasy item shop seen
+from outside at dusk, just after the rain. Detailed crisp pixel art sprites
+and textures placed in a 3D scene, viewed from a slightly elevated
+three-quarter camera. In the background, a charming two-story
+timber-and-plaster shop building with a tiled roof, glowing warm yellow
+windows, a wooden door, a hanging wooden sign with a potion bottle icon (no
+text), flower boxes and shelves of potion bottles visible through the
+windows. In front of the shop, an empty wooden market counter with a striped
+canopy on a wet cobblestone street, with open space behind the counter for a
+character (leave it empty). Wet glossy cobblestones and small puddles
+reflecting the warm lights, a few water drops falling from the canopy edge.
+Street lanterns on iron posts glowing warm orange, barrels, crates, potted
+plants and a few trees on the sides, a purple-and-orange dusk sky with the
+first stars and a crescent moon, distant rooftops and hills in haze, floating
+fireflies, vignette, cinematic warm and cool color grading. Keep the upper
+center of the sky open and uncluttered as empty space for a title logo. No
+characters, no people, no text, no UI, no watermark. True low-resolution
+pixel art, as if drawn on a small pixel grid and scaled up with nearest
+neighbor: every pixel is a clear solid square, hard edges only, no
+anti-aliasing, no smooth gradients, no blur. Limited palette of at most 32
+colors with clean hue-shifted shading and selective dithering. Keep the
+warm-and-cool dusk lighting of the reference. Match the art style, palette
+and pixel density of the reference image.
+(Dibanding concept v2: tilt-shift, bloom, dan kabut lembut dibuang agar
+piksel tetap tajam; ditambah suasana sehabis hujan dan ruang logo.)
+job     : 732184dd-fc71-4310-b303-84b09459125c, 213395e5-4b8a-42a2-934c-4079c380e182 (DIPILIH)
+keluaran: latar/konsep-senja.png (960x540, blok 4 px dari 3840x2160)
+kredit  : 2 x 5,5 = 11
+
+========================================================================
+Kredit Tahap A+
+========================================================================
+| Kelompok                 | Gambar | Kredit |
+| a. Tekstur               | 12     | 42     |
+| b. Lembar properti A-D   | 12     | 42     |
+| c. Lembar ikon           | 12     | 42     |
+| d. Concept senja 4K      | 2      | 11     |
+| Jumlah A+                | 38     | 137    |
+Saldo sebelum A+ 977,25, sesudah 840,25. Proyek ini: Tahap A 12,75 + A+ 137
+= 149,75 dari anggaran 300 (sisa 150,25). Quality max tidak dipakai.

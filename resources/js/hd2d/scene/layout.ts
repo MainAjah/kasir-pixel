@@ -29,6 +29,14 @@ export type Placement = {
     /** Ikut menghasilkan bayangan dari lampu. */
     shadow?: boolean;
     flip?: boolean;
+    /**
+     * Tahap A+: false = tidak ikut dipantulkan genangan (hemat draw call untuk
+     * aset kecil jauh dari genangan). Hanya untuk yang tidak berbayangan:
+     * peta bayangan bisa diperbarui saat kamera cermin merender.
+     */
+    reflect?: boolean;
+    /** false = tanpa bayangan kontak di kaki sprite (aset kecil di dinding). */
+    contact?: boolean;
 };
 
 /** Fasad toko di belakang meja lapak. */
@@ -127,7 +135,7 @@ export const WINDOW_GLOW: Vec3 = [1.15, 0.52, 0.16];
 /** Lentera kecil di bawah kanopi lapak: menerangi zombie dan meja (titik fokus). */
 export const STALL_LIGHT: Vec3 = [0.35, 2.3, 3.9];
 
-/** Meja lapak: puncak meja 78 px dari atas berkas (127 px). */
+/** Meja lapak: puncak meja 88 px dari atas berkas (127 px). */
 export const STALL: Placement = {
     id: 'meja-lapak',
     key: 'mejaLapak',
@@ -136,18 +144,18 @@ export const STALL: Placement = {
     scale: 1,
     shadow: true,
 };
-export const COUNTER_TOP_PX = 78;
+export const COUNTER_TOP_PX = 88;
 
 /**
  * Pita baris sprite meja lapak (px dari atas) yang dipindah ke lapisan
  * belakang: palang belakang, botol, dan peti di bawah kanopi. Kanopi dan badan
  * meja tetap di depan, sehingga zombie tampil di antaranya seperti penjaga lapak.
  */
-export const STALL_BACK_BAND = [48, 76] as const;
+export const STALL_BACK_BAND = [41, 87] as const;
 /** Jarak lapisan belakang di belakang meja (satuan, sepanjang sinar kamera). */
 export const STALL_BACK_DEPTH = 0.8;
 /** Bawah kanopi meja lapak (px dari atas berkas). */
-export const CANOPY_BOTTOM_PX = 47;
+export const CANOPY_BOTTOM_PX = 40;
 
 /**
  * Zombie berdiri di belakang meja (gambar pemilik, diperbesar 1,9×), di atas
@@ -163,11 +171,11 @@ export function focusPoint(): Vec3 {
     return [STALL.x, top, STALL.z];
 }
 
-/** Lampu jalan; bola lampu di sprite ±(24, 48) px dari kiri atas. */
-export const LAMP_BULB_PX = [24, 48] as const;
+/** Lampu jalan; bola lampu di sprite ±(24, 53) px dari kiri atas. */
+export const LAMP_BULB_PX = [24, 53] as const;
 
 /** Kepala lentera di sprite lampu jalan (baris px), dipakai ulang sebagai lentera dinding. */
-export const LANTERN_ROWS = [0, 70] as const;
+export const LANTERN_ROWS = [0, 72] as const;
 export const WALL_LANTERN_SCALE = 0.6;
 
 export const LAMPS: readonly (Placement & {
@@ -204,26 +212,29 @@ export function bulbPosition(lamp: Placement): Vec3 {
     return [lamp.x + (lamp.flip ? -dx : dx), (lamp.y ?? 0) + y, lamp.z];
 }
 
-/** Properti lain di jalan dan di kaki dinding. */
+/**
+ * Properti lain di jalan dan di kaki dinding. Tahap A+: skala ±1 (berkas sudah
+ * 32 texel per satuan); ukuran dunia sama dengan sebelumnya.
+ */
 export const PROPS: readonly Placement[] = [
-    { id: 'tong', key: 'tong', x: -8.5, z: -3.2, scale: 0.85, shadow: true },
-    { id: 'peti', key: 'peti', x: -7.5, z: -2.4, scale: 0.7, shadow: true },
+    { id: 'tong', key: 'tong', x: -8.5, z: -3.2, scale: 1, shadow: true },
+    { id: 'peti', key: 'peti', x: -7.5, z: -2.4, scale: 1, shadow: true },
     {
         id: 'tanaman-pintu',
         key: 'tanamanPot',
         x: -3.7,
         z: -3.3,
-        scale: 0.72,
+        scale: 1,
         shadow: true,
     },
-    { id: 'karung', key: 'karung', x: 3.7, z: 3.5, scale: 0.7, shadow: true },
-    { id: 'bangku', key: 'bangku', x: -3.9, z: 1.1, scale: 0.85, shadow: true },
+    { id: 'karung', key: 'karung', x: 3.7, z: 3.5, scale: 1, shadow: true },
+    { id: 'bangku', key: 'bangku', x: -3.9, z: 1.1, scale: 1, shadow: true },
     {
         id: 'semak-kanan',
         key: 'semak',
         x: 11.2,
         z: -4.4,
-        scale: 0.95,
+        scale: 1,
         shadow: true,
     },
     {
@@ -231,7 +242,7 @@ export const PROPS: readonly Placement[] = [
         key: 'semak',
         x: -10.8,
         z: -2.0,
-        scale: 0.9,
+        scale: 0.95,
         shadow: true,
         flip: true,
     },
@@ -240,7 +251,7 @@ export const PROPS: readonly Placement[] = [
         key: 'pohonKecil',
         x: -12.4,
         z: 0.4,
-        scale: 1.7,
+        scale: 1.08,
         shadow: true,
     },
     {
@@ -248,7 +259,7 @@ export const PROPS: readonly Placement[] = [
         key: 'pohonKecil',
         x: 13.2,
         z: -3.8,
-        scale: 1.45,
+        scale: 0.92,
         shadow: true,
         flip: true,
     },
@@ -259,12 +270,93 @@ export const PROPS: readonly Placement[] = [
         x: 4.62,
         y: 4.9,
         z: -4.7,
-        scale: 0.95,
+        scale: 1,
+    },
+    // Tahap A+: aset tambahan sehabis hujan (skala 1, 32 texel per satuan).
+    // Tong air hujan dan ember di sudut kanan sayap, di bawah lisplang.
+    {
+        id: 'tong-air-hujan',
+        key: 'tongAirHujan',
+        x: 9.9,
+        z: -4.7,
+        scale: 1,
+        shadow: true,
+    },
+    {
+        id: 'ember',
+        key: 'ember',
+        x: 9.0,
+        z: -4.1,
+        scale: 1,
+        reflect: false,
+        contact: false,
+    },
+    // Payung dijemur terbalik di ruang terbuka antara lapak dan sayap kanan.
+    { id: 'payung', key: 'payung', x: 3.0, z: -1.2, scale: 1, shadow: true },
+    // Papan petunjuk dekat pintu, di luar jalur lari greepy.
+    {
+        id: 'papan-petunjuk',
+        key: 'papanPetunjuk',
+        x: -6.2,
+        z: -1.0,
+        scale: 1,
+        shadow: true,
+    },
+    {
+        id: 'pot-kecil',
+        key: 'potKecil',
+        x: 8.2,
+        z: -4.8,
+        scale: 1,
+        reflect: false,
+        contact: false,
+    },
+    // Pagar rendah membingkai sisi kanan.
+    { id: 'pagar', key: 'pagar', x: 9.8, z: -2.6, scale: 1, shadow: true },
+    // Keranjang buah di atas dudukan bangku (dudukan ±0,8 satuan).
+    {
+        id: 'keranjang',
+        key: 'keranjang',
+        x: -3.3,
+        y: 0.8,
+        z: 1.16,
+        scale: 1,
+        reflect: false,
+    },
+    // Di dinding bangunan utama: lampion di bawah lisplang, kotak bunga di
+    // bawah dua jendela atas (ambang jendela y 5,5).
+    {
+        id: 'lampion',
+        key: 'lampion',
+        x: -3.4,
+        y: 7.3,
+        z: -3.85,
+        scale: 1,
+        reflect: false,
+    },
+    {
+        id: 'kotak-bunga-kiri',
+        key: 'kotakBunga',
+        x: -5.6,
+        y: 4.95,
+        z: -3.62,
+        scale: 1,
+        reflect: false,
+    },
+    {
+        id: 'kotak-bunga-tengah',
+        key: 'kotakBunga',
+        x: -1.2,
+        y: 4.95,
+        z: -3.62,
+        scale: 1,
+        flip: true,
+        reflect: false,
     },
     // Latar depan dekat kamera: tertangkap blur tilt-shift.
     // Jalan lebih dekat dari z ≈ 5,7 sudah di bawah bingkai: hanya pucuknya terlihat.
-    { id: 'semak-depan', key: 'semak', x: -7.6, z: 7.6, scale: 1.45 },
-    { id: 'tanaman-depan', key: 'tanamanPot', x: 8.8, z: 7.2, scale: 1.3 },
+    { id: 'semak-depan', key: 'semak', x: -7.6, z: 7.6, scale: 1.53 },
+    { id: 'tanaman-depan', key: 'tanamanPot', x: 8.8, z: 7.2, scale: 1.8 },
 ];
 
 export const ALL_PLACEMENTS: readonly Placement[] = [STALL, ...LAMPS, ...PROPS];

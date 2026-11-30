@@ -303,7 +303,7 @@ describe('greepy', () => {
     it('sprite 40×41 px = 32 texel per satuan, sama dengan properti', () => {
         expect(CRITTER_PX).toEqual([40, 41]);
         expect([...CRITTER_SPRITE.size]).toEqual([40, 41]);
-        expect(spriteWorldSize('tong')[0] * TEXELS_PER_UNIT).toBeCloseTo(60);
+        expect(spriteWorldSize('tong')[0] * TEXELS_PER_UNIT).toBeCloseTo(52);
         expect(fallbackCritter().pixels.filter(Boolean).length).toBeGreaterThan(
             100,
         );
@@ -329,6 +329,35 @@ describe('greepy', () => {
 
         expect(CRITTER_PATH.length).toBeGreaterThan(8);
         expect(path.length).toBeGreaterThan(10);
+    });
+
+    it('aset tambahan A+ di tanah tidak menghalangi jalur dan pos duduk greepy', () => {
+        const path = samplePath();
+        const extras = PROPS.filter(
+            (p) =>
+                p.y === undefined &&
+                [
+                    'tong-air-hujan',
+                    'ember',
+                    'payung',
+                    'papan-petunjuk',
+                    'pot-kecil',
+                    'pagar',
+                ].includes(p.id),
+        );
+
+        expect(extras).toHaveLength(6);
+
+        for (const p of extras) {
+            const half = spriteWorldSize(p.key, p.scale)[0] / 2;
+
+            for (const [x, z] of [...path.points, CRITTER_SIT]) {
+                expect(
+                    Math.abs(x - p.x) > half + 0.3 || Math.abs(z - p.z) > 0.6,
+                    `${p.id} di (${x.toFixed(1)}, ${z.toFixed(1)})`,
+                ).toBe(true);
+            }
+        }
     });
 
     it('jalur melewati dua genangan (memercik) dan pos duduk terlihat', () => {
