@@ -1,12 +1,16 @@
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
+import ApiShiftController from '@/actions/App/Http/Controllers/Api/Pos/ShiftController';
 import PosController from '@/actions/App/Http/Controllers/Pos/PosController';
 import ShiftController from '@/actions/App/Http/Controllers/Pos/ShiftController';
+import { ApiErrorPanel, ApiLoading } from '@/components/api-status';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { formatRupiah } from '@/lib/format';
+import { useApi } from '@/hooks/use-api';
+import { useApiForm } from '@/hooks/use-api-form';
+import { formatRupiah, formatWaktu } from '@/lib/format';
 
 type Summary = {
     id: number;
@@ -17,8 +21,34 @@ type Summary = {
     voided_count: number;
 };
 
-export default function TutupShift({ shift }: { shift: Summary }) {
-    const form = useForm({ counted_cash: '', closing_note: '' });
+/**
+ * Tutup shift. Sejak Tahap 11C halaman ini kerangka: ringkasan dari
+ * `GET /api/v1/kasir/shift/tutup`, tutup lewat `POST /api/v1/kasir/shift/tutup`
+ * (aturan tetap di CloseShift), lalu pindah ke halaman hasil shift.
+ */
+export default function TutupShift() {
+    const { data, error, reload } = useApi<{ data: Summary }>(
+        ApiShiftController.closing.url(),
+    );
+
+    if (!data) {
+        return (
+            <div className="max-w-lg p-4">
+                <Head title="Tutup shift" />
+                {error ? (
+                    <ApiErrorPanel error={error} onRetry={reload} />
+                ) : (
+                    <ApiLoading label="Memuat ringkasan shift" />
+                )}
+            </div>
+        );
+    }
+
+    return <TutupShiftForm shift={data.data} />;
+}
+
+function TutupShiftForm({ shift }: { shift: Summary }) {
+    const form = useApiForm({ counted_cash: '', closing_note: '' });
 
     return (
         <>
@@ -28,7 +58,16 @@ export default function TutupShift({ shift }: { shift: Summary }) {
                 className="max-w-lg space-y-6 p-4"
                 onSubmit={(e) => {
                     e.preventDefault();
-                    form.submit(ShiftController.close());
+                    void form.submit<{ data: { id: number } }>(
+                        'POST',
+                        ApiShiftController.close.url(),
+                        {
+                            onSuccess: (body) =>
+                                router.visit(
+                                    ShiftController.show.url(body.data.id),
+                                ),
+                        },
+                    );
                 }}
             >
                 <Heading
@@ -38,7 +77,9 @@ export default function TutupShift({ shift }: { shift: Summary }) {
 
                 <dl className="grid grid-cols-2 gap-2 rounded-md border p-4 text-sm">
                     <dt className="text-muted-foreground">Dibuka</dt>
-                    <dd className="text-right">{shift.opened_at}</dd>
+                    <dd className="text-right">
+                        {formatWaktu(shift.opened_at)}
+                    </dd>
                     <dt className="text-muted-foreground">Kas awal</dt>
                     <dd className="text-right">
                         {formatRupiah(shift.opening_cash)}

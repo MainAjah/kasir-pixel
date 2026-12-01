@@ -6,7 +6,6 @@ use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
-use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Sanctum\Sanctum;
 
 /*
@@ -45,9 +44,10 @@ test('admin mengunggah gambar barang, berkas tersimpan dan tampil di form serta 
 
     $this->getJson("/api/v1/inventaris/produk/{$teh->id}")->assertJsonPath('data.image_url', '/storage/'.$path);
 
+    // Katalog layar kasir (REST API sejak Tahap 11C) ikut memakai gambar barunya.
     [$kasir] = kasirDenganShift();
-    $this->actingAs($kasir)->get('/kasir')->assertInertia(fn (Assert $p) => $p
-        ->where('catalog.0.image_url', '/storage/'.$path));
+    Sanctum::actingAs($kasir);
+    $this->getJson('/api/v1/kasir')->assertJsonPath('data.catalog.0.image_url', '/storage/'.$path);
 });
 
 test('gambar bisa dipilih langsung saat menambah produk (6D)', function () {

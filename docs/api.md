@@ -72,8 +72,19 @@ Jawaban `200` `{"message": "Token dicabut."}`. Setelah itu token tidak berlaku l
 | `GET`, `POST` | `/penerimaan`, `/penerimaan/{id}` | admin | Barang masuk: daftar, catat, detail |
 | `POST` | `/koreksi-stok` | admin | Saldo awal atau koreksi tambah/kurang |
 | `GET` | `/stok-keluar` | admin | Mutasi yang mengurangi stok |
+| `GET` | `/kasir` | kasir, admin | Layar kasir: shift aktif, kasir, katalog (Tahap 11C) |
+| `POST` | `/kasir/shift` | kasir, admin | Buka shift (kas awal) |
+| `GET`, `POST` | `/kasir/shift/tutup` | kasir, admin | Ringkasan sebelum tutup, lalu tutup shift |
+| `GET` | `/kasir/shift/{id}` | pemilik shift, admin | Hasil shift |
+| `GET` | `/kasir/barcode/{kode}`, `/kasir/cari?q=` | kasir, admin | Scan barcode dan cari barang |
+| `GET` | `/kasir/anggota/cari?q=` | kasir, admin | Cari anggota aktif (id, nomor, nama saja) |
+| `POST` | `/kasir/peristiwa` | kasir, admin | Relai animasi "transaksi dibuka" dan "barang dipindai" |
+| `GET` | `/penjualan?periode=` | kasir (miliknya), admin (shift terbuka) | Riwayat penjualan |
+| `POST` | `/penjualan/{id}/batal` | admin | Batalkan penjualan di shift yang masih terbuka |
+| `GET` | `/beranda`, `/beranda/peristiwa`, `/beranda/pos/{pos}` | semua peran (pos dijaga per peran) | Data awal diorama, polling 5 detik, membuka pos |
+| `POST` | `/diorama/simulasi` | admin | Satu penjualan acak untuk demo diorama |
 
-Bendahara tidak punya akses ke endpoint kasir dan stok (`403`), sama seperti di aplikasi.
+Bendahara tidak punya akses ke endpoint kasir dan stok (`403`), sama seperti di aplikasi. Bendahara hanya bisa membaca Beranda.
 
 ## Produk
 
@@ -371,6 +382,55 @@ curl -s -X POST $B/koreksi-stok -H "Accept: application/json" -H "Content-Type: 
 # → 422 {"errors":{"qty":["Stok Keripik singkong tidak cukup: tersedia 3, diminta 999 (satuan dasar)."]}}
 ```
 
+## Kasir dan Beranda (Tahap 11C)
+
+Sejak Tahap 11C halaman kasir (layar kasir, tutup shift, hasil shift, riwayat, struk), Beranda, dan tombol simulasi di lab diorama hanya kerangka. Datanya dibaca dan dikirim lewat endpoint di bawah ini, dan rute web lama yang menulis atau menjawab JSON sudah dihapus. Bentuk jawaban sama dengan bagian Inventaris: `{data}`, aksi `{message, data}`, galat isian `422`, dan waktu `Y-m-d H:i:s` dalam WIB.
+
+**Aturan uang tidak berubah.** Buka shift lewat `OpenShift`, tutup lewat `CloseShift`, batal lewat `VoidSale`, dan checkout lewat `CompleteSale`. Bila aturan dilanggar, jawabannya `422` dengan pesan di isian `opening_cash`, `counted_cash`, atau `reason`.
+
+### Shift
+
+```http
+POST /api/v1/kasir/shift        { "opening_cash": 200000 }
+GET  /api/v1/kasir/shift/tutup
+POST /api/v1/kasir/shift/tutup  { "counted_cash": 236500, "closing_note": null }
+GET  /api/v1/kasir/shift/{id}
+```
+
+- **Buka:** satu shift aktif per kasir, dan kas awal tidak boleh negatif. Jawabannya `201`.
+- **Ringkasan tutup:** `opening_cash`, `sales_count` dan `cash_sales` (tanpa penjualan yang dibatalkan; tunai = jumlah bayar, bukan uang diterima), serta `voided_count`. Kas "seharusnya" belum dikirim di sini.
+- **Tutup:** hanya shift milik pengguna itu sendiri, dan hanya sekali. Selisih wajib bercatatan (`422` "Ada selisih kas, catatan wajib diisi."). Jawabannya membawa `expected_cash`, `counted_cash`, dan `difference`.
+- **Tanpa shift aktif:** ringkasan dan tutup menjawab `404` ("Tidak ada shift aktif.").
+
+### Riwayat, pembatalan, dan struk
+
+```http
+GET  /api/v1/penjualan?periode=hari-ini&page=1
+POST /api/v1/penjualan/{id}/batal   { "reason": "salah barang" }
+GET  /api/v1/penjualan/{id}
+```
+
+- **Riwayat:** paginator Laravel ditambah `scope` (`kasir` atau `admin`) dan `period`.
+  - Kasir melihat penjualannya sendiri; admin melihat penjualan di shift yang masih terbuka.
+  - `periode`: `semua`, `hari-ini`, `7-hari`, atau `bulan-ini`, menurut tanggal WIB. Nilai lain dianggap `semua`.
+  - Tiap baris membawa `is_voided`, `void_reason`, dan `can_void`.
+- **Batal:** hanya admin. Alasan wajib, shift penjualan harus masih terbuka, dan stok dibalik lewat ledger. Jawabannya `{"message": "Penjualan INV-... dibatalkan.", "data": {"id", "number", "total"}}`.
+- **Detail nota:** ditambah `method_label`, `member`, dan `void_reason` untuk halaman struk.
+
+### Beranda dan simulasi
+
+```http
+GET  /api/v1/beranda
+GET  /api/v1/beranda/peristiwa?sale=12&void=0
+GET  /api/v1/beranda/pos/kasir
+POST /api/v1/diorama/simulasi
+```
+
+- **`beranda`:** `today` (kartu Hari Ini), `shelves` (isi rak), dan `cursor` (penjualan dan pembatalan terakhir).
+- **`peristiwa`:** penjualan dan pembatalan setelah kursor, angka Hari Ini, isi rak, dan kursor baru. Hanya membaca, paling banyak 120 kali per menit.
+- **`pos/{pos}`:** pilihan fitur pos bila peran pengguna boleh membukanya. Bila tidak boleh, `403` dengan pesan untuk diorama ("Pos Inventaris hanya untuk Admin.").
+- **`diorama/simulasi`:** satu penjualan acak sungguhan atas nama kasir contoh. Jawabannya `201` dengan isi pesanan; bila tidak ada stok, `422` dengan pesan.
+
 ## Demo "30% Hard Problem" dengan Postman
 
 Skenario soal: kasir checkout beberapa barang; di tengah proses, barang ke-4 ternyata habis karena dibeli lewat jalur lain. Seluruh keranjang harus di-rollback.
@@ -410,5 +470,6 @@ php artisan test tests/Feature/Api
   - akses 401/403 per peran;
   - produk, hitung total, checkout, dan mutasi;
   - inventaris (Tahap 11B, `tests/Feature/Api/Inventory/`): penjaga per peran, Daftar Barang, produk dan gambar, kategori, supplier, barang masuk, penyesuaian stok, dan stok keluar;
+  - kasir dan Beranda (Tahap 11C, `tests/Feature/Api/Pos/` dan `DashboardApiTest`): layar kasir, pencarian, shift, riwayat, pembatalan, struk, relai peristiwa, data awal Beranda, polling, dan pos;
   - **skenario soal persis:** 5 barang, barang ke-4 habis dibeli kasir lain di antara hitung dan bayar → `409`, tanpa sisa nota, baris, pembayaran, atau mutasi, dan stok kelima barang tidak berubah.
 - **Yang tidak dites:** deadlock sungguhan (dua koneksi bersamaan) tidak bisa diuji dengan tes Pest satu koneksi. Pencegahannya dijelaskan di [desain.md](desain.md).

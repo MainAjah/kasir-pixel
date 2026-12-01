@@ -5,9 +5,10 @@
  *
  * Nama peristiwa sama dengan kelas Laravel di app/Events (StoreEvent::name()).
  * "sale.opened" dan "item.scanned" juga dikirim ke server (fire-and-forget) supaya
- * layar lain bisa menerimanya lewat Reverb di Tahap 8.
+ * layar lain bisa menerimanya lewat Reverb di Tahap 8. Sejak Tahap 11C relainya
+ * lewat `POST /api/v1/kasir/peristiwa`.
  */
-import StoreEventController from '@/actions/App/Http/Controllers/Pos/StoreEventController';
+import StoreEventController from '@/actions/App/Http/Controllers/Api/Pos/StoreEventController';
 
 export type StoreEventMap = {
     'sale.opened': { cashier: string };

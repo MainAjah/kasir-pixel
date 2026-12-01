@@ -1,0 +1,215 @@
+<?php
+
+use App\Actions\Pos\CloseShift;
+use App\Actions\Pos\CompleteSale;
+use App\Models\ActivityLog;
+use App\Models\Member;
+use App\Models\ProductUnit;
+use App\Models\Sale;
+use App\Models\SaleVoid;
+use App\Models\StockMovement;
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use Database\Seeders\RoleSeeder;
+
+/*
+ * Tahap 11C: riwayat penjualan, pembatalan (admin), detail struk, dan checkout
+ * dari layar kasir lewat REST API. Isinya sama dengan tes HTTP web lama
+ * (PosHttpTest, SaleMemberTest); aturan pembatalan tetap di VoidSale.
+ */
+
+beforeEach(function () {
+    $this->seed(RoleSeeder::class);
+    $this->admin = User::factory()->create()->assignRole('admin');
+});
+
+function jualRiwayat(User $kasir, ProductUnit $unit, int $qty, int $bayar, ?int $memberId = null): Sale
+{
+    return app(CompleteSale::class)->handle($kasir, [['product_unit_id' => $unit->id, 'qty' => $qty]], $bayar, $memberId);
+}
+
+// --- Riwayat -----------------------------------------------------------------------
+
+test('riwayat kasir hanya memuat penjualannya sendiri', function () {
+    [$a] = kasirDenganShift();
+    [$b] = kasirDenganShift();
+    $mie = produkSiapJual(10, 1000);
+    $sale = jualRiwayat($a, $mie->baseUnit, 1, 1000);
+    jualRiwayat($b, $mie->baseUnit, 2, 2000);
+
+    $this->actingAs($a)->getJson('/api/v1/penjualan')
+        ->assertOk()
+        ->assertJsonPath('scope', 'kasir')
+        ->assertJsonPath('period', 'semua')
+        ->assertJsonPath('total', 1)
+        ->assertJsonPath('data.0.number', $sale->number)
+        ->assertJsonPath('data.0.total', 1000)
+        ->assertJsonPath('data.0.items_count', 1)
+        ->assertJsonPath('data.0.can_void', false);
+});
+
+test('riwayat bisa disaring hari ini, 7 hari, dan bulan ini menurut tanggal WIB', function () {
+    $at = fn (string $waktu) => CarbonImmutable::parse($waktu, config('app.display_timezone'));
+    $mie = produkSiapJual(50, 1000);
+
+    $this->travelTo($at('2026-10-30 10:00'));
+    [$kasir] = kasirDenganShift();
+    jualRiwayat($kasir, $mie->baseUnit, 4, 4000); // bulan lalu
+
+    $this->travelTo($at('2026-11-13 10:00'));
+    jualRiwayat($kasir, $mie->baseUnit, 3, 3000); // bulan ini, lebih dari 7 hari
+
+    $this->travelTo($at('2026-11-17 00:30'));
+    jualRiwayat($kasir, $mie->baseUnit, 2, 2000); // hari pertama 7 hari terakhir (WIB)
+
+    $this->travelTo($at('2026-11-23 09:00'));
+    jualRiwayat($kasir, $mie->baseUnit, 1, 1000); // hari ini
+
+    $this->travelTo($at('2026-11-23 12:00'));
+    $this->actingAs($kasir);
+
+    $totals = fn (string $periode) => collect($this->getJson("/api/v1/penjualan?periode={$periode}")->assertOk()->json('data'))
+        ->pluck('total')->all();
+
+    expect($totals('semua'))->toBe([1000, 2000, 3000, 4000])
+        ->and($totals('hari-ini'))->toBe([1000])
+        ->and($totals('7-hari'))->toBe([1000, 2000])
+        ->and($totals('bulan-ini'))->toBe([1000, 2000, 3000]);
+
+    $this->getJson('/api/v1/penjualan?periode=hari-ini')
+        ->assertJsonPath('period', 'hari-ini')
+        ->assertJsonPath('data.0.created_at', '2026-11-23 09:00:00');
+    $this->getJson('/api/v1/penjualan?periode=tahun-lalu')
+        ->assertJsonPath('period', 'semua')
+        ->assertJsonCount(4, 'data');
+});
+
+// --- Pembatalan --------------------------------------------------------------------
+
+test('admin melihat penjualan di shift terbuka dan membatalkannya', function () {
+    [$kasir] = kasirDenganShift(100000);
+    $mie = produkSiapJual(10, 1000);
+    $sale = jualRiwayat($kasir, $mie->baseUnit, 3, 3000);
+
+    $this->actingAs($this->admin)->getJson('/api/v1/penjualan')
+        ->assertJsonPath('scope', 'admin')
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.can_void', true);
+
+    $this->postJson("/api/v1/penjualan/{$sale->id}/batal", ['reason' => 'salah barang'])
+        ->assertOk()
+        ->assertJsonPath('message', "Penjualan {$sale->number} dibatalkan.")
+        ->assertJsonPath('data', ['id' => $sale->id, 'number' => $sale->number, 'total' => 3000]);
+
+    expect(SaleVoid::count())->toBe(1)
+        ->and($mie->currentStock())->toBe(10)
+        ->and(StockMovement::where('type', 'sale_void')->count())->toBe(1)
+        ->and(ActivityLog::where('action', 'sale.voided')->count())->toBe(1);
+
+    $this->getJson('/api/v1/penjualan')
+        ->assertJsonPath('data.0.is_voided', true)
+        ->assertJsonPath('data.0.can_void', false)
+        ->assertJsonPath('data.0.void_reason', 'salah barang');
+
+    // Dua kali dibatalkan ditolak, stok tidak dibalik lagi.
+    $this->postJson("/api/v1/penjualan/{$sale->id}/batal", ['reason' => 'lagi'])
+        ->assertUnprocessable()
+        ->assertJsonPath('errors.reason.0', 'Penjualan ini sudah dibatalkan.');
+
+    expect($mie->currentStock())->toBe(10);
+});
+
+test('kasir tidak bisa membatalkan penjualan', function () {
+    [$kasir] = kasirDenganShift();
+    $mie = produkSiapJual(10, 1000);
+    $sale = jualRiwayat($kasir, $mie->baseUnit, 1, 1000);
+
+    $this->actingAs($kasir)->postJson("/api/v1/penjualan/{$sale->id}/batal", ['reason' => 'coba'])->assertForbidden();
+    $this->postJson("/api/v1/penjualan/{$sale->id}/batal")->assertForbidden();
+
+    expect(SaleVoid::count())->toBe(0)->and($mie->currentStock())->toBe(9);
+});
+
+test('pembatalan di shift yang sudah ditutup ditolak 422 dan tidak muncul di daftar admin', function () {
+    [$kasir, $shift] = kasirDenganShift(100000);
+    $mie = produkSiapJual(10, 1000);
+    $sale = jualRiwayat($kasir, $mie->baseUnit, 1, 1000);
+    app(CloseShift::class)->handle($shift, $kasir, 101000);
+
+    $this->actingAs($this->admin)->postJson("/api/v1/penjualan/{$sale->id}/batal", ['reason' => 'terlambat'])
+        ->assertUnprocessable()
+        ->assertJsonPath('errors.reason.0', 'Shift penjualan ini sudah ditutup, penjualan tidak bisa dibatalkan.');
+
+    expect(SaleVoid::count())->toBe(0)
+        ->and(StockMovement::where('type', 'sale_void')->count())->toBe(0);
+
+    $this->getJson('/api/v1/penjualan')->assertJsonCount(0, 'data');
+});
+
+test('pembatalan tanpa alasan ditolak validasi', function () {
+    [$kasir] = kasirDenganShift();
+    $mie = produkSiapJual(10, 1000);
+    $sale = jualRiwayat($kasir, $mie->baseUnit, 1, 1000);
+
+    $this->actingAs($this->admin)->postJson("/api/v1/penjualan/{$sale->id}/batal", ['reason' => ''])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('reason');
+
+    expect(SaleVoid::count())->toBe(0);
+});
+
+// --- Struk dan checkout dari layar kasir -------------------------------------------
+
+test('detail struk: tunai, kembalian, anggota, dan alasan batal', function () {
+    [$kasir] = kasirDenganShift();
+    $mie = produkSiapJual(20, 3000);
+    $member = Member::factory()->create(['name' => 'Siti Aminah']);
+    $sale = jualRiwayat($kasir, $mie->baseUnit, 3, 10000, $member->id);
+
+    $this->actingAs($kasir)->getJson("/api/v1/penjualan/{$sale->id}")
+        ->assertOk()
+        ->assertJsonPath('data.total', 9000)
+        ->assertJsonPath('data.tendered', 10000)
+        ->assertJsonPath('data.change', 1000)
+        ->assertJsonPath('data.method', 'cash')
+        ->assertJsonPath('data.method_label', 'Tunai')
+        ->assertJsonPath('data.member', ['number' => $member->member_number, 'name' => 'Siti Aminah'])
+        ->assertJsonPath('data.is_voided', false)
+        ->assertJsonPath('data.void_reason', null)
+        ->assertJsonPath('data.items.0.name', 'Mie Instan')
+        ->assertJsonPath('data.items.0.qty', 3);
+
+    $this->actingAs($this->admin)->postJson("/api/v1/penjualan/{$sale->id}/batal", ['reason' => 'salah'])->assertOk();
+    $this->getJson("/api/v1/penjualan/{$sale->id}")
+        ->assertJsonPath('data.is_voided', true)
+        ->assertJsonPath('data.void_reason', 'salah');
+});
+
+test('checkout dengan anggota menyimpan anggotanya; anggota keluar ditolak tanpa data', function () {
+    [$kasir] = kasirDenganShift();
+    $mie = produkSiapJual(20, 3000);
+    $member = Member::factory()->create();
+    $keluar = Member::factory()->exited()->create();
+
+    $this->actingAs($kasir)->postJson('/api/v1/penjualan', [
+        'items' => [['product_unit_id' => $mie->baseUnit->id, 'qty' => 2]], 'tendered' => 6000, 'member_id' => $member->id,
+    ])->assertCreated()->assertJsonPath('data.member.name', $member->name);
+
+    $this->postJson('/api/v1/penjualan', [
+        'items' => [['product_unit_id' => $mie->baseUnit->id, 'qty' => 2]], 'tendered' => 6000, 'member_id' => $keluar->id,
+    ])->assertUnprocessable();
+
+    expect(Sale::count())->toBe(1)
+        ->and(Sale::first()->member_id)->toBe($member->id)
+        ->and($mie->currentStock())->toBe(18);
+});
+
+test('checkout memakai harga server, bukan harga kiriman browser', function () {
+    [$kasir] = kasirDenganShift();
+    $mie = produkSiapJual(10, 3000);
+
+    $this->actingAs($kasir)->postJson('/api/v1/penjualan', [
+        'items' => [['product_unit_id' => $mie->baseUnit->id, 'qty' => 1, 'unit_price' => 1]],
+        'tendered' => 3000,
+    ])->assertCreated()->assertJsonPath('data.total', 3000);
+});

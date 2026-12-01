@@ -25,8 +25,8 @@ class AccessMap
 
         return [
             self::row('beranda', 'Beranda dan diorama', $all, 'dashboard'),
-            self::row('pos-kasir', 'Pos Kasir di Beranda', Post::Kasir->roles(), 'dashboard.post', ['post' => 'kasir']),
-            self::row('pos-inventaris', 'Pos Inventaris di Beranda', Post::Inventaris->roles(), 'dashboard.post', ['post' => 'inventaris']),
+            self::row('pos-kasir', 'Pos Kasir di Beranda', Post::Kasir->roles(), 'api.dashboard.post', ['post' => 'kasir']),
+            self::row('pos-inventaris', 'Pos Inventaris di Beranda', Post::Inventaris->roles(), 'api.dashboard.post', ['post' => 'inventaris']),
             self::row('transaksi', 'Transaksi kasir', [Role::Admin, Role::Kasir], 'pos.index'),
             self::row('riwayat', 'Riwayat penjualan', [Role::Admin, Role::Kasir], 'pos.sales.index'),
             self::row('batal', 'Batalkan penjualan', $admin, null),

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\CartController;
+use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\Inventory\CategoryController;
 use App\Http\Controllers\Api\Inventory\InventoryOptionsController;
 use App\Http\Controllers\Api\Inventory\InventorySummaryController;
@@ -10,10 +11,15 @@ use App\Http\Controllers\Api\Inventory\StockAdjustmentController;
 use App\Http\Controllers\Api\Inventory\StockOutController;
 use App\Http\Controllers\Api\Inventory\StockReceiptController;
 use App\Http\Controllers\Api\Inventory\SupplierController;
+use App\Http\Controllers\Api\Pos\LookupController;
+use App\Http\Controllers\Api\Pos\PosController;
+use App\Http\Controllers\Api\Pos\ShiftController;
+use App\Http\Controllers\Api\Pos\StoreEventController;
 use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\Reports\InventoryReportController;
 use App\Http\Controllers\Api\Reports\SalesReportController;
 use App\Http\Controllers\Api\SaleController;
+use App\Http\Controllers\Api\SimulateSaleController;
 use App\Http\Controllers\Api\StockMovementController;
 use App\Http\Controllers\Api\TokenController;
 use App\Http\Middleware\EnsureUserIsActive;
@@ -34,6 +40,13 @@ Route::prefix('v1')->name('api.')->group(function () {
     Route::middleware(['auth:sanctum', EnsureUserIsActive::class])->group(function () {
         Route::delete('token', [TokenController::class, 'destroy'])->name('token.destroy');
 
+        // Tahap 11C: Beranda, semua peran, hanya membaca. Pos dijaga Gate `open-post`.
+        Route::get('beranda', [DashboardController::class, 'index'])->name('dashboard.index');
+        Route::get('beranda/peristiwa', [DashboardController::class, 'feed'])
+            ->middleware('throttle:120,1')
+            ->name('dashboard.feed');
+        Route::get('beranda/pos/{post}', [DashboardController::class, 'post'])->name('dashboard.post');
+
         Route::middleware('role:kasir|admin')->group(function () {
             Route::get('produk', [ProductController::class, 'index'])->name('products.index');
             Route::get('produk/{product}', [ProductController::class, 'show'])
@@ -47,12 +60,37 @@ Route::prefix('v1')->name('api.')->group(function () {
                 ->whereNumber('sale')
                 ->name('sales.show');
 
+            // Tahap 11C: layar kasir. Uang tetap lewat OpenShift/CloseShift/CompleteSale.
+            Route::get('penjualan', [SaleController::class, 'index'])->name('sales.index');
+            Route::get('kasir', PosController::class)->name('pos.index');
+            Route::post('kasir/shift', [ShiftController::class, 'store'])->name('pos.shift.store');
+            Route::get('kasir/shift/tutup', [ShiftController::class, 'closing'])->name('pos.shift.closing');
+            Route::post('kasir/shift/tutup', [ShiftController::class, 'close'])->name('pos.shift.close');
+            Route::get('kasir/shift/{shift}', [ShiftController::class, 'show'])
+                ->whereNumber('shift')
+                ->name('pos.shift.show');
+            Route::get('kasir/barcode/{barcode}', [LookupController::class, 'barcode'])->name('pos.lookup.barcode');
+            Route::get('kasir/cari', [LookupController::class, 'search'])->name('pos.lookup.search');
+            Route::get('kasir/anggota/cari', [LookupController::class, 'members'])->name('pos.lookup.members');
+            Route::post('kasir/peristiwa', [StoreEventController::class, 'store'])
+                ->middleware('throttle:240,1')
+                ->name('pos.events.store');
+
             // Tahap 11B: Daftar Barang dan kartu angka Inventaris (kasir hanya membaca).
             Route::get('inventaris/ringkasan', InventorySummaryController::class)->name('inventory.summary');
             Route::get('inventaris/produk', [InventoryProductController::class, 'index'])->name('inventory.products.index');
         });
 
         Route::middleware('role:admin')->group(function () {
+            // Tahap 11C: pembatalan hanya admin (docs/skema.md K5), selama shift penjualan masih terbuka.
+            Route::post('penjualan/{sale}/batal', [SaleController::class, 'void'])
+                ->whereNumber('sale')
+                ->name('sales.void');
+            // Tahap 11C: satu penjualan acak sungguhan (lewat CompleteSale) untuk demo diorama.
+            Route::post('diorama/simulasi', [SimulateSaleController::class, 'store'])
+                ->middleware('throttle:60,1')
+                ->name('diorama.simulate');
+
             Route::get('produk/{product}/mutasi', [StockMovementController::class, 'index'])
                 ->whereNumber('product')
                 ->name('products.movements');

@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react';
+import DashboardController from '@/actions/App/Http/Controllers/Api/DashboardController';
 import type { DioramaFeed } from '@/diorama/engine/feed';
 import { POLL_SECONDS, feedEvents, nextCursor } from '@/diorama/engine/poll';
 import type { FeedCursor, FeedPayload } from '@/diorama/engine/poll';
 import type { DioramaWorld } from '@/diorama/engine/world';
-import { feed as feedRoute } from '@/routes/dashboard';
 
 type Options = {
     cursor: FeedCursor;
@@ -16,7 +16,8 @@ type Options = {
  * Polling Beranda tiap 5 detik (hanya membaca): penjualan dan pembatalan baru
  * diputar di diorama, angka "Hari Ini" dan isi rak diperbarui. Berhenti saat tab
  * tersembunyi dan langsung menyusul saat tab tampil lagi. Kegagalan diabaikan;
- * percobaan berikutnya 5 detik kemudian.
+ * percobaan berikutnya 5 detik kemudian. Sejak Tahap 11C lewat
+ * `GET /api/v1/beranda/peristiwa`.
  */
 export function useDashboardFeed({ cursor, feed, world, onData }: Options) {
     const cursorRef = useRef(cursor);
@@ -39,7 +40,9 @@ export function useDashboardFeed({ cursor, feed, world, onData }: Options) {
 
             try {
                 const response = await fetch(
-                    feedRoute.url({ query: { ...cursorRef.current } }),
+                    DashboardController.feed.url({
+                        query: { ...cursorRef.current },
+                    }),
                     {
                         credentials: 'same-origin',
                         headers: { Accept: 'application/json' },

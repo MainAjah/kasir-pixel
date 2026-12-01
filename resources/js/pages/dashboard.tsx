@@ -1,5 +1,7 @@
 import { Head } from '@inertiajs/react';
 import { Fragment, useCallback, useMemo, useState } from 'react';
+import DashboardController from '@/actions/App/Http/Controllers/Api/DashboardController';
+import { ApiErrorPanel, ApiLoading } from '@/components/api-status';
 import CustomerCard from '@/components/beranda/customer-card';
 import PostButton from '@/components/beranda/post-button';
 import PostNotice from '@/components/beranda/post-notice';
@@ -20,6 +22,7 @@ import { POST_KEYS, postAnchor } from '@/diorama/engine/posts';
 import { shelfFills } from '@/diorama/engine/shelves';
 import type { ShelfLevels } from '@/diorama/engine/shelves';
 import type { RenderOptions } from '@/diorama/render/placeholder-renderer';
+import { useApi } from '@/hooks/use-api';
 
 type Props = {
     today: TodaySummary;
@@ -36,9 +39,34 @@ function keepIfSame<T>(previous: T, next: T): T {
  * Beranda (Tahap 5D-1): diorama toko memenuhi layar, tanpa bar atas dan bawah.
  * Kartu "Hari Ini" melayang di kiri atas, menu ikon di sisi kiri. Polling tiap
  * 5 detik memutar penjualan baru dan memperbarui angka serta isi rak. Diorama
- * hanya membaca; tidak ada data yang ditulis dari halaman ini.
+ * hanya membaca; tidak ada data yang ditulis dari halaman ini. Sejak Tahap 11C
+ * halaman ini kerangka: data awal dari `GET /api/v1/beranda`, lalu diorama
+ * dipasang dengan data itu.
  */
-export default function Dashboard(props: Props) {
+export default function Dashboard() {
+    const { data, error, reload } = useApi<{ data: Props }>(
+        DashboardController.index.url(),
+    );
+
+    if (!data) {
+        return (
+            <>
+                <Head title="Beranda" />
+                <main className="grid h-dvh w-full place-items-center p-4">
+                    {error ? (
+                        <ApiErrorPanel error={error} onRetry={reload} />
+                    ) : (
+                        <ApiLoading label="Membuka toko" />
+                    )}
+                </main>
+            </>
+        );
+    }
+
+    return <DashboardScene {...data.data} />;
+}
+
+function DashboardScene(props: Props) {
     const [today, setToday] = useState(props.today);
     const [shelves, setShelves] = useState(props.shelves);
     // Pos dibuka lewat server (Gate open-post); ditolak = pesan singkat di diorama.

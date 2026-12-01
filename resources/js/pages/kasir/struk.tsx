@@ -1,9 +1,12 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import { useEffect, useRef } from 'react';
+import ApiSaleController from '@/actions/App/Http/Controllers/Api/SaleController';
 import PosController from '@/actions/App/Http/Controllers/Pos/PosController';
 import SaleController from '@/actions/App/Http/Controllers/Pos/SaleController';
+import { ApiErrorPanel, ApiLoading } from '@/components/api-status';
 import BigPortrait from '@/components/beranda/big-portrait';
-import { formatNumber, formatRupiah } from '@/lib/format';
+import { useApi } from '@/hooks/use-api';
+import { formatNumber, formatRupiah, formatWaktu } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 type Item = {
@@ -23,6 +26,21 @@ type Receipt = {
     tendered: number | null;
     change: number | null;
     method: string | null;
+    is_voided: boolean;
+    void_reason: string | null;
+    items: Item[];
+};
+
+/** Nota dari `GET /api/v1/penjualan/{id}` (Tahap 10, ditambah di Tahap 11C). */
+type ApiSale = {
+    number: string;
+    created_at: string;
+    cashier: string | null;
+    member: { number: string; name: string } | null;
+    total: number;
+    tendered: number | null;
+    change: number | null;
+    method_label: string | null;
     is_voided: boolean;
     void_reason: string | null;
     items: Item[];
@@ -159,9 +177,51 @@ function Paper({ store, sale }: { store: string; sale: Receipt }) {
 /**
  * Struk penjualan (Tahap 5E-1). Tepat setelah bayar (flash sale.completed untuk
  * nota ini) tampil kartu "Transaksi Berhasil" dengan Cetak Struk dan Transaksi
- * Baru; bila dibuka dari riwayat, hanya struk dengan tombol cetak.
+ * Baru; bila dibuka dari riwayat, hanya struk dengan tombol cetak. Sejak Tahap
+ * 11C halaman ini kerangka: nota dibaca dari `GET /api/v1/penjualan/{id}`.
  */
-export default function Struk({
+export default function Struk({ saleId }: { saleId: number }) {
+    const storeName = usePage().props.name;
+    const { data, error, reload } = useApi<{ data: ApiSale }>(
+        ApiSaleController.show.url(saleId),
+    );
+
+    if (!data) {
+        return (
+            <div className="p-4">
+                <Head title="Struk" />
+                {error ? (
+                    <ApiErrorPanel error={error} onRetry={reload} />
+                ) : (
+                    <ApiLoading label="Memuat struk" />
+                )}
+            </div>
+        );
+    }
+
+    const sale = data.data;
+
+    return (
+        <StrukBody
+            store_name={storeName}
+            sale={{
+                number: sale.number,
+                time: formatWaktu(sale.created_at),
+                cashier: sale.cashier,
+                member: sale.member,
+                total: sale.total,
+                tendered: sale.tendered,
+                change: sale.change,
+                method: sale.method_label,
+                is_voided: sale.is_voided,
+                void_reason: sale.void_reason,
+                items: sale.items,
+            }}
+        />
+    );
+}
+
+function StrukBody({
     store_name,
     sale,
 }: {

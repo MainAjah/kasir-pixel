@@ -157,8 +157,8 @@ test('kartu Hari Ini di Beranda sama dengan laporan "hari ini"', function () {
         ->and($today['sales_count'])->toBe($summary['count'])
         ->and($today['low_stock'])->toBe(app(InventoryReport::class)->lowStockCount());
 
-    // Lewat HTTP pun sama: properti Beranda = isi REST API laporan (Tahap 11A).
-    $beranda = $this->actingAs($this->admin)->get(route('dashboard'))->viewData('page')['props']['today'];
+    // Lewat HTTP pun sama: data Beranda (REST API sejak 11C) = isi REST API laporan (Tahap 11A).
+    $beranda = $this->actingAs($this->admin)->getJson(route('api.dashboard.index'))->json('data.today');
     $halaman = $this->actingAs($this->admin)->getJson(route('api.reports.sales'))->json('data.report.summary');
 
     expect($beranda['sales_total'])->toBe($halaman['total'])

@@ -1,7 +1,7 @@
 import { Link, router } from '@inertiajs/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import LookupController from '@/actions/App/Http/Controllers/Pos/LookupController';
+import LookupController from '@/actions/App/Http/Controllers/Api/Pos/LookupController';
 import SaleController from '@/actions/App/Http/Controllers/Pos/SaleController';
 import ShiftController from '@/actions/App/Http/Controllers/Pos/ShiftController';
 import { checkout } from '@/lib/checkout';
@@ -192,12 +192,14 @@ export default function PosScreen({
         }
 
         try {
-            const { ok, data } = await getJson<UnitHit & { message?: string }>(
-                LookupController.barcode.url(code),
-            );
+            // Tahap 11C: GET /api/v1/kasir/barcode/{kode} menjawab { data: satuan }.
+            const { ok, data } = await getJson<{
+                data?: UnitHit;
+                message?: string;
+            }>(LookupController.barcode.url(code));
 
-            if (ok) {
-                addUnit(data);
+            if (ok && data.data) {
+                addUnit(data.data);
                 setQuery('');
             } else {
                 toast.error(data.message ?? `Barcode ${code} tidak ditemukan.`);

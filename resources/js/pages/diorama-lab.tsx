@@ -1,5 +1,7 @@
-import { Head, router } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
+import { toast } from 'sonner';
+import SimulateSaleController from '@/actions/App/Http/Controllers/Api/SimulateSaleController';
 import BerandaLab from '@/components/diorama/beranda-lab';
 import DioramaCanvas from '@/components/diorama/diorama-canvas';
 import CounterLab from '@/components/diorama/counter-lab';
@@ -16,7 +18,10 @@ import type { DioramaItem } from '@/diorama/engine/feed';
 import { formatRupiah } from '@/diorama/render/pixel';
 import type { RenderOptions } from '@/diorama/render/placeholder-renderer';
 import type { TimeOfDay } from '@/diorama/sprites/decor-sprite';
-import { lab, simulate } from '@/routes/diorama';
+import { ApiError, apiSend } from '@/lib/api';
+import { emitStoreEvent } from '@/lib/store-events';
+import type { StoreEventMap } from '@/lib/store-events';
+import { lab } from '@/routes/diorama';
 
 // Barang palsu untuk tombol uji; tidak ada hubungannya dengan data produk.
 const PRODUCTS = [
@@ -284,17 +289,32 @@ export default function DioramaLab() {
                     <div className="flex flex-wrap items-center gap-2">
                         <Button
                             disabled={simulating}
-                            onClick={() =>
-                                router.post(
-                                    simulate.url(),
-                                    {},
-                                    {
-                                        preserveScroll: true,
-                                        onStart: () => setSimulating(true),
-                                        onFinish: () => setSimulating(false),
-                                    },
-                                )
-                            }
+                            onClick={async () => {
+                                // Tahap 11C: POST /api/v1/diorama/simulasi, lalu diorama
+                                // di halaman ini memutar pesanan dari jawabannya.
+                                setSimulating(true);
+
+                                try {
+                                    const body = await apiSend<{
+                                        message: string;
+                                        data: StoreEventMap['sale.completed'];
+                                    }>(
+                                        'POST',
+                                        SimulateSaleController.store.url(),
+                                    );
+
+                                    toast.success(body.message);
+                                    emitStoreEvent('sale.completed', body.data);
+                                } catch (e) {
+                                    toast.error(
+                                        e instanceof ApiError
+                                            ? e.message
+                                            : 'Simulasi gagal. Coba lagi.',
+                                    );
+                                } finally {
+                                    setSimulating(false);
+                                }
+                            }}
                         >
                             Simulasi pesanan
                         </Button>

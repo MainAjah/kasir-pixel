@@ -1,9 +1,12 @@
 import { Head, Link } from '@inertiajs/react';
+import ApiShiftController from '@/actions/App/Http/Controllers/Api/Pos/ShiftController';
 import PosController from '@/actions/App/Http/Controllers/Pos/PosController';
+import { ApiErrorPanel, ApiLoading } from '@/components/api-status';
 import Heading from '@/components/heading';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { formatRupiah } from '@/lib/format';
+import { useApi } from '@/hooks/use-api';
+import { formatRupiah, formatWaktu } from '@/lib/format';
 
 type ShiftData = {
     id: number;
@@ -17,7 +20,32 @@ type ShiftData = {
     closing_note: string | null;
 };
 
-export default function ShiftHasil({ shift }: { shift: ShiftData }) {
+/**
+ * Hasil shift (setelah ditutup, atau shift yang masih berjalan). Sejak Tahap 11C
+ * halaman ini kerangka; datanya dari `GET /api/v1/kasir/shift/{id}`.
+ */
+export default function ShiftHasil({ shiftId }: { shiftId: number }) {
+    const { data, error, reload } = useApi<{ data: ShiftData }>(
+        ApiShiftController.show.url(shiftId),
+    );
+
+    if (!data) {
+        return (
+            <div className="max-w-lg p-4">
+                <Head title="Hasil shift" />
+                {error ? (
+                    <ApiErrorPanel error={error} onRetry={reload} />
+                ) : (
+                    <ApiLoading label="Memuat hasil shift" />
+                )}
+            </div>
+        );
+    }
+
+    return <ShiftHasilBody shift={data.data} />;
+}
+
+function ShiftHasilBody({ shift }: { shift: ShiftData }) {
     const closed = shift.closed_at !== null;
     const diff = shift.difference ?? 0;
 
@@ -33,9 +61,13 @@ export default function ShiftHasil({ shift }: { shift: ShiftData }) {
 
                 <dl className="grid grid-cols-2 gap-2 rounded-md border p-4 text-sm">
                     <dt className="text-muted-foreground">Dibuka</dt>
-                    <dd className="text-right">{shift.opened_at}</dd>
+                    <dd className="text-right">
+                        {formatWaktu(shift.opened_at)}
+                    </dd>
                     <dt className="text-muted-foreground">Ditutup</dt>
-                    <dd className="text-right">{shift.closed_at ?? '-'}</dd>
+                    <dd className="text-right">
+                        {formatWaktu(shift.closed_at)}
+                    </dd>
                     <dt className="text-muted-foreground">Kas awal</dt>
                     <dd className="text-right">
                         {formatRupiah(shift.opening_cash)}

@@ -78,14 +78,17 @@ test('stok menipis: produk aktif dengan stok di bawah atau sama dengan minimum, 
 test('Beranda menampilkan kartu Hari Ini untuk semua peran', function (string $role) {
     $user = User::factory()->create()->assignRole($role);
 
+    // Sejak Tahap 11C halaman Beranda kerangka; angkanya dari GET /api/v1/beranda.
     $this->actingAs($user)
         ->get(route('dashboard'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('dashboard')
-            ->where('today.sales_total', 0)
-            ->where('today.sales_count', 0)
-            ->where('today.low_stock', 0));
+            ->missing('today'));
+
+    $this->getJson(route('api.dashboard.index'))
+        ->assertOk()
+        ->assertJsonPath('data.today', ['sales_total' => 0, 'sales_count' => 0, 'low_stock' => 0]);
 })->with(['admin', 'kasir', 'bendahara']);
 
 test('Beranda hanya membaca: membuka halaman tidak menulis apa pun', function () {
@@ -94,6 +97,7 @@ test('Beranda hanya membaca: membuka halaman tidak menulis apa pun', function ()
     $before = [Sale::count(), DB::table('stock_movements')->count(), DB::table('activity_logs')->count()];
 
     $this->actingAs($user)->get(route('dashboard'))->assertOk();
+    $this->getJson(route('api.dashboard.index'))->assertOk();
 
     expect([Sale::count(), DB::table('stock_movements')->count(), DB::table('activity_logs')->count()])->toBe($before);
 });

@@ -1,5 +1,82 @@
 # PROGRESS
 
+## Tahap 11C: Kasir dan Beranda lewat REST API (1 Des 2026)
+
+Status: **selesai, disetujui pemilik (1 Des 2026) dan di-commit; belum di-push.** Cabang `feature/hd2d-ui`, di atas `72143ba`. Tampilan HD-2D tidak disentuh. Tampilan halaman kasir dan Beranda tidak berubah; pemilik mengizinkan cara memuat datanya diubah (1 Des 2026). Tidak ada paket baru, migration, atau pemanggilan Higgsfield.
+
+- **Rencana 11C disetujui pemilik pada 1 Des 2026,** termasuk:
+  - menghapus rute cadangan web `POST /kasir/penjualan` (Tahap 10);
+  - menghapus 6 controller: `Pos\LookupController`, `Pos\MemberLookupController`, `Pos\StoreEventController`, `DashboardFeedController`, `DashboardPostController`, dan `Diorama\SimulateSaleController`;
+  - menghapus 2 berkas tes: `DashboardFeedTest` dan `DashboardPostTest`.
+
+### Yang sudah selesai
+
+- **Endpoint baru `/api/v1`** (`Api\Pos\*`, `Api\DashboardController`, `Api\SimulateSaleController`, dan tambahan di `Api\SaleController`; dokumentasi di `docs/api.md` bagian "Kasir dan Beranda (Tahap 11C)"):
+  - **kasir dan admin:**
+    - `GET kasir`;
+    - `POST kasir/shift`, `GET`/`POST kasir/shift/tutup`, `GET kasir/shift/{id}` (pemilik atau admin);
+    - `GET kasir/barcode/{kode}`, `GET kasir/cari`, `GET kasir/anggota/cari`;
+    - `POST kasir/peristiwa`;
+    - `GET penjualan?periode=`;
+  - **admin:** `POST penjualan/{id}/batal`, `POST diorama/simulasi`;
+  - **semua peran:** `GET beranda`, `GET beranda/peristiwa`, `GET beranda/pos/{pos}` (Gate `open-post`).
+  - `GET penjualan/{id}` (Tahap 10) ditambah `method_label`, `member`, dan `void_reason` untuk halaman struk.
+- **Uang (aturan tidak berubah):**
+  - `OpenShift`, `CloseShift`, `VoidSale`, `CompleteSale`, dan `SimulateSale` dipakai apa adanya; kode controller web dipindah apa adanya;
+  - `PosException`/`StockException` dijawab 422 di `opening_cash`, `counted_cash`, atau `reason`;
+  - ringkasan tutup shift memakai angka yang sama dengan dulu, dan kas "seharusnya" tetap baru tampil setelah ditutup.
+- **Web:**
+  - 11 rute dihapus (tulis: buka/tutup shift, checkout cadangan, peristiwa, batal, simulasi; JSON lama: barcode, cari, cari anggota, polling, pos);
+  - rute halaman kasir dan `/dashboard` hanya `Inertia::render` + id;
+  - penjaga tetap: tutup shift tanpa shift aktif dialihkan ke `/kasir`, struk atau hasil shift milik kasir lain 403;
+  - `AccessMap` baris pos Kasir dan pos Inventaris kini menunjuk `api.dashboard.post`.
+- **Halaman** (tampilan sama):
+  - `pages/kasir/{index,tutup-shift,shift,riwayat,struk}.tsx` memuat lewat `useApi`; buka shift, tutup shift, dan batal lewat `useApiForm`;
+  - setelah batal, browser memancarkan `sale.voided` sendiri, sehingga diorama tetap memutar pembatalan;
+  - struk dipetakan dari nota API ke bentuk lama, dan kartu "Transaksi Berhasil" tetap memakai flash yang sama;
+  - `dashboard.tsx` memuat data awal dulu (sekejap tampil "Membuka toko"), lalu memasang diorama seperti sebelumnya;
+  - `pos-screen.tsx` hanya diganti alamat scan barcode;
+  - `use-dashboard-feed`, `use-post-access`, `use-member-search`, dan `store-events.ts` hanya diganti alamat;
+  - tombol Simulasi di `diorama-lab.tsx` memanggil API, lalu memutar pesanan dari jawabannya.
+
+### Pemeriksaan
+
+- **Pest:** 544 tes lulus.
+  - Tes baru `tests/Feature/Api/Pos/` (layar kasir, shift, riwayat dan pembatalan, struk, checkout dengan anggota) dan `tests/Feature/Api/DashboardApiTest.php` (isi dari dua tes lama yang dihapus, ditambah data awal Beranda).
+  - `PosHttpTest` dikecilkan menjadi kerangka halaman, penjaga, dan "rute lama → 404/405".
+  - `SaleMemberTest` tinggal tes Action.
+  - `BerandaTest`, `ShelfStockTest`, `SalesReportTest`, dan `DemoDataTest` (tombol simulasi) kini memanggil API.
+  - Tes Action (`ShiftTest`, `CompleteSaleTest`, `VoidSaleTest`) tidak disentuh.
+- **Lain-lain:**
+  - Vitest 386 lulus;
+  - tsc bersih, Pint lulus, `npm run build` berhasil;
+  - lint: hanya dua peringatan lama di `docs/`.
+  - Catatan teknis: skrip Python di Windows sempat menulis akhir baris CRLF di 4 berkas PHP. Pint memperbaikinya, dan tidak ada berkas kode lain yang ber-CRLF.
+- **Browser 1093×614 (database `kasir`, hanya jalur yang tidak mengubah data):**
+  - **kasir:**
+    - layar kasir terbuka dengan shift aktif dan katalog;
+    - scan barcode tak dikenal → 404 dan toast;
+    - menambah barang → relai peristiwa 204;
+    - cari anggota tampil;
+    - tutup shift Rp 1 tanpa catatan → 422 "Ada selisih kas…", dan shift tetap terbuka;
+    - riwayat dan tab Hari Ini, struk, dan hasil shift tampil;
+    - di Beranda, pos Inventaris ditolak dengan pesan dan pos Kasir terbuka;
+  - **admin:** riwayat menampilkan tombol Batalkan (dialog dibuka lalu ditutup tanpa membatalkan), dan lab diorama terbuka;
+  - **bendahara:** Beranda terbuka; pos Kasir, API kasir, riwayat, dan `/kasir` → 403.
+
+### Batasan
+
+- **Belum dicoba di browser** karena akan mengubah data `kasir`: buka shift, tutup shift sungguhan, pembatalan, tombol Simulasi, dan checkout sungguhan beserta kartu "Transaksi Berhasil".
+  - Semuanya dites Pest.
+  - Alur kartu Berhasil tidak diubah (pos-screen tetap `router.visit` + flash), tetapi struk kini memuat notanya lewat API.
+- **Peringatan "aborted" di Network** pada relai peristiwa: ini `fetch` keepalive yang jawabannya tidak dibaca, dan server tetap menjawab 204. Kode relainya tidak diubah selain alamatnya.
+
+### Saran untuk tahap berikutnya
+
+- **11D, Anggota dan simpanan:** Opus atau Sonnet upaya tinggi, plan mode; rencana simpanan rinci ditunjukkan dulu.
+
+---
+
 ## Tahap 11B: Inventaris lewat REST API (1 Des 2026)
 
 Status: **selesai, disetujui pemilik (1 Des 2026) dan di-commit; belum di-push.** Cabang `feature/hd2d-ui`, di atas `1ea7bef`. Tampilan HD-2D, halaman kasir, dan Beranda tidak disentuh. Tidak ada paket baru, migration, atau pemanggilan Higgsfield.

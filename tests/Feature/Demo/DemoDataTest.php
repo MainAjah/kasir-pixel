@@ -250,29 +250,35 @@ test('simulasi membuka shift demo bila belum ada, dan gagal jelas tanpa kasir at
 
 // --- Tombol (HTTP) -----------------------------------------------------------
 
-test('admin menekan tombol simulasi: satu penjualan tercatat dan peristiwa diorama dititipkan', function () {
+// Sejak Tahap 11C tombol memanggil POST /api/v1/diorama/simulasi; isi pesanan di
+// jawabannya dipakai lab untuk memutar diorama di browser.
+
+test('admin menekan tombol simulasi: satu penjualan tercatat dan isi pesanan dikirim untuk diorama', function () {
     dataDemo();
     $admin = User::where('email', 'admin@kasir.test')->first();
 
-    $this->actingAs($admin)
-        ->from(route('diorama.lab'))
-        ->post(route('diorama.simulate'))
-        ->assertRedirect(route('diorama.lab'))
-        ->assertSessionHas('inertia.flash_data.store_event.name', 'sale.completed')
-        ->assertSessionHas('inertia.flash_data.toast.type', 'success');
+    $response = $this->actingAs($admin)
+        ->postJson(route('api.diorama.simulate'))
+        ->assertCreated();
+
+    $sale = Sale::firstOrFail();
+    $response
+        ->assertJsonPath('message', "Pesanan simulasi {$sale->number} selesai.")
+        ->assertJsonPath('data.number', $sale->number)
+        ->assertJsonPath('data.total', $sale->total)
+        ->assertJsonCount($sale->items()->count(), 'data.items');
 
     expect(Sale::count())->toBe(1);
 });
 
-test('tombol simulasi menampilkan pesan bila tidak ada stok, tanpa penjualan', function () {
+test('tombol simulasi menjawab 422 dengan pesan bila tidak ada stok, tanpa penjualan', function () {
     akunDemo();
     $admin = User::where('email', 'admin@kasir.test')->first();
 
     $this->actingAs($admin)
-        ->from(route('diorama.lab'))
-        ->post(route('diorama.simulate'))
-        ->assertRedirect(route('diorama.lab'))
-        ->assertSessionHas('inertia.flash_data.toast.type', 'error');
+        ->postJson(route('api.diorama.simulate'))
+        ->assertUnprocessable()
+        ->assertJsonPath('message', 'Tidak ada produk yang punya stok untuk disimulasikan.');
 
     expect(Sale::count())->toBe(0);
 });
@@ -280,15 +286,14 @@ test('tombol simulasi menampilkan pesan bila tidak ada stok, tanpa penjualan', f
 test('hanya admin boleh menekan tombol simulasi', function () {
     dataDemo();
 
-    foreach (['kasir@kasir.test'] as $email) {
-        $this->actingAs(User::where('email', $email)->first())->post(route('diorama.simulate'))->assertForbidden();
-    }
+    $this->postJson(route('api.diorama.simulate'))->assertUnauthorized();
+
+    $this->actingAs(User::where('email', 'kasir@kasir.test')->first())
+        ->postJson(route('api.diorama.simulate'))
+        ->assertForbidden();
 
     $bendahara = User::factory()->create()->assignRole(Role::Bendahara->value);
-    $this->actingAs($bendahara)->post(route('diorama.simulate'))->assertForbidden();
-
-    auth()->logout();
-    $this->post(route('diorama.simulate'))->assertRedirect(route('login'));
+    $this->actingAs($bendahara)->postJson(route('api.diorama.simulate'))->assertForbidden();
 
     expect(Sale::count())->toBe(0);
 });

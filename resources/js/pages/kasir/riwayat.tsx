@@ -1,8 +1,10 @@
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { useState } from 'react';
+import ApiSaleController from '@/actions/App/Http/Controllers/Api/SaleController';
 import PosController from '@/actions/App/Http/Controllers/Pos/PosController';
 import SaleController from '@/actions/App/Http/Controllers/Pos/SaleController';
 import PixelTable, { Badge } from '@/components/admin/pixel-table';
+import { ApiErrorPanel, ApiLoading } from '@/components/api-status';
 import InputError from '@/components/input-error';
 import Pagination from '@/components/pagination';
 import { Button } from '@/components/ui/button';
@@ -16,14 +18,18 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { formatRupiah } from '@/lib/format';
+import { useApi } from '@/hooks/use-api';
+import { useApiForm } from '@/hooks/use-api-form';
+import { pageQuery, toPageLinks } from '@/lib/api';
+import { formatRupiah, formatWaktu } from '@/lib/format';
+import { emitStoreEvent } from '@/lib/store-events';
 import { cn } from '@/lib/utils';
 import type { Paginated } from '@/types';
 
 type Row = {
     id: number;
     number: string;
-    time: string;
+    created_at: string;
     total: number;
     items_count: number;
     cashier: string | null;
@@ -103,20 +109,32 @@ function NotaIcon() {
 /**
  * Riwayat transaksi bertema pixel (Tahap 5E-1): tab periode, tabel dengan
  * lencana Selesai/Batal, dan pembatalan khusus admin di shift yang masih
- * terbuka (aturan tidak berubah).
+ * terbuka (aturan tidak berubah). Sejak Tahap 11C halaman ini kerangka: daftar
+ * dari `GET /api/v1/penjualan` (periode dan halaman dari query alamat), dan
+ * pembatalan lewat `POST /api/v1/penjualan/{id}/batal` (aturan tetap di VoidSale).
  */
-export default function Riwayat({
-    sales,
-    scope,
-    period,
-}: {
-    sales: Paginated<Row>;
-    scope: 'admin' | 'kasir';
-    period: Period;
-}) {
+export default function Riwayat() {
+    const page = usePage();
+    const query = pageQuery(page.url);
+    const {
+        data: sales,
+        error,
+        loading,
+        reload,
+    } = useApi<Paginated<Row> & { scope: 'admin' | 'kasir'; period: Period }>(
+        ApiSaleController.index.url(),
+        { periode: query.periode, page: query.page },
+    );
+    const scope =
+        sales?.scope ??
+        (page.props.auth.roles.includes('admin') ? 'admin' : 'kasir');
+    const period =
+        sales?.period ??
+        TABS.find((t) => t.value === query.periode)?.value ??
+        'semua';
     const [target, setTarget] = useState<Row | null>(null);
     const [open, setOpen] = useState(false);
-    const form = useForm({ reason: '' });
+    const form = useApiForm({ reason: '' });
     const current = TABS.find((t) => t.value === period) ?? TABS[0];
 
     function close() {
@@ -171,99 +189,110 @@ export default function Riwayat({
                     ))}
                 </nav>
 
-                <PixelTable>
-                    <thead className="bg-px-dinding text-left">
-                        <tr>
-                            <th className="p-3">Transaksi</th>
-                            <th className="p-3">Kasir</th>
-                            <th className="p-3 text-right">Barang</th>
-                            <th className="p-3 text-right">Total</th>
-                            <th className="p-3">Status</th>
-                            <th className="p-3 text-right">Aksi</th>
-                        </tr>
-                    </thead>
-                    <tbody className="bg-px-sorotan">
-                        {sales.data.length === 0 && (
+                {error && <ApiErrorPanel error={error} onRetry={reload} />}
+                {!sales && loading && (
+                    <ApiLoading label="Memuat riwayat transaksi" />
+                )}
+
+                {sales && (
+                    <PixelTable>
+                        <thead className="bg-px-dinding text-left">
                             <tr>
-                                <td
-                                    colSpan={6}
-                                    className="p-8 text-center text-px-bayangan"
-                                >
-                                    {current.empty}
-                                </td>
+                                <th className="p-3">Transaksi</th>
+                                <th className="p-3">Kasir</th>
+                                <th className="p-3 text-right">Barang</th>
+                                <th className="p-3 text-right">Total</th>
+                                <th className="p-3">Status</th>
+                                <th className="p-3 text-right">Aksi</th>
                             </tr>
-                        )}
-                        {sales.data.map((s) => (
-                            <tr
-                                key={s.id}
-                                className="border-t-2 border-dashed border-px-lantai"
-                            >
-                                <td className="p-3">
-                                    <div className="flex items-center gap-3">
-                                        <NotaIcon />
-                                        <div>
-                                            <div className="font-mono font-semibold">
-                                                {s.number}
-                                            </div>
-                                            <div className="text-xs whitespace-nowrap text-px-bayangan">
-                                                {s.time}
+                        </thead>
+                        <tbody className="bg-px-sorotan">
+                            {sales.data.length === 0 && (
+                                <tr>
+                                    <td
+                                        colSpan={6}
+                                        className="p-8 text-center text-px-bayangan"
+                                    >
+                                        {current.empty}
+                                    </td>
+                                </tr>
+                            )}
+                            {sales.data.map((s) => (
+                                <tr
+                                    key={s.id}
+                                    className="border-t-2 border-dashed border-px-lantai"
+                                >
+                                    <td className="p-3">
+                                        <div className="flex items-center gap-3">
+                                            <NotaIcon />
+                                            <div>
+                                                <div className="font-mono font-semibold">
+                                                    {s.number}
+                                                </div>
+                                                <div className="text-xs whitespace-nowrap text-px-bayangan">
+                                                    {formatWaktu(s.created_at)}
+                                                </div>
                                             </div>
                                         </div>
-                                    </div>
-                                </td>
-                                <td className="p-3">{s.cashier ?? '-'}</td>
-                                <td className="p-3 text-right whitespace-nowrap">
-                                    {s.items_count} item
-                                </td>
-                                <td className="p-3 text-right font-pixel whitespace-nowrap">
-                                    {formatRupiah(s.total)}
-                                </td>
-                                <td className="p-3">
-                                    {s.is_voided ? (
-                                        <Badge tone="bata">Batal</Badge>
-                                    ) : (
-                                        <Badge tone="hijau">Selesai</Badge>
-                                    )}
-                                    {s.void_reason && (
-                                        <span className="mt-1 block text-xs text-px-bayangan">
-                                            {s.void_reason}
-                                        </span>
-                                    )}
-                                </td>
-                                <td className="p-3 text-right whitespace-nowrap">
-                                    <span className="inline-flex gap-2">
-                                        <Link
-                                            className={cn(
-                                                ACTION,
-                                                'bg-px-dinding hover:bg-px-lampu',
-                                            )}
-                                            href={SaleController.receipt(s.id)}
-                                        >
-                                            Struk
-                                        </Link>
-                                        {s.can_void && (
-                                            <button
-                                                type="button"
+                                    </td>
+                                    <td className="p-3">{s.cashier ?? '-'}</td>
+                                    <td className="p-3 text-right whitespace-nowrap">
+                                        {s.items_count} item
+                                    </td>
+                                    <td className="p-3 text-right font-pixel whitespace-nowrap">
+                                        {formatRupiah(s.total)}
+                                    </td>
+                                    <td className="p-3">
+                                        {s.is_voided ? (
+                                            <Badge tone="bata">Batal</Badge>
+                                        ) : (
+                                            <Badge tone="hijau">Selesai</Badge>
+                                        )}
+                                        {s.void_reason && (
+                                            <span className="mt-1 block text-xs text-px-bayangan">
+                                                {s.void_reason}
+                                            </span>
+                                        )}
+                                    </td>
+                                    <td className="p-3 text-right whitespace-nowrap">
+                                        <span className="inline-flex gap-2">
+                                            <Link
                                                 className={cn(
                                                     ACTION,
-                                                    'bg-px-sorotan hover:bg-px-bata',
+                                                    'bg-px-dinding hover:bg-px-lampu',
                                                 )}
-                                                onClick={() => {
-                                                    setTarget(s);
-                                                    setOpen(true);
-                                                }}
+                                                href={SaleController.receipt(
+                                                    s.id,
+                                                )}
                                             >
-                                                Batalkan
-                                            </button>
-                                        )}
-                                    </span>
-                                </td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </PixelTable>
+                                                Struk
+                                            </Link>
+                                            {s.can_void && (
+                                                <button
+                                                    type="button"
+                                                    className={cn(
+                                                        ACTION,
+                                                        'bg-px-sorotan hover:bg-px-bata',
+                                                    )}
+                                                    onClick={() => {
+                                                        setTarget(s);
+                                                        setOpen(true);
+                                                    }}
+                                                >
+                                                    Batalkan
+                                                </button>
+                                            )}
+                                        </span>
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </PixelTable>
+                )}
 
-                <Pagination links={sales.links} />
+                {sales && (
+                    <Pagination links={toPageLinks(sales.links, page.url)} />
+                )}
             </div>
 
             <Dialog open={open} onOpenChange={(o) => !o && close()}>
@@ -275,9 +304,18 @@ export default function Riwayat({
                             if (!target) {
                                 return;
                             }
-                            form.submit(SaleController.void(target.id), {
-                                preserveScroll: true,
-                                onSuccess: close,
+                            void form.submit<{
+                                data: { number: string; total: number };
+                            }>('POST', ApiSaleController.void.url(target.id), {
+                                onSuccess: (body) => {
+                                    close();
+                                    // Diorama memutar pembatalan langsung di browser.
+                                    emitStoreEvent('sale.voided', {
+                                        number: body.data.number,
+                                        total: body.data.total,
+                                    });
+                                    reload();
+                                },
                             });
                         }}
                     >
