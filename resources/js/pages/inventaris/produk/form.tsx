@@ -1,7 +1,10 @@
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
+import InventoryOptionsController from '@/actions/App/Http/Controllers/Api/Inventory/InventoryOptionsController';
+import ApiProductController from '@/actions/App/Http/Controllers/Api/Inventory/ProductController';
+import ProductImageController from '@/actions/App/Http/Controllers/Api/Inventory/ProductImageController';
 import ProductController from '@/actions/App/Http/Controllers/Inventory/ProductController';
-import ProductImageController from '@/actions/App/Http/Controllers/Inventory/ProductImageController';
+import { ApiErrorPanel, ApiLoading } from '@/components/api-status';
 import PixelIcon from '@/components/beranda/pixel-icon';
 import StockAdjustmentController from '@/actions/App/Http/Controllers/Inventory/StockAdjustmentController';
 import StockCardController from '@/actions/App/Http/Controllers/Inventory/StockCardController';
@@ -12,6 +15,9 @@ import NativeSelect from '@/components/native-select';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useApi } from '@/hooks/use-api';
+import { useApiForm } from '@/hooks/use-api-form';
+import { toFormData } from '@/lib/api';
 
 type UnitRow = {
     id: number | null;
@@ -35,12 +41,22 @@ type ProductData = {
     units: (Omit<UnitRow, 'barcode'> & { barcode: string | null })[];
 };
 
+type Category = { id: number; name: string };
+
 /**
  * Gambar barang untuk kartu kasir. Disimpan terpisah dari form
  * utama (unggah langsung), jadi data produk dan satuan tidak ikut terkirim.
  */
-function ProductImageSection({ product }: { product: ProductData }) {
-    const form = useForm<{ image: File | null }>({ image: null });
+function ProductImageSection({
+    product,
+    onChange,
+}: {
+    product: ProductData;
+    onChange: (imageUrl: string | null) => void;
+}) {
+    const form = useApiForm<{ image: File | null }>({ image: null });
+    const remove = useApiForm({});
+    const [inputKey, setInputKey] = useState(0);
 
     return (
         <section className="space-y-3">
@@ -63,6 +79,7 @@ function ProductImageSection({ product }: { product: ProductData }) {
                 </div>
                 <div className="grid gap-2">
                     <Input
+                        key={inputKey}
                         type="file"
                         accept="image/png,image/webp,image/gif,image/jpeg"
                         aria-label="Pilih gambar barang"
@@ -79,14 +96,20 @@ function ProductImageSection({ product }: { product: ProductData }) {
                                 form.processing || form.data.image === null
                             }
                             onClick={() =>
-                                form.post(
+                                form.submit<{
+                                    data: { image_url: string | null };
+                                }>(
+                                    'POST',
                                     ProductImageController.store.url(
                                         product.id,
                                     ),
                                     {
-                                        forceFormData: true,
-                                        preserveScroll: true,
-                                        onSuccess: () => form.reset(),
+                                        body: toFormData(form.data),
+                                        onSuccess: (body) => {
+                                            form.reset();
+                                            setInputKey((k) => k + 1);
+                                            onChange(body.data.image_url);
+                                        },
                                     },
                                 )
                             }
@@ -98,12 +121,14 @@ function ProductImageSection({ product }: { product: ProductData }) {
                                 type="button"
                                 size="sm"
                                 variant="ghost"
+                                disabled={remove.processing}
                                 onClick={() =>
-                                    router.delete(
+                                    remove.submit(
+                                        'DELETE',
                                         ProductImageController.destroy.url(
                                             product.id,
                                         ),
-                                        { preserveScroll: true },
+                                        { onSuccess: () => onChange(null) },
                                     )
                                 }
                             >
@@ -203,14 +228,74 @@ const emptyUnit = (isBase: boolean): UnitRow => ({
     is_base: isBase,
 });
 
+/**
+ * Formulir tambah dan ubah produk. Sejak Tahap 11B halaman ini kerangka:
+ * kategori dari `GET /api/v1/inventaris/opsi`, isi produk dari
+ * `GET /api/v1/inventaris/produk/{id}`, dan simpan lewat REST API.
+ */
 export default function ProdukForm({
+    productId,
+}: {
+    productId: number | null;
+}) {
+    const title = productId ? 'Ubah produk' : 'Produk baru';
+    const options = useApi<{ data: { categories: Category[] } }>(
+        InventoryOptionsController.url(),
+    );
+    const loaded = useApi<{ data: ProductData } | null>(
+        productId ? ApiProductController.show.url(productId) : null,
+    );
+    // Hasil simpan terakhir (satuan baru sudah ber-id) menggantikan isi awal.
+    const [saved, setSaved] = useState<ProductData | null>(null);
+    const product = productId ? (saved ?? loaded.data?.data ?? null) : null;
+    const categories = options.data?.data.categories ?? null;
+    const error = options.error ?? (productId ? loaded.error : null);
+
+    if (error) {
+        return (
+            <div className="max-w-4xl p-4">
+                <Head title={title} />
+                <ApiErrorPanel
+                    error={error}
+                    onRetry={() => {
+                        options.reload();
+                        loaded.reload();
+                    }}
+                />
+            </div>
+        );
+    }
+
+    if (!categories || (productId && !product)) {
+        return (
+            <div className="max-w-4xl p-4">
+                <Head title={title} />
+                <ApiLoading label="Memuat formulir produk" />
+            </div>
+        );
+    }
+
+    return (
+        <ProductFormBody
+            key={product ? product.units.map((u) => u.id).join('-') : 'baru'}
+            product={product}
+            categories={categories}
+            onSaved={setSaved}
+        />
+    );
+}
+
+function ProductFormBody({
     product,
     categories,
+    onSaved,
 }: {
     product: ProductData | null;
-    categories: { id: number; name: string }[];
+    categories: Category[];
+    onSaved: (product: ProductData) => void;
 }) {
-    const form = useForm({
+    const [imageUrl, setImageUrl] = useState(product?.image_url ?? null);
+    const form = useApiForm({
         sku: product?.sku ?? '',
         name: product?.name ?? '',
         category_id: product?.category_id ? String(product.category_id) : '',
@@ -225,8 +310,7 @@ export default function ProdukForm({
     });
 
     const locked = product?.has_movements ?? false;
-    const err = (key: string) =>
-        (form.errors as Record<string, string | undefined>)[key];
+    const err = (key: string) => form.errors[key];
 
     function setUnit(index: number, patch: Partial<UnitRow>) {
         form.setData(
@@ -250,17 +334,29 @@ export default function ProdukForm({
 
     function submit(e: React.FormEvent) {
         e.preventDefault();
-        form.transform(({ image, ...data }) => ({
-            ...data,
-            category_id: data.category_id || null,
+        const { image, ...data } = form.data;
+        const payload = { ...data, category_id: data.category_id || null };
+
+        if (product) {
             // Saat mengubah, gambar lewat bagian "Gambar barang" tersendiri.
-            ...(product ? {} : { image }),
-        }));
-        form.submit(
-            product
-                ? ProductController.update(product.id)
-                : ProductController.store(),
-            { preserveScroll: true },
+            void form.submit<{ data: ProductData }>(
+                'PUT',
+                ApiProductController.update.url(product.id),
+                { body: payload, onSuccess: (body) => onSaved(body.data) },
+            );
+
+            return;
+        }
+
+        void form.submit<{ data: ProductData }>(
+            'POST',
+            ApiProductController.store.url(),
+            {
+                // Tahap 6D: gambar ikut dikirim (multipart) bila dipilih.
+                body: image ? toFormData({ ...payload, image }) : payload,
+                onSuccess: (body) =>
+                    router.visit(ProductController.edit.url(body.data.id)),
+            },
         );
     }
 
@@ -366,7 +462,10 @@ export default function ProdukForm({
                     </label>
 
                     {product ? (
-                        <ProductImageSection product={product} />
+                        <ProductImageSection
+                            product={{ ...product, image_url: imageUrl }}
+                            onChange={setImageUrl}
+                        />
                     ) : (
                         <NewImagePicker
                             file={form.data.image}

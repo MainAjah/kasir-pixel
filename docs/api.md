@@ -61,6 +61,17 @@ Jawaban `200` `{"message": "Token dicabut."}`. Setelah itu token tidak berlaku l
 | `POST` | `/penjualan` | kasir, admin | **Checkout all-or-nothing** |
 | `GET` | `/penjualan/{id}` | kasir (notanya sendiri), admin | Detail nota |
 | `GET` | `/produk/{id}/mutasi` | admin | **Mutasi stok** (kartu stok) |
+| `GET` | `/inventaris/ringkasan` | kasir, admin | Kartu angka Inventaris (Tahap 11B) |
+| `GET` | `/inventaris/produk` | kasir, admin | Daftar Barang berhalaman, termasuk produk nonaktif |
+| `GET` | `/inventaris/opsi` | admin | Pilihan form: kategori, produk aktif + satuan, supplier aktif |
+| `POST`, `GET`, `PUT` | `/inventaris/produk`, `/inventaris/produk/{id}` | admin | Tambah, isi form, ubah (termasuk aktif/nonaktif) |
+| `POST`, `DELETE` | `/inventaris/produk/{id}/gambar` | admin | Unggah atau lepas gambar barang |
+| `GET`, `POST`, `PUT`, `DELETE` | `/kategori`, `/kategori/{id}` | admin | Kategori |
+| `GET`, `POST`, `PUT` | `/supplier`, `/supplier/{id}` | admin | Supplier |
+| `POST` | `/supplier/{id}/nonaktifkan`, `/supplier/{id}/aktifkan` | admin | Aktif/nonaktif supplier |
+| `GET`, `POST` | `/penerimaan`, `/penerimaan/{id}` | admin | Barang masuk: daftar, catat, detail |
+| `POST` | `/koreksi-stok` | admin | Saldo awal atau koreksi tambah/kurang |
+| `GET` | `/stok-keluar` | admin | Mutasi yang mengurangi stok |
 
 Bendahara tidak punya akses ke endpoint kasir dan stok (`403`), sama seperti di aplikasi.
 
@@ -241,7 +252,10 @@ GET /api/v1/produk/{id}/mutasi?page=1
 
 ```json
 {
-  "product": { "id": 14, "sku": "DM-101", "name": "Air mineral 600 ml", "stock": 59 },
+  "product": {
+    "id": 14, "sku": "DM-101", "name": "Air mineral 600 ml", "stock": 59,
+    "image_url": "/storage/produk/14-air.png", "min_stock": 10, "base_unit": "botol"
+  },
   "movements": {
     "current_page": 1,
     "data": [
@@ -261,6 +275,101 @@ GET /api/v1/produk/{id}/mutasi?page=1
 - **Isi:** sama dengan kartu stok di aplikasi. Ledger hanya-tambah, terbaru di atas.
 - **`balance_after`:** saldo setelah baris itu.
 - **Jenis mutasi:** `opening`, `receipt`, `sale`, `sale_void`, `adjustment`.
+- **Tahap 11B:** `product` ditambah `image_url`, `min_stock`, dan `base_unit` (dipakai halaman Kartu stok). Kunci lama tetap.
+
+## Inventaris (Tahap 11B)
+
+Sejak Tahap 11B semua halaman Inventaris di aplikasi (Daftar Barang, form produk, Kartu stok, Barang masuk, Stok Keluar, Penyesuaian stok, Supplier, Kategori) hanya kerangka: datanya dibaca dan disimpan lewat endpoint di bawah ini. Rute simpan web lama sudah dihapus.
+
+**Bentuk jawaban:**
+
+- **Daftar berhalaman** (`/inventaris/produk`, `/supplier`, `/penerimaan`, `/stok-keluar`): paginator Laravel apa adanya, yaitu `data`, `links`, `current_page`, `last_page`, `from`, `to`, `total`. Pakai `?page=2` untuk halaman berikutnya.
+- **Satu data:** `{ "data": { ... } }`.
+- **Aksi (simpan, ubah, hapus):** `{ "message": "...", "data": { ... } }`. Membuat data baru menjawab `201`.
+- **Galat isian:** `422` dengan `errors` per isian, sama seperti form di aplikasi.
+- **Waktu:** `"2026-11-21 10:00:00"` dalam WIB. Tanggal terima barang masuk juga diisi dalam WIB (`"2026-11-21T10:00"`) dan disimpan dalam UTC.
+
+**Aturan stok tidak berubah:** barang masuk lewat `ReceiveStock`, saldo awal dan koreksi lewat `AdjustStock`, keduanya menambah baris ledger baru. Stok yang tidak cukup atau aturan ledger yang dilanggar menjawab `422`: galat di `qty` untuk koreksi, di `lines` untuk barang masuk. Seluruh penerimaan batal bila satu baris gagal.
+
+### Daftar Barang dan kartu angka
+
+```http
+GET /api/v1/inventaris/produk?q=keripik&menipis=1&page=1
+GET /api/v1/inventaris/ringkasan
+```
+
+- **`q`:** cari nama atau SKU (sebagian), atau barcode (persis).
+- **`menipis=1`:** hanya stok sama atau di bawah minimum.
+- **Satu baris:** `id`, `sku`, `name`, `image_url`, `category`, `stock`, `min_stock`, `is_active`, `base_unit`, `base_price`, `is_low`.
+- **Ringkasan:** `{"data": {"products": 4, "units": 86, "low": 1, "empty": 1}}` (produk aktif, stok tersedia, menipis, habis).
+
+### Produk
+
+```http
+POST /api/v1/inventaris/produk
+PUT  /api/v1/inventaris/produk/{id}
+```
+
+```json
+{
+  "sku": "AIR-600", "name": "Air Mineral 600ml", "category_id": null, "min_stock": 24, "is_active": true,
+  "units": [
+    { "id": null, "name": "botol", "conversion": 1, "sell_price": 3500, "barcode": "899000111", "is_base": true },
+    { "id": null, "name": "dus", "conversion": 24, "sell_price": 75000, "barcode": "899000222", "is_base": false }
+  ]
+}
+```
+
+- **Mengubah:** kirim `id` satuan lama, atau `null` untuk satuan baru. Satuan yang tidak dikirim dihapus bila belum pernah dipakai.
+- **Jawaban:** isi produk terbaru, sama dengan `GET /inventaris/produk/{id}`. Isinya ditambah `in_use` per satuan dan `has_movements`.
+- **Gambar:**
+  - saat menambah produk, gambar boleh ikut dikirim sebagai multipart (isian `image`, PNG/WebP/GIF/JPG paling besar 2 MB);
+  - saat mengubah, gambar lewat `POST /inventaris/produk/{id}/gambar` (multipart, isian `image`) dan dilepas lewat `DELETE` ke alamat yang sama.
+
+### Barang masuk dan Penyesuaian stok
+
+```http
+POST /api/v1/penerimaan
+```
+
+```json
+{
+  "supplier_id": 1, "supplier_name": null, "note": "kiriman pagi", "occurred_at": "2026-11-21T10:00",
+  "lines": [{ "product_id": 14, "product_unit_id": 31, "qty": 2, "cost_total": 48000 }]
+}
+```
+
+- **`supplier_id`:** supplier aktif dari data master. Bila diisi, `supplier_name` diabaikan dan diganti nama supplier itu.
+- **Tanpa `supplier_id`:** isi `supplier_name` sebagai teks bebas.
+- **Jawaban:** `201` `{"message": "Penerimaan barang dicatat.", "data": {"id": 5, "number": "BM-20261121-0001"}}`.
+
+```http
+POST /api/v1/koreksi-stok
+```
+
+```json
+{ "product_id": 16, "product_unit_id": 19, "kind": "decrease", "qty": 2, "note": "rusak" }
+```
+
+- **`kind`:**
+  - `opening`: saldo awal, hanya untuk produk tanpa mutasi; `cost_total` opsional;
+  - `increase`: koreksi tambah;
+  - `decrease`: koreksi kurang.
+- **`note`:** wajib untuk koreksi.
+- **Jawaban:** `201` dengan `type`, `qty` bertanda, dan `balance_after`.
+
+Contoh curl dengan token admin:
+
+```bash
+B=http://localhost:8000/api/v1
+ADMIN=$(curl -s -X POST $B/token -H "Accept: application/json" -H "Content-Type: application/json" \
+  -d '{"email":"admin@kasir.test","password":"password","device_name":"curl"}' | python -c "import json,sys;print(json.load(sys.stdin)['token'])")
+
+curl -s "$B/inventaris/produk?menipis=1" -H "Accept: application/json" -H "Authorization: Bearer $ADMIN"
+curl -s -X POST $B/koreksi-stok -H "Accept: application/json" -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $ADMIN" -d '{"product_id":16,"product_unit_id":19,"kind":"decrease","qty":999,"note":"uji"}'
+# → 422 {"errors":{"qty":["Stok Keripik singkong tidak cukup: tersedia 3, diminta 999 (satuan dasar)."]}}
+```
 
 ## Demo "30% Hard Problem" dengan Postman
 
@@ -300,5 +409,6 @@ php artisan test tests/Feature/Api
   - token (benar, salah, nonaktif, dicabut);
   - akses 401/403 per peran;
   - produk, hitung total, checkout, dan mutasi;
+  - inventaris (Tahap 11B, `tests/Feature/Api/Inventory/`): penjaga per peran, Daftar Barang, produk dan gambar, kategori, supplier, barang masuk, penyesuaian stok, dan stok keluar;
   - **skenario soal persis:** 5 barang, barang ke-4 habis dibeli kasir lain di antara hitung dan bayar → `409`, tanpa sisa nota, baris, pembayaran, atau mutasi, dan stok kelima barang tidak berubah.
 - **Yang tidak dites:** deadlock sungguhan (dua koneksi bersamaan) tidak bisa diuji dengan tes Pest satu koneksi. Pencegahannya dijelaskan di [desain.md](desain.md).

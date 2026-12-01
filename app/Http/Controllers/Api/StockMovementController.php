@@ -47,6 +47,10 @@ class StockMovementController extends Controller
                 'sku' => $product->sku,
                 'name' => $product->name,
                 'stock' => $product->currentStock(),
+                // Tahap 11B: dipakai halaman Kartu stok (tambahan, kunci lama tetap).
+                'image_url' => $product->imageUrl(),
+                'min_stock' => $product->min_stock,
+                'base_unit' => $product->baseUnit?->name,
             ],
             'movements' => $movements,
         ]);

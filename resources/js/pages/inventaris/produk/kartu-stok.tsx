@@ -1,7 +1,9 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
+import StockMovementController from '@/actions/App/Http/Controllers/Api/StockMovementController';
 import ProductController from '@/actions/App/Http/Controllers/Inventory/ProductController';
 import StockAdjustmentController from '@/actions/App/Http/Controllers/Inventory/StockAdjustmentController';
 import PixelTable, { Badge } from '@/components/admin/pixel-table';
+import { ApiErrorPanel, ApiLoading } from '@/components/api-status';
 import ProductThumb from '@/components/inventory/product-thumb';
 import Pagination from '@/components/pagination';
 import GuardCorner from '@/components/pixel/guard-corner';
@@ -14,16 +16,19 @@ import {
     THEAD,
 } from '@/components/pixel/styles';
 import { stockStatus } from '@/components/pos/catalog';
-import { formatNumber } from '@/lib/format';
+import { useApi } from '@/hooks/use-api';
+import { pageQuery, toPageLinks } from '@/lib/api';
+import { formatNumber, formatWaktu } from '@/lib/format';
 import type { Paginated } from '@/types';
 
 type Movement = {
     id: number;
     occurred_at: string;
     type: string;
+    type_label: string;
     qty: number;
     input_qty: number;
-    unit: string | null;
+    input_unit: string | null;
     balance_after: number;
     note: string | null;
     document: string | null;
@@ -38,20 +43,59 @@ const STATUS = {
     habis: { tone: 'bata', label: 'Habis' },
 } as const;
 
-/** Kartu stok satu barang (gaya pixel 5E-2): semua mutasi ledger, terbaru di atas. */
-export default function KartuStok({
+type Product = {
+    id: number;
+    sku: string;
+    name: string;
+    image_url: string | null;
+    min_stock: number;
+    stock: number;
+    base_unit: string | null;
+};
+
+/**
+ * Kartu stok satu barang (gaya pixel 5E-2): semua mutasi ledger, terbaru di
+ * atas. Sejak Tahap 11B halaman ini kerangka; datanya dari
+ * `GET /api/v1/produk/{id}/mutasi` dengan halaman dari query alamat halaman.
+ */
+export default function KartuStok({ productId }: { productId: number }) {
+    const page = usePage();
+    const { data, error, loading, reload } = useApi<{
+        product: Product;
+        movements: Paginated<Movement>;
+    }>(StockMovementController.index.url(productId), {
+        page: pageQuery(page.url).page,
+    });
+
+    if (!data) {
+        return (
+            <div className="space-y-4 p-4">
+                <Head title="Kartu stok" />
+                {error ? (
+                    <ApiErrorPanel error={error} onRetry={reload} />
+                ) : (
+                    loading && <ApiLoading label="Memuat kartu stok" />
+                )}
+            </div>
+        );
+    }
+
+    return (
+        <KartuStokBody
+            product={data.product}
+            movements={{
+                ...data.movements,
+                links: toPageLinks(data.movements.links, page.url),
+            }}
+        />
+    );
+}
+
+function KartuStokBody({
     product,
     movements,
 }: {
-    product: {
-        id: number;
-        sku: string;
-        name: string;
-        image_url: string | null;
-        min_stock: number;
-        stock: number;
-        base_unit: string | null;
-    };
+    product: Product;
     movements: Paginated<Movement>;
 }) {
     const status = STATUS[stockStatus(product.stock, product.min_stock)];
@@ -145,10 +189,10 @@ export default function KartuStok({
                         {movements.data.map((m) => (
                             <tr key={m.id} className={ROW}>
                                 <td className="p-3 whitespace-nowrap">
-                                    {m.occurred_at}
+                                    {formatWaktu(m.occurred_at)}
                                 </td>
                                 <td className="p-3">
-                                    {m.type}
+                                    {m.type_label}
                                     {m.is_reversal && (
                                         <span className="ml-2 align-middle">
                                             <Badge tone="lavender">
@@ -169,11 +213,11 @@ export default function KartuStok({
                                         {m.qty > 0 ? '+' : ''}
                                         {formatNumber(m.qty)}
                                     </span>
-                                    {m.unit && m.input_qty !== m.qty && (
+                                    {m.input_unit && m.input_qty !== m.qty && (
                                         <span className="block text-xs text-px-bayangan">
                                             ({m.input_qty > 0 ? '+' : ''}
-                                            {formatNumber(m.input_qty)} {m.unit}
-                                            )
+                                            {formatNumber(m.input_qty)}{' '}
+                                            {m.input_unit})
                                         </span>
                                     )}
                                 </td>

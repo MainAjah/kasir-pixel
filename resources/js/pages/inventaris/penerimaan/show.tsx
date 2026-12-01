@@ -1,11 +1,14 @@
 import { Head, Link } from '@inertiajs/react';
+import ApiStockReceiptController from '@/actions/App/Http/Controllers/Api/Inventory/StockReceiptController';
 import StockReceiptController from '@/actions/App/Http/Controllers/Inventory/StockReceiptController';
 import PixelTable, { Badge } from '@/components/admin/pixel-table';
+import { ApiErrorPanel, ApiLoading } from '@/components/api-status';
 import ProductThumb from '@/components/inventory/product-thumb';
 import GuardCorner from '@/components/pixel/guard-corner';
 import PixelPanel from '@/components/pixel/pixel-panel';
 import { ROW, SECONDARY_BUTTON, TBODY, THEAD } from '@/components/pixel/styles';
-import { formatNumber, formatRupiah } from '@/lib/format';
+import { useApi } from '@/hooks/use-api';
+import { formatNumber, formatRupiah, formatWaktu } from '@/lib/format';
 
 type Line = {
     id: number;
@@ -39,12 +42,34 @@ type Entry = {
 
 /**
  * Detail penerimaan barang (Tahap 5E-2): pemasok, tanggal, catatan, lalu
- * daftar barang yang diterima. Hanya membaca dokumen dan mutasinya.
+ * daftar barang yang diterima. Hanya membaca dokumen dan mutasinya. Sejak
+ * Tahap 11B datanya dari `GET /api/v1/penerimaan/{id}`.
  */
-export default function PenerimaanShow({ entry }: { entry: Entry }) {
+export default function PenerimaanShow({ entryId }: { entryId: number }) {
+    const { data, error, loading, reload } = useApi<{ data: Entry }>(
+        ApiStockReceiptController.show.url(entryId),
+    );
+
+    if (!data) {
+        return (
+            <div className="space-y-4 p-4">
+                <Head title="Penerimaan barang" />
+                {error ? (
+                    <ApiErrorPanel error={error} onRetry={reload} />
+                ) : (
+                    loading && <ApiLoading label="Memuat penerimaan" />
+                )}
+            </div>
+        );
+    }
+
+    return <PenerimaanShowBody entry={data.data} />;
+}
+
+function PenerimaanShowBody({ entry }: { entry: Entry }) {
     const info: [string, string][] = [
         ['Pemasok', entry.supplier?.name ?? entry.supplier_name ?? '-'],
-        ['Tanggal terima', entry.occurred_at],
+        ['Tanggal terima', formatWaktu(entry.occurred_at)],
         ['Jenis barang', formatNumber(entry.lines.length)],
         [
             'Nilai pembelian',

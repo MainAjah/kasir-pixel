@@ -72,7 +72,7 @@ test('kasir membuka pos Kasir, pos Inventaris ditolak di server dengan pesan sin
 
     // Form tambah produk tetap khusus admin.
     $this->actingAs($kasir)->get(route('products.create'))->assertForbidden();
-    $this->actingAs($kasir)->post(route('products.store'), [])->assertForbidden();
+    $this->actingAs($kasir)->postJson(route('api.inventory.products.store'), [])->assertForbidden();
 
     $this->actingAs($kasir)
         ->getJson(route('dashboard.post', 'inventaris'))

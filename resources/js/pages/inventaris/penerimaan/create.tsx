@@ -1,4 +1,7 @@
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
+import InventoryOptionsController from '@/actions/App/Http/Controllers/Api/Inventory/InventoryOptionsController';
+import ApiStockReceiptController from '@/actions/App/Http/Controllers/Api/Inventory/StockReceiptController';
+import { ApiErrorPanel, ApiLoading } from '@/components/api-status';
 import PixelPanel from '@/components/pixel/pixel-panel';
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/pixel/styles';
 import StockReceiptController from '@/actions/App/Http/Controllers/Inventory/StockReceiptController';
@@ -7,6 +10,8 @@ import NativeSelect from '@/components/native-select';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useApi } from '@/hooks/use-api';
+import { useApiForm } from '@/hooks/use-api-form';
 import type { ProductOption } from '@/types';
 
 type Line = {
@@ -25,14 +30,44 @@ const emptyLine = (): Line => ({
 
 type SupplierOption = { id: number; name: string };
 
-export default function PenerimaanCreate({
+/**
+ * Catat barang masuk. Sejak Tahap 11B produk dan supplier aktif dari
+ * `GET /api/v1/inventaris/opsi`, simpan lewat `POST /api/v1/penerimaan`.
+ */
+export default function PenerimaanCreate() {
+    const { data, error, reload } = useApi<{
+        data: { products: ProductOption[]; suppliers: SupplierOption[] };
+    }>(InventoryOptionsController.url());
+
+    if (!data) {
+        return (
+            <div className="max-w-4xl p-4">
+                <Head title="Catat penerimaan barang" />
+                {error ? (
+                    <ApiErrorPanel error={error} onRetry={reload} />
+                ) : (
+                    <ApiLoading label="Memuat pilihan barang" />
+                )}
+            </div>
+        );
+    }
+
+    return (
+        <PenerimaanForm
+            products={data.data.products}
+            suppliers={data.data.suppliers}
+        />
+    );
+}
+
+function PenerimaanForm({
     products,
     suppliers,
 }: {
     products: ProductOption[];
     suppliers: SupplierOption[];
 }) {
-    const form = useForm({
+    const form = useApiForm({
         supplier_id: '',
         supplier_name: '',
         note: '',
@@ -40,8 +75,7 @@ export default function PenerimaanCreate({
         lines: [emptyLine()] as Line[],
     });
 
-    const err = (key: string) =>
-        (form.errors as Record<string, string | undefined>)[key];
+    const err = (key: string) => form.errors[key];
 
     function setLine(index: number, patch: Partial<Line>) {
         form.setData(
@@ -63,18 +97,22 @@ export default function PenerimaanCreate({
 
     function submit(e: React.FormEvent) {
         e.preventDefault();
-        form.transform((data) => ({
-            ...data,
-            // Supplier dipilih: nama teks bebas tidak dikirim (server menyalin nama supplier).
-            supplier_id: data.supplier_id === '' ? null : data.supplier_id,
-            supplier_name: data.supplier_id === '' ? data.supplier_name : null,
-            occurred_at: data.occurred_at || null,
-            lines: data.lines.map((l) => ({
-                ...l,
-                cost_total: l.cost_total === '' ? null : l.cost_total,
-            })),
-        }));
-        form.submit(StockReceiptController.store());
+        const data = form.data;
+        void form.submit('POST', ApiStockReceiptController.store.url(), {
+            body: {
+                ...data,
+                // Supplier dipilih: nama teks bebas tidak dikirim (server menyalin nama supplier).
+                supplier_id: data.supplier_id === '' ? null : data.supplier_id,
+                supplier_name:
+                    data.supplier_id === '' ? data.supplier_name : null,
+                occurred_at: data.occurred_at || null,
+                lines: data.lines.map((l) => ({
+                    ...l,
+                    cost_total: l.cost_total === '' ? null : l.cost_total,
+                })),
+            },
+            onSuccess: () => router.visit(StockReceiptController.index.url()),
+        });
     }
 
     return (

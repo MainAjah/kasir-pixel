@@ -1,10 +1,14 @@
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
+import ApiSupplierController from '@/actions/App/Http/Controllers/Api/Inventory/SupplierController';
+import { ApiErrorPanel, ApiLoading } from '@/components/api-status';
 import PixelPanel from '@/components/pixel/pixel-panel';
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/pixel/styles';
 import SupplierController from '@/actions/App/Http/Controllers/Inventory/SupplierController';
 import InputError from '@/components/input-error';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useApi } from '@/hooks/use-api';
+import { useApiForm } from '@/hooks/use-api-form';
 
 type SupplierData = {
     id: number;
@@ -14,13 +18,37 @@ type SupplierData = {
     note: string | null;
 };
 
-/** Tambah atau ubah supplier (Tahap 6B, admin). */
+/**
+ * Tambah atau ubah supplier (Tahap 6B, admin). Sejak Tahap 11B isi lama dari
+ * `GET /api/v1/supplier/{id}` dan simpan lewat REST API.
+ */
 export default function SupplierForm({
-    supplier,
+    supplierId,
 }: {
-    supplier: SupplierData | null;
+    supplierId: number | null;
 }) {
-    const form = useForm({
+    const { data, error, reload } = useApi<{ data: SupplierData }>(
+        supplierId ? ApiSupplierController.show.url(supplierId) : null,
+    );
+
+    if (supplierId && !data) {
+        return (
+            <div className="p-4">
+                <Head title="Ubah supplier" />
+                {error ? (
+                    <ApiErrorPanel error={error} onRetry={reload} />
+                ) : (
+                    <ApiLoading label="Memuat supplier" />
+                )}
+            </div>
+        );
+    }
+
+    return <SupplierFormBody supplier={data?.data ?? null} />;
+}
+
+function SupplierFormBody({ supplier }: { supplier: SupplierData | null }) {
+    const form = useApiForm({
         name: supplier?.name ?? '',
         contact: supplier?.contact ?? '',
         address: supplier?.address ?? '',
@@ -43,10 +71,19 @@ export default function SupplierForm({
                         className="pixel-form space-y-5"
                         onSubmit={(e) => {
                             e.preventDefault();
-                            form.submit(
+                            void form.submit(
+                                supplier ? 'PUT' : 'POST',
                                 supplier
-                                    ? SupplierController.update(supplier.id)
-                                    : SupplierController.store(),
+                                    ? ApiSupplierController.update.url(
+                                          supplier.id,
+                                      )
+                                    : ApiSupplierController.store.url(),
+                                {
+                                    onSuccess: () =>
+                                        router.visit(
+                                            SupplierController.index.url(),
+                                        ),
+                                },
                             );
                         }}
                     >

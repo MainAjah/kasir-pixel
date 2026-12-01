@@ -1,24 +1,64 @@
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import InventoryOptionsController from '@/actions/App/Http/Controllers/Api/Inventory/InventoryOptionsController';
+import ApiStockAdjustmentController from '@/actions/App/Http/Controllers/Api/Inventory/StockAdjustmentController';
+import { ApiErrorPanel, ApiLoading } from '@/components/api-status';
 import PixelPanel from '@/components/pixel/pixel-panel';
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/pixel/styles';
 import ProductController from '@/actions/App/Http/Controllers/Inventory/ProductController';
 import StockAdjustmentController from '@/actions/App/Http/Controllers/Inventory/StockAdjustmentController';
+import StockCardController from '@/actions/App/Http/Controllers/Inventory/StockCardController';
 import InputError from '@/components/input-error';
 import NativeSelect from '@/components/native-select';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useApi } from '@/hooks/use-api';
+import { useApiForm } from '@/hooks/use-api-form';
+import { pageQuery } from '@/lib/api';
 import type { ProductOption } from '@/types';
 
-export default function KoreksiStokCreate({
+/**
+ * Penyesuaian stok: saldo awal, koreksi tambah, atau koreksi kurang. Sejak
+ * Tahap 11B pilihan produk dari `GET /api/v1/inventaris/opsi`, produk terpilih
+ * dari `?produk=` di alamat halaman, dan simpan lewat `POST /api/v1/koreksi-stok`.
+ */
+export default function KoreksiStokCreate() {
+    const page = usePage();
+    const selected = Number(pageQuery(page.url).produk) || null;
+    const { data, error, reload } = useApi<{
+        data: { products: ProductOption[] };
+    }>(InventoryOptionsController.url());
+
+    if (!data) {
+        return (
+            <div className="max-w-xl p-4">
+                <Head title="Koreksi stok" />
+                {error ? (
+                    <ApiErrorPanel error={error} onRetry={reload} />
+                ) : (
+                    <ApiLoading label="Memuat pilihan produk" />
+                )}
+            </div>
+        );
+    }
+
+    return (
+        <KoreksiStokForm
+            products={data.data.products}
+            selectedProductId={selected}
+        />
+    );
+}
+
+function KoreksiStokForm({
     products,
-    selected_product_id,
+    selectedProductId,
 }: {
     products: ProductOption[];
-    selected_product_id: number | null;
+    selectedProductId: number | null;
 }) {
-    const initial = products.find((p) => p.id === selected_product_id);
+    const initial = products.find((p) => p.id === selectedProductId);
 
-    const form = useForm({
+    const form = useApiForm({
         product_id: initial ? String(initial.id) : '',
         product_unit_id: initial ? String(initial.units[0]?.id ?? '') : '',
         kind: 'decrease',
@@ -31,14 +71,20 @@ export default function KoreksiStokCreate({
 
     function submit(e: React.FormEvent) {
         e.preventDefault();
-        form.transform((data) => ({
-            ...data,
-            cost_total:
-                data.kind === 'opening' && data.cost_total !== ''
-                    ? data.cost_total
-                    : null,
-        }));
-        form.submit(StockAdjustmentController.store());
+        const data = form.data;
+        void form.submit('POST', ApiStockAdjustmentController.store.url(), {
+            body: {
+                ...data,
+                cost_total:
+                    data.kind === 'opening' && data.cost_total !== ''
+                        ? data.cost_total
+                        : null,
+            },
+            onSuccess: () =>
+                router.visit(
+                    StockCardController.show.url(Number(data.product_id)),
+                ),
+        });
     }
 
     return (
@@ -59,7 +105,7 @@ export default function KoreksiStokCreate({
                                 const p = products.find(
                                     (x) => String(x.id) === e.target.value,
                                 );
-                                form.setData((d) => ({
+                                form.setAll((d) => ({
                                     ...d,
                                     product_id: e.target.value,
                                     product_unit_id: p

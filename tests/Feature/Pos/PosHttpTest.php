@@ -102,9 +102,10 @@ test('kasir bisa membaca daftar produk tetapi tidak bisa mengelolanya', function
     foreach (['/produk/baru', "/produk/{$produk->id}/ubah", "/produk/{$produk->id}/kartu-stok", '/penerimaan-barang', '/koreksi-stok', '/kategori'] as $url) {
         $this->get($url)->assertForbidden();
     }
-    $this->post('/produk', [])->assertForbidden();
-    $this->put("/produk/{$produk->id}", [])->assertForbidden();
-    $this->post('/koreksi-stok', [])->assertForbidden();
+    // Sejak Tahap 11B menulis inventaris lewat REST API, tetap khusus admin.
+    $this->postJson('/api/v1/inventaris/produk', [])->assertForbidden();
+    $this->putJson("/api/v1/inventaris/produk/{$produk->id}", [])->assertForbidden();
+    $this->postJson('/api/v1/koreksi-stok', [])->assertForbidden();
 });
 
 test('bendahara tidak boleh membaca daftar produk', function () {

@@ -1,5 +1,81 @@
 # PROGRESS
 
+## Tahap 11B: Inventaris lewat REST API (1 Des 2026)
+
+Status: **selesai, disetujui pemilik (1 Des 2026) dan di-commit; belum di-push.** Cabang `feature/hd2d-ui`, di atas `1ea7bef`. Tampilan HD-2D, halaman kasir, dan Beranda tidak disentuh. Tidak ada paket baru, migration, atau pemanggilan Higgsfield.
+
+- **Sumber rencana:** rencana Tahap 11 yang disetujui 25 Nov (sub-tahap 11B–11E), dan pola 11A (`fa52982`).
+- **Rencana 11B disetujui pemilik pada 1 Des 2026,** termasuk menghapus `Inventory\ProductImageController` (web) dan `tests/Feature/Inventory/ProductImageTest.php`.
+
+### Yang sudah selesai
+
+- **Endpoint baru `/api/v1`** (`app/Http/Controllers/Api/Inventory/`, dokumentasi di `docs/api.md` bagian "Inventaris (Tahap 11B)"):
+  - kasir dan admin: `GET inventaris/ringkasan` (kartu angka), `GET inventaris/produk` (Daftar Barang berhalaman, `q`, `menipis`);
+  - admin:
+    - `GET inventaris/opsi` (kategori, produk aktif + satuan, supplier aktif);
+    - `POST`/`GET`/`PUT inventaris/produk[/{id}]`, `POST`/`DELETE inventaris/produk/{id}/gambar`;
+    - kategori (`GET`, `POST`, `PUT`, `DELETE`); kategori yang dipakai produk → 422 di `name`;
+    - supplier (`GET`, `POST`, `GET`/`PUT {id}`, `nonaktifkan`, `aktifkan`);
+    - `GET`/`POST penerimaan`, `GET penerimaan/{id}`;
+    - `POST koreksi-stok`, `GET stok-keluar`.
+  - `GET produk/{id}/mutasi` (Tahap 10) dipakai halaman Kartu stok; bagian `product` ditambah `image_url`, `min_stock`, `base_unit`.
+- **Bentuk jawaban:**
+  - daftar memakai paginator Laravel apa adanya (sama dengan endpoint mutasi dan tipe `Paginated`);
+  - satu data `{data}`; aksi `{message, data}` (201 untuk data baru);
+  - waktu `Y-m-d H:i:s` dalam WIB, dan halaman menampilkannya `d/m/Y H:i` lewat `formatWaktu`.
+- **Stok (aturan tidak berubah):**
+  - barang masuk tetap lewat `ReceiveStock`;
+  - saldo awal dan koreksi tetap lewat `AdjustStock` + log `stock.adjusted`, kodenya dipindah apa adanya dari controller web;
+  - `StockException` dijawab 422 di `qty` (koreksi) atau `lines` (penerimaan), sama dengan pesan form sebelumnya.
+- **Web:**
+  - 13 rute tulis di `routes/inventory.php` dihapus; rute GET halaman tetap dengan peran yang sama (403 tetap);
+  - controller web inventaris hanya `Inertia::render` + id dari alamat (`productId`, `entryId`, `supplierId`);
+  - `Inventory\ProductImageController` (web) dihapus.
+- **Halaman** (11 halaman `pages/inventaris/**`, tampilan sama):
+  - memuat data lewat `useApi`, menyimpan lewat `useApiForm`; sukses → toast + pindah ke halaman yang sama seperti dulu;
+  - `InventoryHeader` memuat kartu angkanya sendiri dari `inventaris/ringkasan`;
+  - form produk: satuan baru langsung mendapat id dari jawaban simpan, gambar produk baru dikirim multipart.
+- **Pembantu frontend (tanpa paket baru):**
+  - `toFormData` di `lib/api.ts` (nama isian gaya PHP, boolean `1`/`0`);
+  - `formatWaktu` di `lib/format.ts`;
+  - `useApi` kini menerima alamat `null` (tidak memuat apa pun).
+
+### Pemeriksaan
+
+- **Pest:** 530 tes lulus.
+  - Tes baru `tests/Feature/Api/Inventory/` (6 berkas): penjaga 401/403 tiap endpoint per peran, Daftar Barang, produk, gambar, kategori, supplier, barang masuk (termasuk WIB/UTC, supplier nonaktif, gagal seluruhnya), penyesuaian stok, stok keluar, kartu stok.
+  - Tes web dikecilkan menjadi kerangka + 403: `InventoryPagesTest` (termasuk rute tulis web lama → 405), `InventoryHeaderTest`, `StockReceiptDetailTest`, `SupplierTest`. Baris `POST /produk` dan `POST /koreksi-stok` di `PosHttpTest` dan `DashboardPostTest` dipindah ke endpoint API.
+  - Tes aturan Action (`AdjustStockTest`, `ProductActionsTest`) tidak disentuh.
+- **Lain-lain:**
+  - Vitest 386 lulus, termasuk tes `toFormData` dan `formatWaktu`;
+  - tsc bersih, Pint lulus, `npm run build` berhasil;
+  - lint: hanya dua peringatan lama di `docs/referensi-karakter/alat/`.
+- **Browser 1093×614 (database `kasir`):**
+  - **admin:**
+    - Daftar Barang dan pencarian, form ubah produk (422 di bawah Nama, lalu simpan tanpa perubahan → 200 dan toast);
+    - Kartu stok, Stok Keluar, Barang masuk dan detailnya;
+    - form Barang masuk kosong → 422 per baris;
+    - koreksi kurang 999 → 422 "Stok Keripik singkong tidak cukup…";
+    - kategori ganda → 422;
+    - supplier tanpa nama → 422;
+    - form ubah supplier dan produk baru terisi;
+  - **kasir:** Daftar Barang hanya membaca (tanpa Aksi dan tab admin); `inventaris/opsi`, `stok-keluar`, `supplier`, dan halaman admin → 403;
+  - Network menunjukkan semua data lewat `/api/v1`; konsol bersih kecuali 422 yang sengaja dipicu.
+  - Data `kasir` tidak berubah: hanya simpan produk tanpa perubahan dan percobaan yang ditolak.
+
+### Batasan
+
+- Kalimat galat validasi masih bahasa Inggris dengan nama isian Indonesia ("The nama field is required."), karena proyek belum punya berkas bahasa `lang/id`. Perilaku ini sama seperti sebelum 11B.
+- Daftar endpoint 11A (laporan) belum masuk tabel `docs/api.md`; menurut rencana, dokumen lengkap dirapikan di 11E.
+- Tidak menguji unggah gambar sungguhan di browser, supaya `storage` dan data `kasir` tidak berubah. Unggah dan lepas gambar sudah dites Pest (multipart).
+
+### Saran untuk tahap berikutnya
+
+- **11C, Kasir + Beranda** (Opus atau Sonnet upaya tinggi, plan mode; rencana uang rinci ditunjukkan dulu).
+  - Perlu keputusan pemilik dulu: tugas sesi ini melarang menyentuh "halaman kasir yang sudah dirancang", padahal menurut rencana 11C halaman kasir memuat data lewat API. Tampilannya tetap, tetapi kodenya berubah.
+
+---
+
 ## Tahap HD-2D A+: Kualitas aset pixel art Higgsfield (30 Nov 2026)
 
 Status: **selesai dan disetujui pemilik (30 Nov 2026), belum di-commit.** Cabang `feature/hd2d-ui`, di atas `cd9bc0d`. Halaman kasir, Beranda, dan logika bisnis tidak disentuh. Aset lama disimpan di `tmp/hd2d_lama/` (di luar commit) sampai pemilik menyetujui yang baru.

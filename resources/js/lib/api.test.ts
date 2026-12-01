@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { pageQuery, readApiError, toPageLinks, withQuery } from './api';
+import {
+    pageQuery,
+    readApiError,
+    toFormData,
+    toPageLinks,
+    withQuery,
+} from './api';
+import { formatWaktu } from './format';
 
 describe('pembantu REST API (Tahap 11)', () => {
     it('422 membawa galat pertama tiap isian dan pesan server', () => {
@@ -73,5 +80,40 @@ describe('pembantu REST API (Tahap 11)', () => {
         expect(links[1].url).toBe(
             '/inventaris/produk?cari=mi&status=menipis&page=2',
         );
+    });
+
+    it('toFormData memakai nama isian gaya PHP untuk unggah gambar (11B)', () => {
+        const image = new Blob(['png'], { type: 'image/png' });
+        const form = toFormData({
+            sku: 'BR-001',
+            category_id: null,
+            min_stock: 5,
+            is_active: true,
+            units: [
+                { id: null, name: 'pcs', is_base: true },
+                { name: 'dus', is_base: false },
+            ],
+            image,
+            lewati: undefined,
+        });
+
+        expect(form.get('sku')).toBe('BR-001');
+        expect(form.get('category_id')).toBe('');
+        expect(form.get('min_stock')).toBe('5');
+        expect(form.get('is_active')).toBe('1');
+        expect(form.get('units[0][id]')).toBe('');
+        expect(form.get('units[0][name]')).toBe('pcs');
+        expect(form.get('units[0][is_base]')).toBe('1');
+        expect(form.get('units[1][is_base]')).toBe('0');
+        expect(form.get('image')).toBeInstanceOf(Blob);
+        expect(form.has('lewati')).toBe(false);
+    });
+});
+
+describe('formatWaktu (11B)', () => {
+    it('waktu API WIB menjadi tanggal/bulan/tahun jam:menit', () => {
+        expect(formatWaktu('2026-11-21 10:05:33')).toBe('21/11/2026 10:05');
+        expect(formatWaktu('2026-11-21T03:00')).toBe('21/11/2026 03:00');
+        expect(formatWaktu(null)).toBe('-');
     });
 });
