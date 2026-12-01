@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Actions\Pos\CompleteSale;
 use App\Actions\Pos\VoidSale;
 use App\Enums\Role;
+use App\Events\SaleVoided;
 use App\Exceptions\PosException;
 use App\Exceptions\StockException;
 use App\Http\Controllers\Controller;
@@ -114,6 +115,13 @@ class SaleController extends Controller
     /**
      * Batalkan penjualan (admin, dijaga rute). Aturan tetap di VoidSale: alasan wajib,
      * shift masih terbuka, belum pernah dibatalkan, stok dibalik lewat ledger.
+     *
+     * Peristiwa "batal" dipancarkan server, hanya setelah VoidSale berhasil:
+     * - event Laravel SaleVoided (di dalam VoidSale, ShouldDispatchAfterCommit) untuk
+     *   pendengar di server dan Reverb nanti (Tahap 8);
+     * - `store_event` di jawaban ini untuk diorama di browser yang membatalkan, sama
+     *   seperti flash `store_event` rute web lama. Browser hanya meneruskannya ke
+     *   pemancar lokalnya; layar lain menerimanya lewat polling Beranda.
      */
     public function void(VoidSaleRequest $request, Sale $sale, VoidSale $action): JsonResponse
     {
@@ -126,6 +134,10 @@ class SaleController extends Controller
         return response()->json([
             'message' => "Penjualan {$sale->number} dibatalkan.",
             'data' => ['id' => $sale->id, 'number' => $sale->number, 'total' => $sale->total],
+            'store_event' => [
+                'name' => SaleVoided::name(),
+                'detail' => ['number' => $sale->number, 'total' => $sale->total],
+            ],
         ]);
     }
 

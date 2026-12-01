@@ -2,6 +2,7 @@
 
 use App\Actions\Inventory\ReceiveStock;
 use App\Models\Category;
+use App\Models\StockEntry;
 use App\Models\Supplier;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
@@ -86,6 +87,28 @@ test('kasir boleh membaca Daftar Barang dan kartu angka, bendahara tidak', funct
     Sanctum::actingAs(User::factory()->create()->assignRole('bendahara'));
     $this->json($method, $uri)->assertForbidden();
 })->with('endpoint inventaris baca');
+
+test('kasir dan bendahara tidak mengubah data inventaris walau isian sah', function (string $role) {
+    $teh = produkSiapJual(5, 1000, 'Teh Botol');
+    $supplier = Supplier::factory()->create();
+    Sanctum::actingAs(User::factory()->create()->assignRole($role));
+
+    $this->postJson('/api/v1/kategori', ['name' => 'Minuman'])->assertForbidden();
+    $this->postJson("/api/v1/supplier/{$supplier->id}/nonaktifkan")->assertForbidden();
+    $this->postJson('/api/v1/koreksi-stok', [
+        'product_id' => $teh->id, 'product_unit_id' => $teh->baseUnit->id, 'kind' => 'decrease', 'qty' => 1, 'note' => 'coba',
+    ])->assertForbidden();
+    $this->postJson('/api/v1/penerimaan', [
+        'lines' => [['product_id' => $teh->id, 'product_unit_id' => $teh->baseUnit->id, 'qty' => 9]],
+    ])->assertForbidden();
+    $this->putJson("/api/v1/inventaris/produk/{$teh->id}", ['sku' => 'X', 'name' => 'Ganti'])->assertForbidden();
+
+    expect(Category::count())->toBe(0)
+        ->and($supplier->fresh()->is_active)->toBeTrue()
+        ->and($teh->currentStock())->toBe(5)
+        ->and($teh->fresh()->name)->toBe('Teh Botol')
+        ->and(StockEntry::count())->toBe(0);
+})->with(['kasir', 'bendahara']);
 
 test('pengguna nonaktif ditolak 403 JSON', function () {
     Sanctum::actingAs(User::factory()->create(['is_active' => false])->assignRole('admin'));

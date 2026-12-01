@@ -266,7 +266,12 @@ test('admin menekan tombol simulasi: satu penjualan tercatat dan isi pesanan dik
         ->assertJsonPath('message', "Pesanan simulasi {$sale->number} selesai.")
         ->assertJsonPath('data.number', $sale->number)
         ->assertJsonPath('data.total', $sale->total)
-        ->assertJsonCount($sale->items()->count(), 'data.items');
+        ->assertJsonCount($sale->items()->count(), 'data.items')
+        // Peristiwa diorama dititipkan server, seperti flash store_event dulu.
+        ->assertJsonPath('store_event.name', 'sale.completed')
+        ->assertJsonPath('store_event.detail.number', $sale->number)
+        ->assertJsonPath('store_event.detail.total', $sale->total)
+        ->assertJsonCount($sale->items()->count(), 'store_event.detail.items');
 
     expect(Sale::count())->toBe(1);
 });
@@ -278,7 +283,8 @@ test('tombol simulasi menjawab 422 dengan pesan bila tidak ada stok, tanpa penju
     $this->actingAs($admin)
         ->postJson(route('api.diorama.simulate'))
         ->assertUnprocessable()
-        ->assertJsonPath('message', 'Tidak ada produk yang punya stok untuk disimulasikan.');
+        ->assertJsonPath('message', 'Tidak ada produk yang punya stok untuk disimulasikan.')
+        ->assertJsonMissingPath('store_event');
 
     expect(Sale::count())->toBe(0);
 });

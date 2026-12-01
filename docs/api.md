@@ -414,7 +414,10 @@ GET  /api/v1/penjualan/{id}
   - Kasir melihat penjualannya sendiri; admin melihat penjualan di shift yang masih terbuka.
   - `periode`: `semua`, `hari-ini`, `7-hari`, atau `bulan-ini`, menurut tanggal WIB. Nilai lain dianggap `semua`.
   - Tiap baris membawa `is_voided`, `void_reason`, dan `can_void`.
-- **Batal:** hanya admin. Alasan wajib, shift penjualan harus masih terbuka, dan stok dibalik lewat ledger. Jawabannya `{"message": "Penjualan INV-... dibatalkan.", "data": {"id", "number", "total"}}`.
+- **Batal:** hanya admin. Alasan wajib, shift penjualan harus masih terbuka, dan stok dibalik lewat ledger. Jawabannya `{"message": "Penjualan INV-... dibatalkan.", "data": {"id", "number", "total"}, "store_event": {"name": "sale.voided", "detail": {"number", "total"}}}`.
+  - `store_event` disusun server hanya setelah pembatalan berhasil. Layar yang membatalkan cukup meneruskannya ke diorama.
+  - Event Laravel `SaleVoided` juga dipancarkan di server setelah transaksi tersimpan.
+  - Bila ditolak (`422`/`403`), tidak ada `store_event` dan tidak ada event.
 - **Detail nota:** ditambah `method_label`, `member`, dan `void_reason` untuk halaman struk.
 
 ### Beranda dan simulasi
@@ -429,7 +432,7 @@ POST /api/v1/diorama/simulasi
 - **`beranda`:** `today` (kartu Hari Ini), `shelves` (isi rak), dan `cursor` (penjualan dan pembatalan terakhir).
 - **`peristiwa`:** penjualan dan pembatalan setelah kursor, angka Hari Ini, isi rak, dan kursor baru. Hanya membaca, paling banyak 120 kali per menit.
 - **`pos/{pos}`:** pilihan fitur pos bila peran pengguna boleh membukanya. Bila tidak boleh, `403` dengan pesan untuk diorama ("Pos Inventaris hanya untuk Admin.").
-- **`diorama/simulasi`:** satu penjualan acak sungguhan atas nama kasir contoh. Jawabannya `201` dengan isi pesanan; bila tidak ada stok, `422` dengan pesan.
+- **`diorama/simulasi`:** satu penjualan acak sungguhan atas nama kasir contoh. Jawabannya `201` dengan isi pesanan dan `store_event` (`sale.completed`) susunan server untuk diorama lab. Bila tidak ada stok, `422` dengan pesan, tanpa `store_event`.
 
 ## Demo "30% Hard Problem" dengan Postman
 

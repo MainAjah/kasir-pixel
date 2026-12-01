@@ -2,7 +2,7 @@
 
 ## Tahap 11C: Kasir dan Beranda lewat REST API (1 Des 2026)
 
-Status: **selesai, disetujui pemilik (1 Des 2026) dan di-commit; belum di-push.** Cabang `feature/hd2d-ui`, di atas `72143ba`. Tampilan HD-2D tidak disentuh. Tampilan halaman kasir dan Beranda tidak berubah; pemilik mengizinkan cara memuat datanya diubah (1 Des 2026). Tidak ada paket baru, migration, atau pemanggilan Higgsfield.
+Status: **selesai, disetujui pemilik (1 Des 2026), di-commit (`5f9c967`), dan di-push ke `origin/feature/hd2d-ui` bersama perbaikannya.** Cabang `feature/hd2d-ui`, di atas `72143ba`. Tampilan HD-2D tidak disentuh. Tampilan halaman kasir dan Beranda tidak berubah; pemilik mengizinkan cara memuat datanya diubah (1 Des 2026). Tidak ada paket baru, migration, atau pemanggilan Higgsfield.
 
 - **Rencana 11C disetujui pemilik pada 1 Des 2026,** termasuk:
   - menghapus rute cadangan web `POST /kasir/penjualan` (Tahap 10);
@@ -71,6 +71,50 @@ Status: **selesai, disetujui pemilik (1 Des 2026) dan di-commit; belum di-push.*
   - Alur kartu Berhasil tidak diubah (pos-screen tetap `router.visit` + flash), tetapi struk kini memuat notanya lewat API.
 - **Peringatan "aborted" di Network** pada relai peristiwa: ini `fetch` keepalive yang jawabannya tidak dibaca, dan server tetap menjawab 204. Kode relainya tidak diubah selain alamatnya.
 
+### Perbaikan setelah tinjauan pemilik (1 Des 2026)
+
+Status: **disetujui pemilik (1 Des 2026), di-commit di atas `5f9c967`, lalu di-push ke `origin/feature/hd2d-ui`.**
+
+1. **Peristiwa "batal" dari server.**
+   - `POST /api/v1/penjualan/{id}/batal` kini menjawab dengan `store_event` (`sale.voided`, nomor, total) yang disusun server. Isinya hanya ada setelah VoidSale berhasil, sama seperti flash `store_event` rute web lama.
+   - Event Laravel `SaleVoided` tetap dipancarkan VoidSale di server (`ShouldDispatchAfterCommit`).
+   - Browser tidak lagi menyusun peristiwa sendiri; pembantu baru `relayServerEvent` (`lib/store-events.ts`) hanya meneruskannya ke diorama lokal. Pembantu ini juga dipakai jembatan flash lama.
+   - Tombol Simulasi diperlakukan sama: server mengirim `store_event` `sale.completed`. Ini perlu supaya tes lama "peristiwa diorama dititipkan" tetap tercakup.
+   - Relai `POST /api/v1/kasir/peristiwa` dipastikan memakai penjaga yang sama dengan rute web lama: login, pengguna aktif, peran kasir/admin, dan 240 per menit per pengguna.
+   - Tes baru:
+     - SaleVoided terpancar sekali dan `store_event` hanya bila berhasil;
+     - penjaga rute relai sama dengan rute lama;
+     - pengguna nonaktif ditolak;
+     - permintaan ke-241 dalam semenit ditolak 429, sementara kasir lain tetap bisa;
+     - Vitest untuk `relayServerEvent`.
+2. **Uji satu siklus nyata di database `kasir`.**
+   - Cadangan dibuat lebih dulu: `tmp/cadangan-kasir-20261201-1809.sql`, lewat mysqldump `--single-transaction --routines --triggers --databases kasir`; 30 tabel.
+   - Atas keputusan pemilik, shift lama #1 Kasir Satu lebih dulu ditutup tanpa selisih (seharusnya Rp 236.500 = dihitung Rp 236.500).
+   - **Buka shift** #3 dengan kas awal Rp 50.000.
+   - **Checkout** 1 botol Air mineral 600 ml (Rp 3.500), bayar Rp 5.000:
+     - kartu "Transaksi Berhasil!" tampil (total Rp 3.500, tunai Rp 5.000, kembalian Rp 1.500), dan struk INV-20261201-0001 tampil lengkap;
+     - stok Air mineral **58 → 57** (ledger #32 `sale` −1, saldo 57).
+   - **Batal oleh admin** ("uji siklus 11C"):
+     - jawaban membawa `store_event` `sale.voided` dari server;
+     - stok **57 → 58** (ledger #33 `sale_void` +1, saldo 58, membalik #32, catatan "uji siklus 11C");
+     - log aktivitas `sale.voided`.
+   - **Tutup shift** #3:
+     - ringkasan: 0 penjualan sah, tunai Rp 0, 1 dibatalkan;
+     - seharusnya Rp 50.000 (penjualan batal tidak dihitung), dihitung Rp 50.000, selisih Rp 0.
+   - **Simulasi** (sekali, admin): INV-20261201-0002, Rp 56.000 (Biskuit kelapa 3, Air mineral 1, Keripik singkong 3). SimulateSale membuka shift #4 Kasir Satu (Rp 200.000) dan stok berubah: Biskuit 25 → 22, Air mineral 58 → 57, Keripik 3 → 0. Toast dan `store_event` terlihat; animasinya tidak sempat dilihat karena saat diperiksa pelanggan sudah keluar.
+   - Data uji dibiarkan atas keputusan pemilik. Bisa dipulihkan dari cadangan di atas.
+3. **Perbandingan tes.**
+   - 437 kasus sebelum 11B → 553 sekarang. Tidak ada cakupan yang hilang; rincian per tes ada di `tmp/perbandingan-tes-11b-11c.md` (di luar commit).
+   - Saat dibandingkan ditemukan 5 celah dan semuanya ditutup:
+     - validasi bayar `qty 0` dan `tendered` hilang;
+     - struk tanpa anggota;
+     - pesan penolakan anggota keluar;
+     - "kasir dan bendahara tidak mengubah data inventaris" yang ikut memeriksa data;
+     - peristiwa diorama dari server pada tombol Simulasi.
+   - "Harga dari browser diabaikan" tercakup di `SaleHistoryApiTest` dan `ApiCheckoutTest`. "Bayar tanpa shift" tercakup di `ApiCheckoutTest` ("aturan kasir dijawab 422").
+- **Pemeriksaan:** Pest 553 lulus, Vitest 388 lulus, tsc bersih, Pint lulus, `npm run build` berhasil, lint hanya dua peringatan lama di `docs/`.
+- **Temuan lama, tidak diubah:** jam di header layar memakai jam komputer (laptop pemilik WITA, 18.10), sedangkan waktu data memakai zona tampilan WIB (17:10).
+
 ### Saran untuk tahap berikutnya
 
 - **11D, Anggota dan simpanan:** Opus atau Sonnet upaya tinggi, plan mode; rencana simpanan rinci ditunjukkan dulu.
@@ -79,7 +123,7 @@ Status: **selesai, disetujui pemilik (1 Des 2026) dan di-commit; belum di-push.*
 
 ## Tahap 11B: Inventaris lewat REST API (1 Des 2026)
 
-Status: **selesai, disetujui pemilik (1 Des 2026) dan di-commit; belum di-push.** Cabang `feature/hd2d-ui`, di atas `1ea7bef`. Tampilan HD-2D, halaman kasir, dan Beranda tidak disentuh. Tidak ada paket baru, migration, atau pemanggilan Higgsfield.
+Status: **selesai, disetujui pemilik (1 Des 2026), di-commit (`72143ba`), dan di-push ke `origin/feature/hd2d-ui` bersama Tahap 11C.** Cabang `feature/hd2d-ui`, di atas `1ea7bef`. Tampilan HD-2D, halaman kasir, dan Beranda tidak disentuh. Tidak ada paket baru, migration, atau pemanggilan Higgsfield.
 
 - **Sumber rencana:** rencana Tahap 11 yang disetujui 25 Nov (sub-tahap 11B–11E), dan pola 11A (`fa52982`).
 - **Rencana 11B disetujui pemilik pada 1 Des 2026,** termasuk menghapus `Inventory\ProductImageController` (web) dan `tests/Feature/Inventory/ProductImageTest.php`.

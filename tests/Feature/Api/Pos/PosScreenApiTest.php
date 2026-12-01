@@ -189,6 +189,44 @@ test('relai peristiwa memancarkan SaleOpened dan ItemScanned', function () {
         && $e->unitName === 'dus' && $e->qty === 2 && $e->cashierId === $kasir->id);
 });
 
+test('relai peristiwa: penjaga sama dengan rute web lama (login, aktif, kasir/admin, 240 per menit)', function () {
+    $middleware = app('router')->getRoutes()->getByName('api.pos.events.store')->gatherMiddleware();
+
+    expect($middleware)->toContain('auth:sanctum')
+        ->toContain('role:kasir|admin')
+        ->toContain('throttle:240,1');
+});
+
+test('relai peristiwa menolak pengguna nonaktif', function () {
+    Event::fake();
+    $nonaktif = User::factory()->create(['is_active' => false])->assignRole('kasir');
+
+    $this->actingAs($nonaktif)->postJson('/api/v1/kasir/peristiwa', ['type' => 'sale.opened'])->assertForbidden();
+
+    Event::assertNotDispatched(SaleOpened::class);
+});
+
+test('relai peristiwa dibatasi 240 permintaan per menit per pengguna', function () {
+    Event::fake([SaleOpened::class, ItemScanned::class]);
+    [$kasir] = kasirDenganShift();
+    [$lain] = kasirDenganShift();
+
+    $this->actingAs($kasir);
+    for ($i = 0; $i < 240; $i++) {
+        $this->postJson('/api/v1/kasir/peristiwa', ['type' => 'sale.opened'])->assertNoContent();
+    }
+
+    $this->postJson('/api/v1/kasir/peristiwa', ['type' => 'sale.opened'])->assertTooManyRequests();
+    Event::assertDispatchedTimes(SaleOpened::class, 240);
+
+    // Batas per pengguna: kasir lain tetap bisa.
+    $this->actingAs($lain)->postJson('/api/v1/kasir/peristiwa', ['type' => 'sale.opened'])->assertNoContent();
+
+    // Semenit kemudian kasir pertama bisa lagi.
+    $this->travel(61)->seconds();
+    $this->actingAs($kasir)->postJson('/api/v1/kasir/peristiwa', ['type' => 'sale.opened'])->assertNoContent();
+});
+
 test('relai peristiwa menolak jenis lain dan tidak menyentuh database', function () {
     Event::fake();
     [$kasir] = kasirDenganShift();

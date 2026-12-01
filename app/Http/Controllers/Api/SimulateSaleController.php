@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Actions\Pos\SimulateSale;
+use App\Events\SaleCompleted;
 use App\Exceptions\PosException;
 use App\Exceptions\StockException;
 use App\Http\Controllers\Controller;
@@ -24,6 +25,7 @@ class SimulateSaleController extends Controller
         }
 
         $sale->loadMissing('items');
+        $items = $sale->items->map(fn ($i) => ['name' => $i->product_name, 'unit' => $i->unit_name, 'qty' => $i->qty])->values();
 
         return response()->json([
             'message' => "Pesanan simulasi {$sale->number} selesai.",
@@ -31,7 +33,13 @@ class SimulateSaleController extends Controller
                 'id' => $sale->id,
                 'number' => $sale->number,
                 'total' => $sale->total,
-                'items' => $sale->items->map(fn ($i) => ['name' => $i->product_name, 'unit' => $i->unit_name, 'qty' => $i->qty])->values(),
+                'items' => $items,
+            ],
+            // Sama dengan flash `store_event` rute web lama: peristiwa disusun server,
+            // browser lab hanya meneruskannya ke diorama.
+            'store_event' => [
+                'name' => SaleCompleted::name(),
+                'detail' => ['number' => $sale->number, 'total' => $sale->total, 'items' => $items],
             ],
         ], 201);
     }

@@ -2,6 +2,7 @@
 
 use App\Actions\Pos\CloseShift;
 use App\Actions\Pos\CompleteSale;
+use App\Events\SaleVoided;
 use App\Models\ActivityLog;
 use App\Models\Member;
 use App\Models\ProductUnit;
@@ -11,6 +12,7 @@ use App\Models\StockMovement;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Database\Seeders\RoleSeeder;
+use Illuminate\Support\Facades\Event;
 
 /*
  * Tahap 11C: riwayat penjualan, pembatalan (admin), detail struk, dan checkout
@@ -119,6 +121,43 @@ test('admin melihat penjualan di shift terbuka dan membatalkannya', function () 
     expect($mie->currentStock())->toBe(10);
 });
 
+test('peristiwa batal dipancarkan server setelah VoidSale berhasil, tidak saat ditolak', function () {
+    Event::fake([SaleVoided::class]);
+    [$kasir] = kasirDenganShift(100000);
+    $mie = produkSiapJual(10, 1000);
+    $sale = jualRiwayat($kasir, $mie->baseUnit, 2, 2000);
+
+    // Kasir ditolak di rute: tidak ada peristiwa.
+    $this->actingAs($kasir)->postJson("/api/v1/penjualan/{$sale->id}/batal", ['reason' => 'coba'])->assertForbidden();
+    Event::assertNotDispatched(SaleVoided::class);
+
+    // Admin berhasil: event Laravel SaleVoided (untuk server/Reverb) dan store_event
+    // susunan server di jawaban (untuk diorama di browser yang membatalkan).
+    $this->actingAs($this->admin)->postJson("/api/v1/penjualan/{$sale->id}/batal", ['reason' => 'salah barang'])
+        ->assertOk()
+        ->assertJsonPath('store_event', [
+            'name' => 'sale.voided',
+            'detail' => ['number' => $sale->number, 'total' => 2000],
+        ]);
+
+    Event::assertDispatchedTimes(SaleVoided::class, 1);
+    Event::assertDispatched(SaleVoided::class, fn (SaleVoided $e) => $e->saleId === $sale->id
+        && $e->number === $sale->number
+        && $e->total === 2000
+        && $e->reason === 'salah barang'
+        && $e->voidedById === $this->admin->id);
+
+    // Ditolak VoidSale (sudah dibatalkan) atau validasi: tanpa store_event, tanpa event baru.
+    $this->postJson("/api/v1/penjualan/{$sale->id}/batal", ['reason' => 'lagi'])
+        ->assertUnprocessable()
+        ->assertJsonMissingPath('store_event');
+    $this->postJson("/api/v1/penjualan/{$sale->id}/batal", ['reason' => ''])
+        ->assertUnprocessable()
+        ->assertJsonMissingPath('store_event');
+
+    Event::assertDispatchedTimes(SaleVoided::class, 1);
+});
+
 test('kasir tidak bisa membatalkan penjualan', function () {
     [$kasir] = kasirDenganShift();
     $mie = produkSiapJual(10, 1000);
@@ -202,6 +241,44 @@ test('checkout dengan anggota menyimpan anggotanya; anggota keluar ditolak tanpa
     expect(Sale::count())->toBe(1)
         ->and(Sale::first()->member_id)->toBe($member->id)
         ->and($mie->currentStock())->toBe(18);
+});
+
+test('struk tanpa anggota berisi member null', function () {
+    [$kasir] = kasirDenganShift();
+    $mie = produkSiapJual(10, 3000);
+    $sale = jualRiwayat($kasir, $mie->baseUnit, 1, 3000);
+
+    $this->actingAs($kasir)->getJson("/api/v1/penjualan/{$sale->id}")
+        ->assertOk()
+        ->assertJsonPath('data.member', null);
+});
+
+test('anggota yang sudah keluar ditolak 422 dengan pesan, tanpa data', function () {
+    [$kasir] = kasirDenganShift();
+    $mie = produkSiapJual(10, 3000);
+    $keluar = Member::factory()->exited()->create();
+
+    $message = $this->actingAs($kasir)->postJson('/api/v1/penjualan', [
+        'items' => [['product_unit_id' => $mie->baseUnit->id, 'qty' => 2]], 'tendered' => 6000, 'member_id' => $keluar->id,
+    ])->assertUnprocessable()->assertJsonPath('rolled_back', true)->json('message');
+
+    expect($message)->toContain('Anggota')
+        ->and(Sale::count())->toBe(0)
+        ->and($mie->currentStock())->toBe(10);
+});
+
+test('permintaan bayar yang tidak valid ditolak validasi', function () {
+    [$kasir] = kasirDenganShift();
+    $mie = produkSiapJual(10, 3000);
+
+    $this->actingAs($kasir)->postJson('/api/v1/penjualan', ['items' => [], 'tendered' => 1000])
+        ->assertUnprocessable()->assertJsonValidationErrors('items');
+    $this->postJson('/api/v1/penjualan', ['items' => [['product_unit_id' => $mie->baseUnit->id, 'qty' => 0]], 'tendered' => 1000])
+        ->assertUnprocessable()->assertJsonValidationErrors('items.0.qty');
+    $this->postJson('/api/v1/penjualan', ['items' => [['product_unit_id' => $mie->baseUnit->id, 'qty' => 1]]])
+        ->assertUnprocessable()->assertJsonValidationErrors('tendered');
+
+    expect(Sale::count())->toBe(0)->and($mie->currentStock())->toBe(10);
 });
 
 test('checkout memakai harga server, bukan harga kiriman browser', function () {

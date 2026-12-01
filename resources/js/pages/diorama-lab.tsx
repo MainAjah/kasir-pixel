@@ -19,8 +19,8 @@ import { formatRupiah } from '@/diorama/render/pixel';
 import type { RenderOptions } from '@/diorama/render/placeholder-renderer';
 import type { TimeOfDay } from '@/diorama/sprites/decor-sprite';
 import { ApiError, apiSend } from '@/lib/api';
-import { emitStoreEvent } from '@/lib/store-events';
-import type { StoreEventMap } from '@/lib/store-events';
+import { relayServerEvent } from '@/lib/store-events';
+import type { ServerStoreEvent } from '@/lib/store-events';
 import { lab } from '@/routes/diorama';
 
 // Barang palsu untuk tombol uji; tidak ada hubungannya dengan data produk.
@@ -297,14 +297,15 @@ export default function DioramaLab() {
                                 try {
                                     const body = await apiSend<{
                                         message: string;
-                                        data: StoreEventMap['sale.completed'];
+                                        store_event?: ServerStoreEvent;
                                     }>(
                                         'POST',
                                         SimulateSaleController.store.url(),
                                     );
 
                                     toast.success(body.message);
-                                    emitStoreEvent('sale.completed', body.data);
+                                    // Peristiwa disusun server; lab hanya meneruskannya.
+                                    relayServerEvent(body.store_event);
                                 } catch (e) {
                                     toast.error(
                                         e instanceof ApiError

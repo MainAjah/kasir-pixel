@@ -22,7 +22,8 @@ import { useApi } from '@/hooks/use-api';
 import { useApiForm } from '@/hooks/use-api-form';
 import { pageQuery, toPageLinks } from '@/lib/api';
 import { formatRupiah, formatWaktu } from '@/lib/format';
-import { emitStoreEvent } from '@/lib/store-events';
+import { relayServerEvent } from '@/lib/store-events';
+import type { ServerStoreEvent } from '@/lib/store-events';
 import { cn } from '@/lib/utils';
 import type { Paginated } from '@/types';
 
@@ -305,15 +306,13 @@ export default function Riwayat() {
                                 return;
                             }
                             void form.submit<{
-                                data: { number: string; total: number };
+                                store_event?: ServerStoreEvent;
                             }>('POST', ApiSaleController.void.url(target.id), {
                                 onSuccess: (body) => {
                                     close();
-                                    // Diorama memutar pembatalan langsung di browser.
-                                    emitStoreEvent('sale.voided', {
-                                        number: body.data.number,
-                                        total: body.data.total,
-                                    });
+                                    // Peristiwa "batal" disusun server setelah VoidSale
+                                    // berhasil; browser hanya meneruskannya ke diorama.
+                                    relayServerEvent(body.store_event);
                                     reload();
                                 },
                             });

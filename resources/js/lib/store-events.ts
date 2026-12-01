@@ -41,6 +41,29 @@ export function emitStoreEvent<K extends StoreEventName>(
     }
 }
 
+/** Peristiwa yang disusun server: flash Inertia `store_event` atau `store_event` di jawaban API. */
+export type ServerStoreEvent = { name: StoreEventName; detail: unknown };
+
+/**
+ * Teruskan peristiwa susunan server ke pemancar di browser, tanpa mengubah isinya.
+ * Hanya "selesai" dan "batal" yang datang dari server; yang lain diabaikan.
+ * Mengembalikan true bila diteruskan.
+ */
+export function relayServerEvent(
+    event: ServerStoreEvent | null | undefined,
+): boolean {
+    if (event?.name === 'sale.completed' || event?.name === 'sale.voided') {
+        emitStoreEvent(
+            event.name,
+            event.detail as StoreEventMap[typeof event.name],
+        );
+
+        return true;
+    }
+
+    return false;
+}
+
 export function onStoreEvent<K extends StoreEventName>(
     name: K,
     handler: (detail: StoreEventMap[K]) => void,
