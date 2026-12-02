@@ -39,6 +39,16 @@ Dibuat ulang dengan **quality xhigh, resolusi 2k** (2048 px; concept **4k**, 384
 | `ikon/` | sembako: `beras`, `mi-instan`, `gula`, `minyak-goreng`, `telur`, `tepung`, `garam`, `kecap`, `sarden` | 20×20 | `5e59d2ad-5d37-49a2-a358-5b2b28727092` |
 | `ikon/` | kebutuhan rumah: `sabun`, `sampo`, `pasta-gigi`, `sikat-gigi`, `deterjen`, `sabun-cuci-piring`, `tisu`, `pembersih-lantai`, `korek-api` | 20×20 | `f6f49b64-3ca1-4d53-a985-b210721bfb74` |
 
+### Dipakai di halaman kasir (Tahap B4, 2 Desember 2026)
+
+Tidak ada aset baru dan tidak ada pemanggilan Higgsfield. Halaman kasir memakai ulang aset A+ di atas:
+
+- `ikon/*.png`: ikon baris barang, bila nama produk cocok, dan ikon yang terbang ke keranjang;
+- `properti/peti.png`: ikon cadangan bila tidak ada ikon atau gambar unggahan;
+- `latar/konsep-senja.png`: latar cadangan saat WebGL tidak tersedia.
+
+Koin, kilau, dan "+XP" digambar dengan CSS. Potret penjaga adalah karakter zombie milik pemilik (lihat di bawah).
+
 ## Tahap A (27 November 2026): diganti oleh A+
 
 Versi pertama (resolusi 1k, quality high, diperkecil 4× dengan piksel tengah) memakai nama berkas yang sama. Berkasnya disimpan di luar repo (`tmp/hd2d_lama/`) sampai pemilik menyetujui versi A+. Job: concept v2 `68dd4edb-…`, tekstur `90a28ba0-…`, `d607aa5b-…`, `15c6bf09-…`, `c2616cfd-…`, properti `2d00815b-…`, `e621cd39-…`, ikon `21140b76-…` (lengkap di `docs/hd2d-prompts.txt`).

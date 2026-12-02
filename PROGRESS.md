@@ -2,12 +2,9 @@
 
 ## Keadaan terakhir dan langkah berikutnya
 
-- **Terakhir:** B4e (layar kecil) di-commit, belum di-push. Sebelumnya B4a (kerangka, bilah atas, buka shift), B4b (daftar barang dan keranjang), B4c (bayar di halaman, panel struk, dialog batal JRPG, F8/Esc), B4d (efek adegan).
-  - Layar kecil (< 768 px): keranjang jadi bilah di dasar panel (judul, jumlah, total, tombol Bayar). Bayar atau F8 membuka lembar bawah berisi keranjang dan pembayaran; Esc atau Tutup menutupnya. Sehabis bayar struk ringkas (nota, kembalian, Cetak) tetap terlihat di bilah.
-  - Kerangka `pages/kasir/index.tsx`; isi panel `components/pos/pos-screen.tsx` (logika jual lama tetap) dengan komponen di `components/hd2d/kasir/`; logika tampilan `components/hd2d/kasir-logic.ts` (dites `kasir.test.ts`); CSS `resources/css/hd2d-kasir.css`.
-  - Efek: `kasir/effects.tsx` mendengar `item.scanned` (kilau di lapak, ikon terbang ke keranjang) dan `sale.completed` (`scene.flash()`, `scene.reactToCheckout()`, 8 koin ke kotak XP, "+10 XP"). DOM + WAAPI, transform/opacity saja, `pointer-events: none`, mati saat gerak dikurangi, selesai < 1,3 detik.
-  - Uji bayar di Playwright memakai respons palsu lewat `page.route` (`.playwright-mcp/b4-mock.js`). **Satu kali mock gagal dan bayar diteruskan ke server:** penjualan nyata #9 `INV-20261202-0001` (Rp 12.500, air mineral botol + biskuit kelapa, shift #2) tercipta di database dev. Belum di-void; menunggu keputusan pemilik. Mock sekarang membatalkan permintaan bila gagal.
-- **Berikutnya:** Playwright tiga ukuran dan semua keadaan, pengukuran (FPS, klik→keranjang, ukuran bundel, kontras, kebocoran WebGL), Pest/Pint/cek lengkap, bagian B4 lengkap di PROGRESS, CREDITS, push.
+- **Terakhir:** Tahap B4 selesai dan di-push ke `origin/feature/hd2d-ui`: B4a–B4e, perbaikan efek (`d237be0`), lalu dokumen ini dan `CREDITS.md`. Rincian di bagian "Tahap HD-2D B4" di bawah.
+  - **Menunggu keputusan pemilik:** penjualan nyata #9 `INV-20261202-0001` (Rp 12.500) di database dev, tercipta saat satu uji bayar lolos dari mock. Belum di-void.
+- **Berikutnya:** menunggu tinjauan pemilik atas B4 (tangkapan layar di `.playwright-mcp/b4/`). Tahap berikutnya belum ditentukan.
 - Bagian ini diperbarui setelah tiap commit kecil (lihat aturan di bawah).
 
 ## Aturan pemilik untuk B4 dan sesudahnya (2 Des 2026)
@@ -18,6 +15,140 @@
   - Efek adegan hanya hiasan tambahan.
 - **Setelah tiap commit kecil (B4a sampai B4e)**, catat keadaan terakhir dan langkah berikutnya di bagian atas berkas ini, agar sesi bisa dilanjutkan bila percakapan dipadatkan.
 - **Pesan batas percobaan login tetap halaman 429.** Jangan diubah ke dialog penjaga toko.
+
+---
+
+## Tahap HD-2D B4: Halaman kasir utama bergaya HD-2D (2–3 Des 2026)
+
+Status: **selesai, di-commit, dan di-push** ke `origin/feature/hd2d-ui`. Hanya lapisan tampilan yang berubah. Action, database, API, dan aturan uang, stok, simpanan, anggota, dan shift tidak disentuh; penjualan, void, anggota, dan shift tetap lewat jalur API yang sudah ada. Tidak ada paket baru, aset baru, atau pemanggilan Higgsfield.
+
+### Yang dibuat
+
+- **B4a `4236bf8`, kerangka dan bilah atas:**
+  - `pages/kasir/index.tsx`: adegan `HdSceneBackdrop` (B2b, tidak diubah) sebagai latar penuh dan panel kerja di kanan. Tanpa WebGL: `latar/konsep-senja.png` di atas gradien.
+  - `kasir/top-bar.tsx`: status shift, nama kasir, jam WITA, serta level dan XP hiasan (10 XP per penjualan shift, dihitung dari `sales_count`, tidak disimpan).
+  - Jam dipindah ke `hooks/use-now.ts`, dipakai bilah atas dan header samping yang lama.
+  - `kasir/open-shift.tsx`: buka shift di panel bila shift belum ada.
+- **B4b `bfbe46f`, daftar barang dan keranjang:**
+  - `kasir/product-list.tsx`: ikon HD-2D bila nama cocok, lalu gambar unggahan, lalu peti. Ada lencana stok; baris stok habis `aria-disabled`.
+  - `kasir/cart.tsx` dengan plus dan minus, serta `kasir/member-field.tsx`.
+  - `HdListRow` mendapat prop `detail` (satuan dan SKU), dan `hd2d.css` mendapat `.hd-baris__detail`.
+- **B4c `821185a`, bayar di halaman:**
+  - Uang diterima, Pas, dan Proses ada di panel yang sama; tidak ada perpindahan ke halaman struk.
+  - `kasir/receipt.tsx`: panel struk (nota, kembalian, Cetak). Kertas cetaknya `pos/receipt-paper.tsx`, juga dipakai `kasir/struk.tsx`.
+  - `kasir/confirm-dialog.tsx`: dialog batal JRPG dengan potret penjaga. Bisa dipakai dengan panah, Enter, dan Esc.
+  - Stok habis memunculkan kalimat merah penjaga.
+  - F8 menuju uang diterima; Esc kembali ke kolom pindai.
+- **B4d `6a56c50`, efek adegan (`kasir/effects.tsx`):**
+  - `item.scanned`: kilau di lapak, lalu ikon barang terbang ke keranjang.
+  - `sale.completed`: `scene.flash()`, `scene.reactToCheckout()`, 8 koin ke kotak XP, dan "+10 XP".
+  - Dibuat dengan DOM + WAAPI, hanya transform dan opacity, `pointer-events: none`, dan selesai < 1,3 detik. Mati saat gerak dikurangi.
+- **B4e `bcdace6`, layar kecil (< 768 px):**
+  - Adegan pendek di atas, dan panel selebar layar.
+  - Keranjang menjadi bilah di dasar (judul, jumlah, total, tombol Bayar).
+  - Bayar atau F8 membuka lembar bawah berisi keranjang dan pembayaran, lalu memfokus uang diterima. Esc atau Tutup menutupnya.
+  - Sehabis bayar, struk ringkas tetap terlihat di bilah.
+- **`d237be0`, efek sesudah cat:**
+  - Efek dimulai sesudah perubahan keranjang tampil di layar.
+  - Efek yang tertunda lebih dari 500 ms dibuang, misalnya bila tab tersembunyi.
+  - Semua efek dibatalkan saat keluar dari halaman.
+- **Hasil transaksi tidak bergantung pada efek:** bayar, stok habis, dan batal selalu tampil di panel atau dialog dan diumumkan lewat `aria-live`.
+- Logika tampilan ada di `components/hd2d/kasir-logic.ts` (dites di `kasir.test.ts`), dan CSS di `resources/css/hd2d-kasir.css`, yang hanya dimuat halaman kasir.
+
+### Jumlah klik dan tombol (pindai atau pilih, tambah, bayar, cetak)
+
+| Alur | Sebelum B4 | Sesudah B4 |
+| --- | --- | --- |
+| Mouse, desktop, tanpa cetak | 4 (barang, Pas, Proses, Transaksi Baru di halaman struk) | **3** (barang, Pas, Proses) |
+| Mouse, desktop, dengan cetak | 5 (+ Cetak) | **4** (+ Cetak) |
+| Mouse, HP 390 px | 4 / 5 | **4 / 5** (+1 tap Bayar untuk membuka lembar, −1 Transaksi Baru) |
+| Papan ketik | pindai + Enter, 18× Tab ke uang diterima, ketik, Enter | **pindai + Enter, F8, ketik + Enter** (tanpa Tab); Ctrl+P mencetak |
+
+Pintasan lama tetap bekerja.
+
+### Pengukuran (Playwright, Intel UHD lewat ANGLE D3D11)
+
+- **FPS di 1366×768:** 27,6 saat diam dan 27,5 saat panel dipakai (klik barang tiap 140 ms). Draw call 118 per bingkai di keduanya; batas loop 30.
+- **Klik → keranjang berubah:** p50 1,6 ms, p90 1,9–2,5 ms. Sebelum B4: 1,4 / 1,9.
+- **Klik → bingkai berikutnya dicat:**
+  - dengan adegan: p50 5,1 ms, p90 7,7 ms;
+  - gerak dikurangi: 2,8–2,9 ms;
+  - sebelum B4: 2,7 / 3,1, di halaman tanpa adegan;
+  - Event Timing: semua klik ≤ 24 ms.
+- **Lepas sumber daya (20× kasir → Riwayat → kasir):**
+  - 42 dari 42 konteks WebGL dilepas, dan tidak ada kanvas tersisa;
+  - heap sesudah GC 11,3 MB, dibanding 8,6 MB saat pertama di Riwayat (+2,7 MB; B3 +1,0).
+- **Bundel (gzip `-9`, muat awal per halaman, dibanding sebelum B4):**
+  - kasir 210,6 → 228,3 KB (+17,7). Potongan kasir 45,0 KB mentah / 15,8 KB gzip; CSS kasir 15,6 / 3,8 KB gzip;
+  - struk +0,74 KB (kertas cetak bersama);
+  - `/hd2d-lab` +0,5 KB, dan halaman lain +0,13–0,31 KB karena potongan bersama dipecah ulang;
+  - three.js tetap hanya lewat `import()`, dan hanya bila WebGL2 ada.
+
+### Kontras dari piksel nyata
+
+Teks dibuat transparan, layar difoto 3×, lalu tiap kotak teks dibandingkan dengan piksel latar terburuk di bawahnya. Alatnya: `.playwright-mcp/b4-kontras.js`; bayar memakai respons palsu. Tidak ada teks aktif di bawah 4,5:1 di ketiga ukuran.
+
+| Teks (terburuk) | 1920×1080 | 1366×768 | 390×844 |
+| --- | --- | --- | --- |
+| Teks contoh kolom (pindai, anggota, uang) | 5,29 | 5,27 | 5,33 |
+| Kalimat merah penjaga (stok habis) | 6,49 | 6,34 | 6,71 |
+| Kalimat krem penjaga (barang ditambah) | 15,30 | 14,94 | 15,82 |
+| Kalimat hijau penjaga (struk) | 10,87 | 10,61 | 11,24 |
+| Opsi dialog batal | 6,87 | 6,87 | 6,87 |
+| Teks lain | ≥ 5,65 | ≥ 5,76 | ≥ 5,65 |
+
+Lencana "Habis" (±2,2) dan keterangan baris stok habis (±2,5) ada di baris nonaktif (`aria-disabled`), yang dikecualikan WCAG.
+
+### Tangkapan layar (`.playwright-mcp/b4/`, tidak di-commit)
+
+- **Tiga ukuran:** `desktop-1920x1080-*`, `laptop-1366x768-*`, `hp-390x844-*`.
+- **Delapan keadaan di tiap ukuran:** `1-kosong`, `2-terisi`, `3-habis` (Keripik stok 0), `4-batal`, `5-bayar-struk`, `6-shift-tutup`, `7-gerak-dikurangi`, `8-tanpa-webgl`.
+- **Tambahan:**
+  - `5a-bayar-efek` (desktop dan laptop);
+  - `2b-terisi-terbuka` dan `5b-bayar-struk-terbuka` (HP, lembar keranjang terbuka).
+
+### Pemeriksaan
+
+- **Pest 627 lulus.** Tidak ada tes PHP baru atau yang diubah, karena server tidak berubah.
+- **Vitest 478 lulus:** 437 lama + 41 baru di `kasir.test.ts`. **Tidak ada tes lama yang diubah.**
+- tsc bersih, Pint lulus, build berhasil, dan format bersih.
+- Lint `resources/js` bersih. Peringatan lint hanya ada di skrip ukur `.playwright-mcp/`, yang tidak di-commit.
+- Semua berkas LF.
+
+### Keputusan yang saya ambil sendiri
+
+- **"Batalkan transaksi" di kasir mengosongkan keranjang yang belum dibayar**, lewat dialog JRPG. Void penjualan yang sudah selesai tetap di Riwayat (admin), lewat jalur lama.
+- **Sehabis bayar tidak pindah ke halaman struk.** Panel struk tampil di tempat, sehingga klik "Transaksi Baru" hilang. Halaman `/kasir/struk/{id}` tetap ada dan memakai kertas cetak yang sama.
+- **Efek koin dan XP dibuat baru sebagai lapisan DOM**, karena belum ada efek seperti itu di demo. Level dan XP hanya hiasan.
+- **Di HP, keranjang menjadi bilah dengan lembar bawah**, agar total selalu terlihat. Bayar/F8 membuka lembar dan langsung memfokus uang diterima.
+- **Komponen kasir lama tidak dihapus** (`product-grid`, `cart-panel`, `cashier-balloon`, `member-picker`), karena menghapus berkas perlu izin. Tidak ada lagi yang memakainya.
+- Tidak ada tombol Efek/Suara dan tidak ada audio.
+
+### Butir terbuka
+
+- **Penjualan nyata #9 `INV-20261202-0001` (Rp 12.500, air mineral botol + biskuit kelapa, shift #2) di database dev.** Penjualan ini tercipta saat satu uji bayar lolos dari mock. Void juga mengubah data, jadi menunggu keputusan pemilik. Mock kini membatalkan permintaan bila gagal; jalan-jalan sesudahnya tidak menambah penjualan (jumlah tetap 7, id terbesar 9).
+- **Heap +2,7 MB setelah 20× keluar-masuk** (B3 +1,0). Konteks WebGL semuanya dilepas; kemungkinan cache riwayat Inertia, belum dipastikan.
+- **Klik → cat 5,1 ms dengan adegan**, dibanding 2,7 sebelum B4. Selisihnya dari kerja render per bingkai, dan masih jauh di bawah satu bingkai.
+- **Di HP ada satu tap tambahan (Bayar)** untuk membuka lembar keranjang. Jumlahnya impas karena "Transaksi Baru" hilang.
+- **Petunjuk pintasan papan ketik disembunyikan di layar pendek**, agar keranjang dan total tetap terlihat.
+- **Lebar 768–1023 px:** lapak di adegan sebagian tertutup panel.
+- **Uji bayar di Playwright memakai respons palsu**, sehingga data tidak berubah. Jalur bayar nyata dicakup tes Pest yang sudah ada.
+- **FPS di perangkat pemilik belum diukur.**
+
+### Aset
+
+Tidak ada aset baru. Halaman kasir memakai:
+
+- ikon `ikon/*.png`;
+- `properti/peti.png` sebagai ikon cadangan;
+- `latar/konsep-senja.png` sebagai latar tanpa WebGL;
+- potret penjaga (zombie) yang sudah ada.
+
+Koin dan kilau digambar dengan CSS. Tidak ada usulan Higgsfield.
+
+### Saran untuk tahap berikutnya
+
+- Halaman berikutnya yang bergaya HD-2D: Sonnet atau Opus, upaya tinggi.
 
 ---
 
