@@ -211,14 +211,43 @@ export default function KasirEffects({ scene, stageRef, xpRef }: Props) {
 
     useEffect(() => {
         const layer = layerRef.current;
+        const frames = new Set<number>();
+        const timers = new Set<number>();
+
+        /**
+         * Efek dimulai sesudah bingkai berikutnya dicat, jadi perubahan
+         * keranjang tampil lebih dulu (klik→cat sama dengan tanpa efek).
+         * Efek yang tertunda lebih dari KASIR_EFFECTS.staleMs (mis. tab
+         * tersembunyi) dibuang.
+         */
+        const afterPaint = (run: () => void) => {
+            const queuedAt = performance.now();
+            const frame = requestAnimationFrame(() => {
+                frames.delete(frame);
+                const timer = window.setTimeout(() => {
+                    timers.delete(timer);
+
+                    if (performance.now() - queuedAt <= KASIR_EFFECTS.staleMs) {
+                        run();
+                    }
+                }, 0);
+                timers.add(timer);
+            });
+            frames.add(frame);
+        };
+
         const offItem = onStoreEvent('item.scanned', (detail) =>
-            onItem(detail.product),
+            afterPaint(() => onItem(detail.product)),
         );
-        const offSale = onStoreEvent('sale.completed', () => onSale());
+        const offSale = onStoreEvent('sale.completed', () =>
+            afterPaint(() => onSale()),
+        );
 
         return () => {
             offItem();
             offSale();
+            frames.forEach((id) => cancelAnimationFrame(id));
+            timers.forEach((id) => window.clearTimeout(id));
             layer?.replaceChildren();
         };
     }, []);

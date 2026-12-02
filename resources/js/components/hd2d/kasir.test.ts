@@ -545,6 +545,14 @@ describe('efek adegan', () => {
         expect(effects).toContain("onStoreEvent('item.scanned'");
         expect(effects).toContain("onStoreEvent('sale.completed'");
     });
+
+    it('efek dimulai sesudah keranjang dicat dan dibatalkan saat keluar', () => {
+        expect(effects).toContain('afterPaint(() => onItem(detail.product))');
+        expect(effects).toContain('afterPaint(() => onSale())');
+        expect(effects).toContain('cancelAnimationFrame');
+        expect(effects).toContain('window.clearTimeout');
+        expect(KASIR_EFFECTS.staleMs).toBeLessThanOrEqual(500);
+    });
 });
 
 describe('layar kecil', () => {

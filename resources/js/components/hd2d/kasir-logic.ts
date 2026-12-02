@@ -481,6 +481,11 @@ export const KASIR_EFFECTS = {
     xpMs: 800,
     /** Batas elemen efek sekaligus; lebih dari ini efek baru dilewati. */
     maxNodes: 40,
+    /**
+     * Efek menunggu satu bingkai dicat dulu; bila tertunda lebih lama dari
+     * ini (tab tersembunyi), efeknya dibuang agar tidak muncul terlambat.
+     */
+    staleMs: 500,
 } as const;
 
 /** Waktu sampai efek terpanjang selesai (ms). */
