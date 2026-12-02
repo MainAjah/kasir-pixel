@@ -2,12 +2,14 @@
 
 ## Keadaan terakhir dan langkah berikutnya
 
-- **Terakhir:** B4a (kerangka tata letak dan bilah atas halaman kasir) di-commit, belum di-push.
-  - `pages/kasir/index.tsx` kini layar penuh: adegan latar (`HdSceneBackdrop` + gambar cadangan), bilah atas (`components/hd2d/kasir/top-bar.tsx`), dialog penjaga kiri bawah, panel kerja kanan (`main.hd-kasir__panel`), buka shift HD-2D (`kasir/open-shift.tsx`).
+- **Terakhir:** B4b (daftar barang dan keranjang HD-2D) di-commit, belum di-push. B4a sebelumnya: kerangka halaman, bilah atas, buka shift.
+  - Kerangka: `pages/kasir/index.tsx` (adegan latar, bilah atas `kasir/top-bar.tsx`, dialog penjaga kiri bawah, panel kanan `main.hd-kasir__panel`).
+  - Isi panel: `components/pos/pos-screen.tsx` (logika jual lama tetap) memakai `kasir/product-list.tsx` (kolom `#scan` combobox, tab kategori, satu baris per satuan) dan `kasir/cart.tsx` (baris, anggota `kasir/member-field.tsx`, total, `#tendered`, nominal cepat, Proses Pembayaran).
+  - Kabar kasir (tambah, habis, tidak ditemukan, gagal bayar) lewat dialog penjaga (`say`), bukan toast. Barcode yang habis di katalog ditanyakan ke server dulu dan tidak ditambah bila tetap habis.
+  - `HdListRow` mendapat prop opsional `detail` (dengan `.hd-baris__detail` di `hd2d.css`).
   - Logika tampilan di `components/hd2d/kasir-logic.ts` (dites `kasir.test.ts`), CSS di `resources/css/hd2d-kasir.css`.
-  - Isi panel masih `PosScreen` lama (grid pixel) sampai B4b.
-  - Ukuran sebelum B4 dan cara ukur ada di catatan sesi; angka akhir masuk bagian B4 di bawah saat selesai.
-- **Berikutnya:** B4b, daftar barang dan keranjang HD-2D di `components/pos/pos-screen.tsx` (logika jual tetap), lalu B4c (bayar, panel struk, dialog batal dan habis), B4d (efek adegan), B4e (layar kecil).
+  - Bayar berhasil masih pindah ke halaman struk seperti dulu sampai B4c.
+- **Berikutnya:** B4c (panel struk di halaman yang sama, kertas cetak tersembunyi, dialog konfirmasi batal bergaya JRPG, F8 ke pembayaran, Esc dari uang ke pindai), lalu B4d (efek adegan), B4e (layar kecil), pengukuran, dan laporan.
 - Bagian ini diperbarui setelah tiap commit kecil (lihat aturan di bawah).
 
 ## Aturan pemilik untuk B4 dan sesudahnya (2 Des 2026)

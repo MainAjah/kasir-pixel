@@ -541,6 +541,15 @@
         white-space: nowrap;
     }
 
+    /* Keterangan kecil di bawah nama (Tahap B4: satuan dan SKU di kasir). */
+    .hd-baris__detail {
+        overflow: hidden;
+        font-size: 0.8125rem;
+        color: var(--hd-krem-redup);
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
     .hd-baris__kanan {
         text-align: right;
     }

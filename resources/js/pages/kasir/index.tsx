@@ -39,7 +39,7 @@ export default function KasirIndex() {
     );
     const pos = data?.data ?? null;
     const [sceneStatus, setSceneStatus] = useState<BackdropStatus>('memuat');
-    const [line] = useState<KasirLine | null>(null);
+    const [line, setLine] = useState<KasirLine | null>(null);
     const xpRef = useRef<HTMLDivElement>(null);
     const sceneFailed = sceneStatus !== 'memuat' && sceneStatus !== 'siap';
     const status = shiftStatus(pos !== null, pos?.shift ?? null);
@@ -86,13 +86,11 @@ export default function KasirIndex() {
             <main className="hd-panel hd-kasir__panel">
                 <HdCorners />
                 {pos?.shift ? (
-                    <div className="hd-kasir__isi">
-                        <PosScreen
-                            shift={pos.shift}
-                            cashier={pos.cashier}
-                            catalog={pos.catalog}
-                        />
-                    </div>
+                    <PosScreen
+                        cashier={pos.cashier}
+                        catalog={pos.catalog}
+                        say={setLine}
+                    />
                 ) : pos ? (
                     <div className="hd-kasir__isi">
                         <KasirOpenShift onOpened={reload} />

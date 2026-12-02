@@ -32,6 +32,8 @@ type RowProps = {
     name: ReactNode;
     /** Nama bergaya RPG: hiasan kecil miring emas, tidak mengubah data. */
     rpgName?: ReactNode;
+    /** Keterangan kecil di bawah nama, mis. satuan dan SKU (Tahap B4). */
+    detail?: ReactNode;
     price: ReactNode;
     stock?: ReactNode;
     /** Stok habis: teks stok merah lembut. */
@@ -59,6 +61,7 @@ export default function HdListRow({
     id,
     name,
     rpgName,
+    detail,
     price,
     stock,
     stockOut = false,
@@ -88,6 +91,9 @@ export default function HdListRow({
                 <span className="hd-baris__nama block">{name}</span>
                 {rpgName && (
                     <span className="hd-baris__rpg block">{rpgName}</span>
+                )}
+                {detail && (
+                    <span className="hd-baris__detail block">{detail}</span>
                 )}
             </span>
             <span className="hd-baris__kanan">
