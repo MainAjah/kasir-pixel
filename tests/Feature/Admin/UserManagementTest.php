@@ -6,6 +6,7 @@ use App\Enums\Role;
 use App\Exceptions\UserException;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /*
@@ -82,6 +83,63 @@ test('admin aktif terakhir tidak bisa dinonaktifkan (tingkat Action)', function 
         ->toThrow(UserException::class, 'Harus tetap ada minimal satu admin aktif.');
 
     expect($this->admin->fresh()->is_active)->toBeTrue();
+});
+
+/** Catat SQL yang dijalankan selama $fn, huruf kecil. */
+function rekamQuery(Closure $fn): array
+{
+    $queries = [];
+    DB::listen(function ($q) use (&$queries) {
+        $queries[] = strtolower($q->sql);
+    });
+    $fn();
+
+    return $queries;
+}
+
+test('nonaktifkan admin: baris admin aktif dikunci sebelum dihitung dan sebelum ditulis', function () {
+    $kedua = pengguna('admin');
+
+    $queries = rekamQuery(fn () => app(SetUserActive::class)->handle($kedua, false, $this->admin));
+
+    $kunci = collect($queries)->search(fn ($sql) => str_contains($sql, 'from `users`')
+        && str_contains($sql, '`is_active` = ?') && str_contains($sql, 'for update'));
+    $tulis = collect($queries)->search(fn ($sql) => str_starts_with($sql, 'update `users`'));
+
+    expect($kunci)->not->toBeFalse()
+        ->and($tulis)->not->toBeFalse()
+        ->and($kunci)->toBeLessThan($tulis)
+        ->and($queries[$kunci])->toContain('order by `users`.`id`');
+});
+
+test('turunkan admin: baris admin aktif dikunci sebelum dihitung dan sebelum peran diganti', function () {
+    $kedua = pengguna('admin');
+
+    $queries = rekamQuery(fn () => app(ChangeUserRole::class)->handle($kedua, Role::Kasir, $this->admin));
+
+    $kunci = collect($queries)->search(fn ($sql) => str_contains($sql, 'from `users`')
+        && str_contains($sql, '`is_active` = ?') && str_contains($sql, 'for update'));
+    $tulis = collect($queries)->search(fn ($sql) => str_starts_with($sql, 'delete from `model_has_roles`'));
+
+    expect($kunci)->not->toBeFalse()
+        ->and($tulis)->not->toBeFalse()
+        ->and($kunci)->toBeLessThan($tulis);
+});
+
+test('dua admin saling menonaktifkan berurutan: yang kedua ditolak, satu admin tetap aktif', function () {
+    // Urutan yang dipaksakan kunci baris: permintaan kedua menunggu yang pertama
+    // selesai, lalu menghitung dari data terbaru. Uji dua koneksi sungguhan
+    // dicatat di PROGRESS.md (Tahap 11E, perbaikan).
+    $kedua = pengguna('admin');
+
+    app(SetUserActive::class)->handle($kedua, false, $this->admin);
+
+    expect(fn () => app(SetUserActive::class)->handle($this->admin, false, $kedua))
+        ->toThrow(UserException::class, 'Harus tetap ada minimal satu admin aktif.')
+        ->and(fn () => app(ChangeUserRole::class)->handle($this->admin, Role::Kasir, $kedua))
+        ->toThrow(UserException::class, 'Harus tetap ada minimal satu admin aktif.');
+
+    expect(User::role('admin')->where('is_active', true)->pluck('id')->all())->toBe([$this->admin->id]);
 });
 
 test('pengguna nonaktif tidak bisa masuk, dan sesinya yang berjalan dikeluarkan', function () {

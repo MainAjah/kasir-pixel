@@ -32,7 +32,7 @@ class ChangeUserRole
         }
 
         DB::transaction(function () use ($user, $role, $actor, $current) {
-            if ($current === Role::Admin->value && $user->is_active && self::activeAdminCount() <= 1) {
+            if ($current === Role::Admin->value && $user->is_active && self::lockActiveAdmins() <= 1) {
                 throw UserException::lastAdmin();
             }
 
@@ -42,11 +42,20 @@ class ChangeUserRole
         });
     }
 
-    /** Jumlah admin yang masih aktif. */
-    public static function activeAdminCount(): int
+    /**
+     * Kunci baris semua admin aktif (urut id, agar dua permintaan tidak saling
+     * menunggu terbalik) lalu kembalikan jumlahnya. Wajib dipanggil di dalam
+     * transaksi: permintaan kedua yang hampir bersamaan menunggu sampai yang
+     * pertama selesai, lalu menghitung dari data terbaru, sehingga dua admin
+     * yang saling menonaktifkan atau menurunkan tidak bisa menyisakan nol admin aktif.
+     */
+    public static function lockActiveAdmins(): int
     {
         return User::role(Role::Admin->value)
             ->where('is_active', true)
+            ->orderBy('users.id')
+            ->lockForUpdate()
+            ->pluck('users.id')
             ->count();
     }
 }

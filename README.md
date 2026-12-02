@@ -105,8 +105,11 @@ npm -v
 
    Lalu ubah bagian database di `.env`. Nilai bawaan `.env.example` masih `_scaffold`.
 
+   **Wajib di setiap lingkungan (lokal, demo, server):** `.env` harus berisi `APP_LOCALE=id`. Tanpa baris ini pesan galat validasi tampil dalam bahasa Inggris, karena bawaan Laravel `en`. `.env.example` sudah berisi `APP_LOCALE=id`, tetapi `.env` lama yang disalin sebelum Tahap 11E perlu diubah sendiri. Tes tidak terpengaruh, karena `phpunit.xml` memaksakan `id`.
+
    ```dotenv
    APP_NAME="Kasir Koperasi"
+   APP_LOCALE=id
    DB_CONNECTION=mysql
    DB_HOST=127.0.0.1
    DB_PORT=3306

@@ -19,7 +19,7 @@
 
 ## Tahap 11E: Pengguna, hak akses, dan penutup Tahap 11 (2 Des 2026)
 
-Status: **selesai dan lulus semua pemeriksaan, menunggu persetujuan pemilik sebelum commit.** Tampilan HD-2D tidak disentuh. Tidak ada paket baru, migration, atau pemanggilan Higgsfield.
+Status: **disetujui, di-commit, dan di-push** (`a1d7a2e` ke `origin/feature/hd2d-ui`). Perbaikan kunci hitungan admin menyusul di commit berikutnya (lihat "Perbaikan" di bawah). Tampilan HD-2D tidak disentuh. Tidak ada paket baru, migration, atau pemanggilan Higgsfield.
 
 - **Cadangan sebelum mulai:** `tmp/cadangan-kasir-20261202-0840-sebelum-11e.sql` (mysqldump `--single-transaction --routines --triggers --databases kasir`).
 
@@ -72,17 +72,35 @@ Status: **selesai dan lulus semua pemeriksaan, menunggu persetujuan pemilik sebe
   - Di panel browser, `window.confirm` tertutup otomatis, jadi untuk uji nonaktifkan konfirmasi dijawab "OK" lewat skrip.
   - Data uji "Uji 11E" (id 5, nonaktif, bendahara) dibiarkan di database `kasir`. Bisa dipulihkan dari cadangan di atas.
 
-### Temuan (belum diperbaiki, perlu persetujuan)
+### Perbaikan sesudah 11E (diminta pemilik, 2 Des 2026)
 
-- **Hitungan admin aktif tanpa kunci.** `SetUserActive` dan `ChangeUserRole` menghitung admin aktif di dalam transaksi, tetapi tanpa `lockForUpdate`. Dua admin yang saling menonaktifkan pada saat yang hampir sama secara teori bisa menyisakan nol admin aktif.
-  - Perbaikan yang mungkin: kunci baris semua admin sebelum menghitung.
-  - Ini sudah ada sejak Tahap 6B, bukan akibat 11E.
+- **Kunci hitungan admin aktif (temuan lama sejak Tahap 6B):**
+  - `ChangeUserRole::lockActiveAdmins()` menggantikan `activeAdminCount()`. Di dalam transaksi, ia mengunci baris semua admin aktif (`lockForUpdate`, urut id) lalu menghitungnya.
+  - Dipakai oleh `SetUserActive` dan `ChangeUserRole`. Aturan bisnis tidak berubah: akun sendiri, peran sendiri, dan minimal satu admin aktif.
+  - Permintaan kedua yang hampir bersamaan menunggu kunci, lalu menghitung dari data terbaru.
+- **Tes Pest baru** (`UserManagementTest`, 12 → 15):
+  - nonaktifkan dan turunkan admin: query `for update` atas admin aktif (urut id) jalan sebelum baris ditulis;
+  - dua admin saling menonaktifkan berurutan: yang kedua ditolak, tepat satu admin tetap aktif.
+- **Uji dua koneksi sungguhan** di database `kasir_test`, bukan `kasir`. Dua admin sementara dibuat lalu dihapus lagi, dan tabel kembali kosong.
+
+| Proses | Waktu | Hasil |
+| --- | ---: | --- |
+| A (X menonaktifkan Y): ambil kunci 2 baris admin aktif, tahan 3 detik | 0,03 s | – |
+| B (Y menonaktifkan X), mulai 1 detik setelah A | menunggu ±2 s | **Ditolak:** "Harus tetap ada minimal satu admin aktif." |
+| A selesai | 3,04 s | Berhasil, Y nonaktif |
+| Akhir | – | Admin aktif: X saja; log hanya satu `user.deactivated` |
+| Pembanding: query hitung lama tanpa kunci saat A memegang kunci | 0,03 s (tidak menunggu) | Melihat 2 admin aktif, jadi dulu lolos aturan dan bisa menyisakan nol admin |
+
+- **README:** catatan bahwa `.env` di setiap lingkungan wajib berisi `APP_LOCALE=id`.
+- **Pemeriksaan:**
+  - Pest **607 lulus**, 3240 assertion;
+  - Vitest 389 lulus, tsc bersih, Pint lulus, build berhasil;
+  - lint: hanya dua peringatan lama di `docs/`.
 
 ### Saran untuk tahap berikutnya
 
 - **Tahap kecil penyeragaman WITA** (Asia/Makassar) sebelum B4, sesuai keputusan pemilik: Sonnet upaya sedang.
 - Lalu lanjut HD-2D B3–B6.
-- Bila disetujui, perbaikan kunci hitungan admin bisa digabung ke tahap kecil tersendiri, dengan tes.
 
 ---
 

@@ -31,7 +31,7 @@ class SetUserActive
         }
 
         return DB::transaction(function () use ($user, $active, $actor) {
-            if (! $active && $user->hasRole(Role::Admin->value) && ChangeUserRole::activeAdminCount() <= 1) {
+            if (! $active && $user->hasRole(Role::Admin->value) && ChangeUserRole::lockActiveAdmins() <= 1) {
                 throw UserException::lastAdmin();
             }
 
