@@ -356,3 +356,13 @@
         background: linear-gradient(to top, rgb(14 15 36 / 0.2), transparent);
     }
 }
+
+/*
+ * Bilah kemajuan Inertia (Tahap B3b). Warna bilah emas HD-2D dari app.tsx
+ * (HD_COLORS.emas, terlihat di latar gelap); tepi emas gelap 1 px di bawahnya
+ * agar tetap terlihat di latar krem dan putih. Tinggi bilah tidak berubah.
+ * Kontras dites di components/hd2d/progress-bar.test.ts.
+ */
+#nprogress .bar {
+    box-shadow: 0 1px 0 #85672f;
+}

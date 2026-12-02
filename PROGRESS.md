@@ -1,8 +1,25 @@
 # PROGRESS
 
+## Keadaan terakhir dan langkah berikutnya
+
+- **Terakhir:** B3b selesai beserta tambahannya (tepi bilah kemajuan), semuanya di-push ke `origin/feature/hd2d-ui`.
+- **Berikutnya:** B4, kasir utama HD-2D, dikerjakan sebagai commit kecil B4a sampai B4e. Belum dimulai; menunggu perintah pemilik.
+- Bagian ini diperbarui setelah tiap commit kecil (lihat aturan di bawah).
+
+## Aturan pemilik untuk B4 dan sesudahnya (2 Des 2026)
+
+- **Hasil transaksi tidak boleh bergantung pada efek adegan.** Saat `prefers-reduced-motion` aktif, adegan berhenti merender (B3b), jadi kilatan, koin, dan XP tidak tampil.
+  - Konfirmasi pembayaran, stok habis, dan void harus selalu terlihat lewat elemen panel: panel struk, kotak dialog, atau perubahan warna statis.
+  - Semuanya juga diumumkan lewat `aria-live`.
+  - Efek adegan hanya hiasan tambahan.
+- **Setelah tiap commit kecil (B4a sampai B4e)**, catat keadaan terakhir dan langkah berikutnya di bagian atas berkas ini, agar sesi bisa dilanjutkan bila percakapan dipadatkan.
+- **Pesan batas percobaan login tetap halaman 429.** Jangan diubah ke dialog penjaga toko.
+
+---
+
 ## Tahap HD-2D B3b: Tiga perbaikan kecil setelah B3 (2 Des 2026)
 
-Status: **selesai, di-commit, dan di-push** ke `origin/feature/hd2d-ui`. Kode login, desain halaman, dan tes yang sudah ada tidak diubah. Tidak ada paket baru dan tidak ada pemanggilan Higgsfield.
+Status: **selesai, di-commit, dan di-push** ke `origin/feature/hd2d-ui` (`161ac23`, lalu commit tambahan untuk tepi bilah kemajuan). Kode login, desain halaman, dan tes yang sudah ada tidak diubah. Tidak ada paket baru dan tidak ada pemanggilan Higgsfield.
 
 ### 1. Pesan galat auth berbahasa Indonesia
 
@@ -47,25 +64,44 @@ Status: **selesai, di-commit, dan di-push** ke `origin/feature/hd2d-ui`. Kode lo
 - **`app.tsx`:** `progress.color` diganti dari `#4B5563` ke `HD_COLORS.emas` (`#e3c27a`, sama dengan `--hd-emas`; kecocokan TS dan CSS sudah dites di `hd2d.test.ts`). Berlaku untuk semua halaman.
 - **Dicek di halaman non-HD-2D** (`/produk` → `/penerimaan-barang`, permintaan Inertia diperlambat):
   - bilah 2 px dan pendarnya emas (`rgb(227, 194, 122)`);
-  - tata letak tidak berubah (`b3b-progress-produk.png`);
-  - terlihat jelas di atas menu samping cokelat, tetapi samar di atas latar krem halaman (kontras ±1,5:1; abu-abu lama ±7:1).
+  - tata letak tidak berubah (`b3b-progress-produk.png`).
+- **Tambahan (diminta pemilik):** emas saja samar di latar krem (±1,5:1), jadi `app.css` menambah tepi emas gelap 1 px di bawah bilah (`#nprogress .bar { box-shadow: 0 1px 0 #85672f }`).
+  - Tinggi bilah tetap 2 px; tepi digambar di bawahnya.
+  - `#85672f` adalah langkah lebih gelap dari emas dan emas tua HD-2D (rona sama, ±40°). Tidak ada di palet 24 warna; dipakai hanya untuk tepi ini.
+  - `--hd-emas-tua` (`#b8954f`) tidak dipakai karena di latar krem hanya 2,5:1.
+- **Kontras diukur ulang dari piksel nyata** (tangkapan sebelum dan sesaat sesudah klik, permintaan Inertia diperlambat 3 detik, 1280×800). Nilai terburuk per wilayah:
+
+| Halaman (latar di bawah bilah) | Emas vs latar | Tepi vs latar | Yang terlihat |
+| --- | --- | --- | --- |
+| `/produk`, kiri (`#f7f1e3`) | 1,52 | **4,69** | 4,69 |
+| `/produk`, isi (`#fdf8f0`) | 1,62 | **4,99** | 4,99 |
+| `/forgot-password` (`#f7f1e3`) | 1,52 | **4,69** | 4,69 |
+| Beranda, diorama (`#1d1722`) | **9,38** | 3,04 | 9,38 |
+| `/login`, langit senja HD-2D (`#5c3f63`) | **4,03** | 1,32 | 4,03 |
+
+  - Di setiap latar, minimal satu dari dua garis ≥ 4,0:1 (syarat WCAG objek non-teks 3:1).
+  - Beranda siang tidak bisa diukur langsung: diorama mengikuti jam toko WITA, dan saat diukur sedang malam. Latar siang (`langit`, `lampu`, `sorotan`) dicek di tes: tepi ≥ 3,25:1.
+- **Tes baru `components/hd2d/progress-bar.test.ts` (5):**
+  - warna dari `HD_COLORS.emas` di `app.tsx`;
+  - aturan tepi ada dan tidak mengubah tinggi;
+  - tepi ≥ 3:1 di latar terang (krem, sorotan, dinding, lampu, langit, putih);
+  - emas ≥ 3:1 di latar gelap (kayu, tinta, malam, panel HD-2D);
+  - tepi terbedakan dari emas.
+- Tangkapan: `b3b-progress-tepi-krem.png`.
 
 ### Pemeriksaan
 
 - **Pest 627 lulus** (620 + 7 baru). `AuthenticationTest` dan `LoginPageTest` tidak diubah.
-- **Vitest 432 lulus** (419 + 13 baru).
+- **Vitest 437 lulus** (419 + 13 + 5 baru).
 - tsc bersih, Pint lulus, build berhasil, dan format bersih.
 - Lint `resources/js` bersih. Lint seluruh repo hanya menampilkan dua peringatan lama di `docs/referensi-karakter/alat/`.
 - Semua berkas LF.
 
-### Butir terbuka
+### Butir yang sudah diputuskan pemilik
 
-- **Pesan batas percobaan muncul sebagai halaman 429 di modal**, bukan di dialog penjaga toko.
-  - Agar tampil di dialog, limiter `login` di `FortifyServiceProvider` perlu `->response()` yang mengembalikan galat validasi. Itu mengubah kode login, dan `AuthenticationTest` yang mengharapkan 429 ikut berubah.
-  - Perlu izin bila diinginkan.
-- **Bilah emas samar di latar krem** halaman non-HD-2D.
-  - Bila perlu lebih jelas, bisa ditambah garis bawah 1 px `--hd-emas-tua` lewat CSS `#nprogress`. Ini perubahan desain, jadi perlu izin.
-- **Kilatan transaksi (`flash()`) tidak tampil saat gerak dikurangi**, karena loop sudah berhenti. Ini perlu diputuskan di B4: tetap tanpa kilatan, atau satu bingkai diam dengan warna berbeda.
+- **Pesan batas percobaan login tetap halaman 429** di modal Inertia, tidak dipindah ke dialog penjaga toko.
+- **Bilah kemajuan samar di latar krem:** diperbaiki dengan tepi emas gelap 1 px (lihat butir 3).
+- **Kilatan transaksi (`flash()`) tidak tampil saat gerak dikurangi**, dan itu diterima. Di B4, hasil transaksi wajib tampil lewat panel dan `aria-live` (lihat aturan pemilik di atas).
 
 ### Keputusan yang saya ambil sendiri
 
