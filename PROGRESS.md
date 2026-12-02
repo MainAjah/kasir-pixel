@@ -1,5 +1,83 @@
 # PROGRESS
 
+## Tahap HD-2D B3b: Tiga perbaikan kecil setelah B3 (2 Des 2026)
+
+Status: **selesai, di-commit, dan di-push** ke `origin/feature/hd2d-ui`. Kode login, desain halaman, dan tes yang sudah ada tidak diubah. Tidak ada paket baru dan tidak ada pemanggilan Higgsfield.
+
+### 1. Pesan galat auth berbahasa Indonesia
+
+- **`lang/id/auth.php` (baru):** `failed`, `password`, `throttle`. Kuncinya sama persis dengan bawaan Laravel (dites).
+- **`lang/id/passwords.php` (baru):** `reset`, `sent`, `throttled`, `token`, `user`, dipakai lupa dan atur ulang kata sandi.
+- **`lang/id.json` (baru):** teks yang dipanggil Fortify dan laravel/passkeys lewat `__('...')`, yaitu sandi salah, kode 2FA, kode pemulihan, dan delapan pesan passkey. Juga judul halaman 429 `"Too Many Requests"` → "Terlalu banyak percobaan".
+- **`lang/id/validation.php` sudah ada dan lengkap** (137 kunci, sama dengan bawaan Laravel), jadi tidak diubah.
+- **`APP_LOCALE=id`** sudah berlaku di `.env`, `.env.example`, dan `phpunit.xml`; tidak ada yang diubah.
+- **Batas percobaan login, dua jalur:**
+  - Aplikasi ini memakai `fortify.limiters.login = 'login'`, jadi rute login dijaga middleware `throttle:login`. Saat batas tercapai, server mengirim halaman 429 (tampil di modal Inertia), yang judulnya kini berbahasa Indonesia.
+  - `auth.throttle` ("Terlalu banyak percobaan masuk. Coba lagi dalam :seconds detik.") dipakai Fortify bila batas dihitung di pipeline login. Kuncinya diterjemahkan dan dites lewat kode Fortify yang asli.
+- **Tes baru `tests/Feature/Auth/AuthTranslationTest.php` (7):**
+  - locale `id`;
+  - login salah → pesan Indonesia;
+  - halaman 429 `throttle:login` berbahasa Indonesia;
+  - pesan `auth.throttle` dari pipeline Fortify;
+  - lupa kata sandi dengan email tak dikenal;
+  - teks Fortify dan passkey dari `id.json`;
+  - kunci `auth` dan `passwords` lengkap.
+
+### 2. Gerak dikurangi: adegan benar-benar diam
+
+- **`hd2d/scene/render-loop.ts` (baru), `RenderLoop`:**
+  - Saat `prefers-reduced-motion` aktif, loop berjalan sampai satu bingkai penuh benar-benar tergambar (bayangan, pantulan genangan, dan post-processing ikut di bingkai itu), lalu berhenti.
+  - Bingkai yang dilewati karena adegan tidak terlihat tidak dihitung.
+  - Ukuran berubah → tepat satu bingkai lagi, lalu diam. `setSize` mengosongkan kanvas, jadi bingkai ini wajib.
+  - Gerak dikurangi dimatikan → loop berjalan terus lagi; dinyalakan → satu bingkai lagi, lalu berhenti.
+  - `dispose()` dan konteks hilang menghentikan loop untuk selamanya; perubahan ukuran atau gerak sesudahnya diabaikan.
+- **`hd2d-scene.ts`** memakai `RenderLoop` menggantikan pegangan `startLoop` langsung.
+  - Aturan gerak yang lama tetap: tanpa parallax, partikel, kedip, dan napas, dan Greepy duduk. Kamera tetap di posisi dasar.
+  - `getStats()` menambah `loopRunning`.
+- **Tes baru `hd2d/scene/render-loop.test.ts` (13):** gerak normal, gerak dikurangi, perubahan ukuran, gerak dinyalakan dan dimatikan, serta `dispose()`, termasuk dispose dari dalam langkah loop.
+- **Diukur di browser** (`/login`, Playwright, draw call WebGL dihitung):
+  - gerak dikurangi: setelah adegan siap, 2 detik tanpa draw call baru;
+  - jendela 1280 → 1000 px: satu bingkai (137 draw call), lalu diam lagi, dan gambar tetap utuh (`b3b-reduce-1000.png`);
+  - gerak dinyalakan lewat emulasi: loop jalan lagi; dimatikan: berhenti lagi;
+  - pindah ke lupa kata sandi: 2 dari 2 konteks WebGL dilepas, tidak ada kanvas tersisa;
+  - gerak normal: draw call terus bertambah, sama seperti sebelumnya.
+
+### 3. Bilah kemajuan Inertia emas
+
+- **`app.tsx`:** `progress.color` diganti dari `#4B5563` ke `HD_COLORS.emas` (`#e3c27a`, sama dengan `--hd-emas`; kecocokan TS dan CSS sudah dites di `hd2d.test.ts`). Berlaku untuk semua halaman.
+- **Dicek di halaman non-HD-2D** (`/produk` → `/penerimaan-barang`, permintaan Inertia diperlambat):
+  - bilah 2 px dan pendarnya emas (`rgb(227, 194, 122)`);
+  - tata letak tidak berubah (`b3b-progress-produk.png`);
+  - terlihat jelas di atas menu samping cokelat, tetapi samar di atas latar krem halaman (kontras ±1,5:1; abu-abu lama ±7:1).
+
+### Pemeriksaan
+
+- **Pest 627 lulus** (620 + 7 baru). `AuthenticationTest` dan `LoginPageTest` tidak diubah.
+- **Vitest 432 lulus** (419 + 13 baru).
+- tsc bersih, Pint lulus, build berhasil, dan format bersih.
+- Lint `resources/js` bersih. Lint seluruh repo hanya menampilkan dua peringatan lama di `docs/referensi-karakter/alat/`.
+- Semua berkas LF.
+
+### Butir terbuka
+
+- **Pesan batas percobaan muncul sebagai halaman 429 di modal**, bukan di dialog penjaga toko.
+  - Agar tampil di dialog, limiter `login` di `FortifyServiceProvider` perlu `->response()` yang mengembalikan galat validasi. Itu mengubah kode login, dan `AuthenticationTest` yang mengharapkan 429 ikut berubah.
+  - Perlu izin bila diinginkan.
+- **Bilah emas samar di latar krem** halaman non-HD-2D.
+  - Bila perlu lebih jelas, bisa ditambah garis bawah 1 px `--hd-emas-tua` lewat CSS `#nprogress`. Ini perubahan desain, jadi perlu izin.
+- **Kilatan transaksi (`flash()`) tidak tampil saat gerak dikurangi**, karena loop sudah berhenti. Ini perlu diputuskan di B4: tetap tanpa kilatan, atau satu bingkai diam dengan warna berbeda.
+
+### Keputusan yang saya ambil sendiri
+
+- **Bingkai diam juga digambar ulang saat mutu atau post-processing diganti dari lab** (`setQuality`, `setTier`, `setPostSwitches`). Tanpa ini, tombol lab tidak terlihat berpengaruh saat gerak dikurangi. Di halaman login, ini hanya menambah satu bingkai saat adegan dipasang.
+- **`lang/id/pagination.php` tidak ditambahkan:** tidak diminta, dan halaman tabel memakai teks sendiri.
+
+### Saran untuk tahap berikutnya
+
+- B4 (kasir utama HD-2D): Sonnet atau Opus, upaya tinggi.
+
+---
+
 ## Tahap HD-2D B3: Halaman login bergaya HD-2D (2 Des 2026)
 
 Status: **selesai, di-commit, dan di-push** ke `origin/feature/hd2d-ui`. Hanya lapisan tampilan yang berubah. Logika login, validasi, form Inertia, batas percobaan, pengalihan, dan pesan galat server tetap. Tidak ada paket baru, aset baru, atau pemanggilan Higgsfield.
@@ -125,11 +203,11 @@ Status: **selesai, di-commit, dan di-push** ke `origin/feature/hd2d-ui`. Hanya l
 
 ### Butir terbuka
 
-- **Pesan galat server masih berbahasa Inggris** ("These credentials do not match our records."), karena `lang/id/auth.php` belum ada; ini berlaku juga untuk pesan batas percobaan. Menerjemahkannya adalah perubahan sisi server, jadi perlu izin.
+- ~~Pesan galat server masih berbahasa Inggris~~: selesai di B3b (`lang/id/auth.php`, `passwords.php`, `id.json`).
 - **Dua lab admin naik 0,15–0,5 KB gzip** karena pemecahan potongan bersama (lihat Bundle).
-- **Saat gerak dikurangi, adegan statis tetapi tetap digambar ±27 FPS.** Bisa dibekukan (`setFrozen`) untuk menghemat baterai bila disetujui.
+- ~~Saat gerak dikurangi, adegan tetap digambar ±27 FPS~~: selesai di B3b (loop berhenti setelah satu bingkai penuh).
 - **Di HP, potongan adegan sempit:** zombie dan lapak terlihat, tetapi Greepy (di kiri) keluar bingkai.
-- **Bilah kemajuan Inertia masih abu-abu** (`app.tsx`, berlaku global; tidak disentuh).
+- ~~Bilah kemajuan Inertia masih abu-abu~~: emas sejak B3b.
 - **FPS di perangkat pemilik belum diukur** (angka di atas dari Intel UHD lewat Playwright).
 
 ### Saran untuk tahap berikutnya

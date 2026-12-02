@@ -12,7 +12,9 @@
  *   saat tab tersembunyi atau adegan tidak terlihat.
  * - Mutu Ringan: tanpa post-processing dan tanpa bayangan.
  * - prefers-reduced-motion: tanpa parallax, kedip lampu, kunang-kunang,
- *   napas zombie, kelip bintang, dan grain bergerak.
+ *   napas zombie, kelip bintang, dan grain bergerak. Tahap B3b: loop berhenti
+ *   setelah satu bingkai penuh dan menggambar ulang hanya saat ukuran berubah
+ *   (render-loop.ts).
  * - dispose() membuang semua geometri, material, tekstur, target render, dan
  *   konteks WebGL; mengembalikan sisa memori GPU (harus 0).
  *
@@ -45,7 +47,6 @@ import type {
     Texture,
 } from 'three';
 import { startLoop } from '@/diorama/engine/loop';
-import type { LoopHandle } from '@/diorama/engine/loop';
 import { FRAME_COUNT, frameAt } from '@/diorama/sprites/customer-sprite';
 import {
     loadReferences,
@@ -120,6 +121,7 @@ import type { PostSwitches } from './post';
 import { Puddles } from './puddles';
 import { MAX_TIER, QualityLadder, tierSettings } from './quality';
 import type { QualityTier } from './quality';
+import { RenderLoop } from './render-loop';
 import { Weather } from './weather';
 
 export type FallbackReason = 'tidak-didukung' | 'gagal' | 'hilang' | 'lambat';
@@ -160,6 +162,8 @@ export type HD2DStats = {
     ripples: number;
     critter: CritterState | null;
     reducedMotion: boolean;
+    /** Loop render berjalan (false saat gerak dikurangi dan adegan diam). */
+    loopRunning: boolean;
     missingAssets: string[];
 };
 
@@ -213,7 +217,15 @@ export class HD2DScene {
     private readonly pointer = { x: 0, y: 0 };
     private readonly cleanups: (() => void)[] = [];
 
-    private loop: LoopHandle | null = null;
+    /** Loop 30 FPS; saat gerak dikurangi berhenti setelah satu bingkai penuh. */
+    private readonly loop = new RenderLoop(
+        (step) => {
+            this.lastFrameAt = performance.now();
+
+            return startLoop(step);
+        },
+        (dt) => this.frame(dt),
+    );
     private stars: SkyLayer<{
         points: Points;
         material: ShaderMaterial;
@@ -688,7 +700,7 @@ export class HD2DScene {
         const onLost = (event: Event) => {
             event.preventDefault();
             this.lost = true;
-            this.loop?.stop();
+            this.loop.dispose();
             this.options.onFallback?.('hilang');
         };
         this.canvas.addEventListener('webglcontextlost', onLost);
@@ -734,14 +746,15 @@ export class HD2DScene {
             this.motion = motionSettings(matches, this.finePointer);
             // Tetesan, percikan, dan riak ikut mati/hidup.
             this.applyTier();
+            // Gerak dikurangi: satu bingkai penuh lalu diam; dimatikan: jalan lagi.
+            this.loop.setReducedMotion(matches);
         });
         this.watchMedia('(pointer: fine)', (matches) => {
             this.finePointer = matches;
             this.motion = motionSettings(this.reducedMotion, matches);
         });
 
-        this.lastFrameAt = performance.now();
-        this.loop = startLoop((dt) => this.frame(dt));
+        this.loop.enable();
     }
 
     private watchMedia(query: string, apply: (matches: boolean) => void): void {
@@ -785,6 +798,9 @@ export class HD2DScene {
         this.moon?.place(this.camera);
         this.stars?.place(this.camera);
         this.clouds?.place(this.camera);
+
+        // setSize mengosongkan kanvas: adegan diam digambar ulang satu bingkai.
+        this.loop.invalidate();
     }
 
     // ---- Bingkai ----------------------------------------------------------------
@@ -904,6 +920,8 @@ export class HD2DScene {
         });
         this.lastFrameAt = now;
         this.updateGovernor(now / 1000);
+        // Bingkai penuh tergambar (gerak dikurangi: loop berhenti di sini).
+        this.loop.rendered();
     }
 
     /** Greepy: state machine murni (critter.ts) → sprite, bayangan, percikan. */
@@ -1026,6 +1044,7 @@ export class HD2DScene {
         this.ladderLocked = false;
         this.applyTier();
         this.options.onQualityChange?.(this.tier);
+        this.loop.invalidate();
     }
 
     /** Lab: paksa satu tingkat mutu (0…4) untuk melihat tiap langkah turun. */
@@ -1039,6 +1058,7 @@ export class HD2DScene {
         }
 
         this.applyTier();
+        this.loop.invalidate();
     }
 
     /** Tingkat tetesan sehabis hujan: Mati, Ringan (bawaan), Normal. */
@@ -1058,6 +1078,7 @@ export class HD2DScene {
     setPostSwitches(switches: PostSwitches): void {
         this.switches = { ...switches };
         this.post.setSwitches(this.switches);
+        this.loop.invalidate();
     }
 
     /** Hentikan waktu adegan (untuk tangkapan layar dan pembanding). */
@@ -1092,6 +1113,7 @@ export class HD2DScene {
             ripples: this.puddles?.ripples.active(this.time) ?? 0,
             critter: this.critterState,
             reducedMotion: this.reducedMotion,
+            loopRunning: this.loop.running,
             missingAssets: [...this.missing],
         };
     }
@@ -1106,8 +1128,7 @@ export class HD2DScene {
         }
 
         this.disposed = true;
-        this.loop?.stop();
-        this.loop = null;
+        this.loop.dispose();
 
         for (const cleanup of this.cleanups.splice(0)) {
             cleanup();

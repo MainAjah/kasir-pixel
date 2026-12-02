@@ -1,4 +1,5 @@
 import { createInertiaApp } from '@inertiajs/react';
+import { HD_COLORS } from '@/components/hd2d/tokens';
 import StoreEventBridge from '@/components/store-event-bridge';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -34,8 +35,9 @@ void createInertiaApp({
             </TooltipProvider>
         );
     },
+    // Bilah kemajuan antarhalaman: emas tema HD-2D (--hd-emas), untuk semua halaman.
     progress: {
-        color: '#4B5563',
+        color: HD_COLORS.emas,
     },
 });
 
