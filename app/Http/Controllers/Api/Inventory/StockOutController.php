@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Inventory;
 use App\Enums\StockMovementType;
 use App\Http\Controllers\Controller;
 use App\Models\StockMovement;
+use App\Support\StoreTime;
 use Illuminate\Http\JsonResponse;
 
 /**
@@ -35,7 +36,7 @@ class StockOutController extends Controller
             ->paginate(20)
             ->through(fn (StockMovement $m) => [
                 'id' => $m->id,
-                'occurred_at' => $m->occurred_at->timezone(config('app.display_timezone'))->format('Y-m-d H:i:s'),
+                'occurred_at' => StoreTime::iso($m->occurred_at),
                 'type' => $m->type->value,
                 'type_label' => $m->type->label(),
                 'product_id' => $m->product_id,

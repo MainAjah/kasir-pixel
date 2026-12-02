@@ -22,7 +22,7 @@ Tanda:
 | D4 | Stok disimpan sebagai bilangan bulat dalam satuan dasar (pcs, gram, ml). |
 | D5 | Keranjang ada di browser. Baris `sales` baru dibuat saat pembayaran selesai. |
 | D6 | Simpanan dicatat bendahara, terpisah dari laci kasir. |
-| D7 | Waktu disimpan UTC dan ditampilkan dalam `Asia/Jakarta`. |
+| D7 | Waktu disimpan UTC. Tanggal bisnis dan tampilan memakai zona toko WITA, `Asia/Makassar` (sejak Tahap Z; sebelumnya `Asia/Jakarta`). |
 
 **Dibuang untuk versi tugas:** trigger database, kolom gudang, retur setelah shift tutup, penguncian anti-deadlock, `client_uuid`, tes keserentakan, mode offline, QRIS, WhatsApp.
 
@@ -125,7 +125,7 @@ Aturan (ditegakkan di `SaveProduct`):
 
 | Kolom | Tipe | Keterangan |
 | --- | --- | --- |
-| number | string unik | `BM-20261121-0001`, urut per hari (tanggal WIB) |
+| number | string unik | `BM-20261121-0001`, urut per hari (tanggal WITA) |
 | supplier_name | string null | teks bebas |
 | note | text null | |
 | occurred_at | datetime | |
@@ -153,7 +153,7 @@ Saldo awal (`opening`) dan koreksi (`adjustment`) **tidak** punya dokumen kepala
 
 Constraint: `CHECK (qty <> 0)`, `balance_after` unsigned, `reverses_movement_id` unik. Indeks `(product_id, id)`. Hanya `AdjustStock` yang boleh menulis ke tabel ini. FK `sale_item_id` ditambahkan di migration Tahap 3.
 
-Waktu: database menyimpan UTC; tampilan dan input tanggal memakai `config('app.display_timezone')` (`Asia/Jakarta`).
+Waktu: database menyimpan UTC; tampilan dan input tanggal memakai zona toko `config('app.display_timezone')` (`Asia/Makassar`, WITA, sejak Tahap Z) lewat `App\Support\StoreTime`.
 
 | type | Tanda | Sumber |
 | --- | --- | --- |
@@ -334,7 +334,7 @@ Nomor dokumen (`INV-`, `BM-`, `SP-`, `A-`) dibuat dari nomor urut terakhir hari 
 - Penerimaan barang: dokumen bernomor urut, mutasi cocok, gagal seluruhnya bila satu baris bermasalah.
 - Perubahan harga dan isi satuan tercatat di `activity_logs`.
 - Hanya admin yang bisa membuka dan menulis halaman inventaris.
-- Zona waktu: input WIB disimpan UTC dan tampil kembali WIB.
+- Zona waktu: input WITA disimpan UTC dan tampil kembali WITA (sejak Tahap Z; dulu WIB).
 
 **Tahap 3 (kasir)**: sudah ditulis, di `tests/Feature/Pos/` (82 tes pada hasil Pest, 4 berkas). Daftar rencana awal:
 

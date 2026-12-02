@@ -2,20 +2,13 @@ import { usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import { activeLink, menuFor } from '@/components/layout/menu';
 import { SidebarTrigger } from '@/components/ui/sidebar';
+import { formatHeaderJam, formatHeaderTanggal } from '@/lib/format';
 import type { BreadcrumbItem as BreadcrumbItemType } from '@/types';
 
-const DATE = new Intl.DateTimeFormat('id-ID', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-});
-const TIME = new Intl.DateTimeFormat('id-ID', {
-    hour: '2-digit',
-    minute: '2-digit',
-});
-
-/** Tanggal dan jam browser; dimulai setelah halaman aktif supaya sama dengan hasil render server. */
+/**
+ * Saat ini menurut jam browser, diformat dalam zona toko (WITA) lewat
+ * lib/format; dimulai setelah halaman aktif supaya sama dengan hasil render server.
+ */
 function useNow(): Date | null {
     const [now, setNow] = useState<Date | null>(null);
 
@@ -77,8 +70,10 @@ export function AppSidebarHeader({
             >
                 {now ? (
                     <>
-                        <span className="text-sm">{DATE.format(now)}</span>
-                        <span className="text-lg">{TIME.format(now)}</span>
+                        <span className="text-sm">
+                            {formatHeaderTanggal(now)}
+                        </span>
+                        <span className="text-lg">{formatHeaderJam(now)}</span>
                     </>
                 ) : (
                     <span className="text-sm">&nbsp;</span>

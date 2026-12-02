@@ -50,7 +50,7 @@ test('riwayat kasir hanya memuat penjualannya sendiri', function () {
         ->assertJsonPath('data.0.can_void', false);
 });
 
-test('riwayat bisa disaring hari ini, 7 hari, dan bulan ini menurut tanggal WIB', function () {
+test('riwayat bisa disaring hari ini, 7 hari, dan bulan ini menurut tanggal WITA', function () {
     $at = fn (string $waktu) => CarbonImmutable::parse($waktu, config('app.display_timezone'));
     $mie = produkSiapJual(50, 1000);
 
@@ -62,7 +62,7 @@ test('riwayat bisa disaring hari ini, 7 hari, dan bulan ini menurut tanggal WIB'
     jualRiwayat($kasir, $mie->baseUnit, 3, 3000); // bulan ini, lebih dari 7 hari
 
     $this->travelTo($at('2026-11-17 00:30'));
-    jualRiwayat($kasir, $mie->baseUnit, 2, 2000); // hari pertama 7 hari terakhir (WIB)
+    jualRiwayat($kasir, $mie->baseUnit, 2, 2000); // hari pertama 7 hari terakhir (WITA)
 
     $this->travelTo($at('2026-11-23 09:00'));
     jualRiwayat($kasir, $mie->baseUnit, 1, 1000); // hari ini
@@ -80,7 +80,7 @@ test('riwayat bisa disaring hari ini, 7 hari, dan bulan ini menurut tanggal WIB'
 
     $this->getJson('/api/v1/penjualan?periode=hari-ini')
         ->assertJsonPath('period', 'hari-ini')
-        ->assertJsonPath('data.0.created_at', '2026-11-23 09:00:00');
+        ->assertJsonPath('data.0.created_at', '2026-11-23T09:00:00+08:00');
     $this->getJson('/api/v1/penjualan?periode=tahun-lalu')
         ->assertJsonPath('period', 'semua')
         ->assertJsonCount(4, 'data');

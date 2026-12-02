@@ -8,6 +8,7 @@ use App\Enums\SavingsType;
 use App\Exceptions\SavingsException;
 use App\Models\Member;
 use App\Models\SavingsEntry;
+use App\Support\StoreTime;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
@@ -212,7 +213,7 @@ class PostSaving
             throw SavingsException::invalid('Bulan simpanan wajib harus diisi.');
         }
 
-        $tz = config('app.display_timezone');
+        $tz = StoreTime::tz();
         $month = Carbon::parse($period instanceof CarbonInterface ? $period->toDateString() : $period, $tz)->startOfMonth();
 
         if ($month->format('Y-m') < $member->joined_at->format('Y-m')) {
@@ -294,10 +295,10 @@ class PostSaving
         ]);
     }
 
-    /** Nomor SP-yyyymmdd-nnnn: urut per hari (tanggal WIB), dihitung di dalam transaksi. */
+    /** Nomor SP-yyyymmdd-nnnn: urut per hari (tanggal toko WITA, StoreTime), dihitung di dalam transaksi. */
     private function nextNumber(): string
     {
-        $prefix = 'SP-'.now()->timezone(config('app.display_timezone'))->format('Ymd').'-';
+        $prefix = 'SP-'.StoreTime::dateCode().'-';
 
         $last = SavingsEntry::where('number', 'like', $prefix.'%')
             ->orderByDesc('number')

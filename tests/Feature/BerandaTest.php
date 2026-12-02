@@ -29,7 +29,7 @@ test('kartu Hari Ini: jumlah dan banyak penjualan hari ini, tanpa yang dibatalka
     $mie = produkSiapJual(100, 3000);
     $mie->update(['min_stock' => 0]);
 
-    // Kemarin (zona tampilan): tidak dihitung.
+    // Kemarin (zona toko): tidak dihitung.
     $this->travelTo(now(config('app.display_timezone'))->subDay()->setTime(20, 0));
     jualHariIni($kasir, $mie, 5);
     $this->travelBack();
@@ -46,20 +46,19 @@ test('kartu Hari Ini: jumlah dan banyak penjualan hari ini, tanpa yang dibatalka
     ]);
 });
 
-test('hari ini mengikuti zona tampilan, bukan UTC', function () {
+test('hari ini mengikuti zona toko WITA, bukan UTC', function () {
     [$kasir] = kasirDenganShift();
     $mie = produkSiapJual(100, 3000);
 
-    // 23 Nov 00:30 WIB = 22 Nov 17:30 UTC: sudah "hari ini" untuk tanggal 23.
-    $this->travelTo(Carbon::parse('2026-11-23 00:30', 'Asia/Jakarta'));
+    // 23 Nov 00:30 WITA = 22 Nov 16:30 UTC: sudah "hari ini" untuk tanggal 23.
+    $this->travelTo(Carbon::parse('2026-11-23 00:30', 'Asia/Makassar'));
     jualHariIni($kasir, $mie, 1);
 
-    // 22 Nov 23:50 WIB: hari sebelumnya.
-    $this->travelTo(Carbon::parse('2026-11-22 23:50', 'Asia/Jakarta'));
+    // 22 Nov 23:50 WITA: hari sebelumnya.
+    $this->travelTo(Carbon::parse('2026-11-22 23:50', 'Asia/Makassar'));
     jualHariIni($kasir, $mie, 2);
 
-    config(['app.display_timezone' => 'Asia/Jakarta']);
-    $summary = app(TodaySummary::class)->handle(Carbon::parse('2026-11-23 10:00', 'Asia/Jakarta'));
+    $summary = app(TodaySummary::class)->handle(Carbon::parse('2026-11-23 10:00', 'Asia/Makassar'));
 
     expect($summary['sales_count'])->toBe(1)
         ->and($summary['sales_total'])->toBe(3000);

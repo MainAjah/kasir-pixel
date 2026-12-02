@@ -68,10 +68,13 @@ return [
     'timezone' => 'UTC',
 
     /*
-    | Zona waktu tampilan dan input tanggal pengguna. Database tetap menyimpan UTC.
+    | Zona waktu toko (Tahap Z): WITA, Asia/Makassar (UTC+8). Satu sumber untuk
+    | tanggal bisnis (nomor nota/SP/BM, batas hari laporan, tampilan, format
+    | ISO 8601 di API), dibaca lewat App\Support\StoreTime. Database tetap
+    | menyimpan UTC ('timezone' di atas jangan diubah).
     */
 
-    'display_timezone' => env('APP_DISPLAY_TIMEZONE', 'Asia/Jakarta'),
+    'display_timezone' => env('APP_DISPLAY_TIMEZONE', 'Asia/Makassar'),
 
     /*
     |--------------------------------------------------------------------------

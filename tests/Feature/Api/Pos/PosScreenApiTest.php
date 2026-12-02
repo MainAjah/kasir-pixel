@@ -53,14 +53,14 @@ test('kasir dan admin tanpa shift: shift null, katalog kosong, data kasir terisi
 })->with(['kasir', 'admin']);
 
 test('layar kasir membawa shift aktif dengan jumlah penjualan sahnya', function () {
-    $this->travelTo(now()->setDate(2026, 11, 21)->setTime(3, 0)); // 10:00 WIB
+    $this->travelTo(now()->setDate(2026, 11, 21)->setTime(2, 0)); // 10:00 WITA
     [$kasir, $shift] = kasirDenganShift(75000);
 
     $this->actingAs($kasir)->getJson('/api/v1/kasir')
         ->assertOk()
         ->assertJsonPath('data.shift.id', $shift->id)
         ->assertJsonPath('data.shift.opening_cash', 75000)
-        ->assertJsonPath('data.shift.opened_at', '2026-11-21 10:00:00')
+        ->assertJsonPath('data.shift.opened_at', '2026-11-21T10:00:00+08:00')
         ->assertJsonPath('data.shift.sales_count', 0)
         ->assertJsonPath('data.cashier.id', $kasir->id);
 });

@@ -13,6 +13,7 @@ use App\Models\Product;
 use App\Models\ProductUnit;
 use App\Models\Sale;
 use App\Models\User;
+use App\Support\StoreTime;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -132,10 +133,10 @@ class CompleteSale
         Product::whereIn('id', $productIds)->orderBy('id')->lockForUpdate()->get(['id']);
     }
 
-    /** Nomor INV-yyyymmdd-nnnn: urut per hari (tanggal WIB), dihitung di dalam transaksi. */
+    /** Nomor INV-yyyymmdd-nnnn: urut per hari (tanggal toko WITA, StoreTime), dihitung di dalam transaksi. */
     private function nextNumber(): string
     {
-        $prefix = 'INV-'.now()->timezone(config('app.display_timezone'))->format('Ymd').'-';
+        $prefix = 'INV-'.StoreTime::dateCode().'-';
 
         $last = Sale::where('number', 'like', $prefix.'%')
             ->orderByDesc('number')

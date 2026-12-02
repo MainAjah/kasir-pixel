@@ -13,6 +13,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Members\MemberRequest;
 use App\Models\Member;
 use App\Models\SavingsEntry;
+use App\Support\StoreTime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -153,7 +154,7 @@ class MemberController extends Controller
      */
     private function wajibMonths(Member $member): array
     {
-        $tz = config('app.display_timezone');
+        $tz = StoreTime::tz();
         $paid = SavingsEntry::query()
             ->where('member_id', $member->id)
             ->where('savings_type', SavingsType::Wajib)

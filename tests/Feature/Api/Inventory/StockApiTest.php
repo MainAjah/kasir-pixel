@@ -81,8 +81,8 @@ test('penerimaan gagal seluruhnya bila satu baris bermasalah', function () {
         ->and(StockEntry::count())->toBe(0);
 });
 
-test('tanggal terima diisi dalam WIB, disimpan UTC, dan tampil kembali dalam WIB', function () {
-    $this->travelTo(now()->setDate(2026, 11, 21)->setTime(5, 0)); // 12:00 WIB
+test('tanggal terima diisi dalam WITA, disimpan UTC, dan tampil kembali sebagai ISO 8601 +08:00', function () {
+    $this->travelTo(now()->setDate(2026, 11, 21)->setTime(5, 0)); // 13:00 WITA
 
     $product = Product::factory()->create();
 
@@ -92,12 +92,12 @@ test('tanggal terima diisi dalam WIB, disimpan UTC, dan tampil kembali dalam WIB
     ])->assertCreated();
 
     $movement = StockMovement::firstOrFail();
-    expect($movement->occurred_at->utc()->format('Y-m-d H:i'))->toBe('2026-11-21 03:00');
+    expect($movement->occurred_at->utc()->format('Y-m-d H:i'))->toBe('2026-11-21 02:00');
 
     $this->getJson("/api/v1/produk/{$product->id}/mutasi")
-        ->assertJsonPath('movements.data.0.occurred_at', '2026-11-21 10:00:00');
+        ->assertJsonPath('movements.data.0.occurred_at', '2026-11-21T10:00:00+08:00');
     $this->getJson('/api/v1/penerimaan')
-        ->assertJsonPath('data.0.occurred_at', '2026-11-21 10:00:00');
+        ->assertJsonPath('data.0.occurred_at', '2026-11-21T10:00:00+08:00');
 });
 
 test('tanggal terima di masa depan ditolak', function () {

@@ -11,6 +11,7 @@ use App\Http\Requests\Members\ReverseSavingsRequest;
 use App\Http\Requests\Members\SavingsRequest;
 use App\Models\Member;
 use App\Models\SavingsEntry;
+use App\Support\StoreTime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -25,7 +26,6 @@ class SavingsController extends Controller
     /** Riwayat simpanan satu anggota, terbaru di atas, bisa disaring per jenis (`?jenis=`). */
     public function index(Request $request, Member $member): JsonResponse
     {
-        $tz = config('app.display_timezone');
         $type = SavingsType::tryFrom((string) $request->query('jenis', ''));
 
         $entries = SavingsEntry::query()
@@ -38,7 +38,7 @@ class SavingsController extends Controller
             ->through(fn (SavingsEntry $e) => [
                 'id' => $e->id,
                 'number' => $e->number,
-                'occurred_at' => $e->occurred_at->timezone($tz)->format('Y-m-d H:i:s'),
+                'occurred_at' => StoreTime::iso($e->occurred_at),
                 'savings_type' => $e->savings_type->value,
                 'type_label' => $e->savings_type->label(),
                 'entry_type' => $e->entry_type->value,
@@ -106,7 +106,7 @@ class SavingsController extends Controller
             'amount' => $entry->amount,
             'balance_after' => $entry->balance_after,
             'period' => $entry->period ? $entry->period->format('Y-m') : null,
-            'occurred_at' => $entry->occurred_at->timezone(config('app.display_timezone'))->format('Y-m-d H:i:s'),
+            'occurred_at' => StoreTime::iso($entry->occurred_at),
         ];
     }
 }

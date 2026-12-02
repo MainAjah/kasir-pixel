@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Reports;
 
 use App\Support\ReportPeriod;
+use App\Support\StoreTime;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
@@ -11,7 +12,7 @@ use Illuminate\Validation\Rule;
 /**
  * Filter laporan (Tahap 6C): periode dan kasir (khusus laporan penjualan).
  * Hanya admin (dijaga rute). Rentang bebas: "sampai" ≥ "dari", paling panjang
- * 366 hari, dan tidak di masa depan (zona tampilan).
+ * 366 hari, dan tidak di masa depan (zona toko).
  */
 class ReportRequest extends FormRequest
 {
@@ -24,7 +25,7 @@ class ReportRequest extends FormRequest
     public function rules(): array
     {
         $isRange = $this->input('periode') === 'rentang';
-        $today = CarbonImmutable::now(ReportPeriod::tz())->format('Y-m-d');
+        $today = CarbonImmutable::now(StoreTime::tz())->format('Y-m-d');
 
         return [
             'periode' => ['nullable', Rule::in(ReportPeriod::PRESETS)],

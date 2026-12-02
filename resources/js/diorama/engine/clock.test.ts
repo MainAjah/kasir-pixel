@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { timeOfDayAt, timeOverride } from './clock';
 
-const at = (h: number, m = 0) => new Date(2026, 10, 22, h, m);
+// Jam toko WITA (+08:00), tidak bergantung pada zona komputer yang menjalankan tes.
+const at = (h: number, m = 0) =>
+    new Date(
+        `2026-11-22T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00+08:00`,
+    );
 
-describe('waktu diorama dari jam browser', () => {
+describe('waktu diorama dari jam toko (WITA)', () => {
     it.each([
         [0, 0, 'malam'],
         [4, 59, 'malam'],

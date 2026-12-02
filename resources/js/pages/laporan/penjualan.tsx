@@ -13,7 +13,7 @@ import PeriodFilter, {
 import type { ReportFilters } from '@/components/reports/period-filter';
 import { useApi } from '@/hooks/use-api';
 import { pageQuery } from '@/lib/api';
-import { formatNumber, formatRupiah } from '@/lib/format';
+import { formatNumber, formatRupiah, formatWaktu } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 type Report = {
@@ -323,7 +323,7 @@ function SalesReportBody({ report, busy }: { report: Report; busy: boolean }) {
                             >
                                 <td className="p-3 font-mono">{v.number}</td>
                                 <td className="p-3 whitespace-nowrap">
-                                    {v.sold_at}
+                                    {formatWaktu(v.sold_at)}
                                 </td>
                                 <td className="p-3">{v.cashier ?? '-'}</td>
                                 <td className="p-3 text-right">
@@ -334,7 +334,7 @@ function SalesReportBody({ report, busy }: { report: Report; busy: boolean }) {
                                     {v.voided_by ?? '-'}
                                     {v.voided_at && (
                                         <span className="block text-xs text-px-bayangan">
-                                            {v.voided_at}
+                                            {formatWaktu(v.voided_at)}
                                         </span>
                                     )}
                                 </td>

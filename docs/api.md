@@ -6,6 +6,7 @@ REST API untuk perhitungan total, checkout, dan mutasi stok. Layar kasir di apli
 - **Format:** JSON. Kirim header `Accept: application/json` dan, untuk POST, `Content-Type: application/json`.
 - **Uang:** bilangan bulat rupiah, tanpa desimal.
 - **Stok:** satuan dasar (misalnya botol, bungkus). Satu dus berisi 24 berarti 24 satuan dasar.
+- **Waktu (sejak Tahap Z):** ISO 8601 dengan offset zona toko WITA, misalnya `"2026-12-02T00:30:00+08:00"`. Tanggal tanpa jam tetap `Y-m-d`, bulan `Y-m`. Lihat [Zona waktu](#zona-waktu-tahap-z).
 - **Kode:** `routes/api.php` dan `app/Http/Controllers/Api/`. Tesnya ada di `tests/Feature/Api/`.
 
 ## Autentikasi
@@ -308,7 +309,7 @@ Sejak Tahap 11B semua halaman Inventaris di aplikasi (Daftar Barang, form produk
 - **Satu data:** `{ "data": { ... } }`.
 - **Aksi (simpan, ubah, hapus):** `{ "message": "...", "data": { ... } }`. Membuat data baru menjawab `201`.
 - **Galat isian:** `422` dengan `errors` per isian, sama seperti form di aplikasi.
-- **Waktu:** `"2026-11-21 10:00:00"` dalam WIB. Tanggal terima barang masuk juga diisi dalam WIB (`"2026-11-21T10:00"`) dan disimpan dalam UTC.
+- **Waktu:** ISO 8601 dengan offset WITA, misalnya `"2026-11-21T10:00:00+08:00"` (sebelum Tahap Z: `"2026-11-21 10:00:00"` dalam WIB). Tanggal terima barang masuk diisi dalam WITA (`"2026-11-21T10:00"`, tanpa offset) dan disimpan dalam UTC.
 
 **Aturan stok tidak berubah:** barang masuk lewat `ReceiveStock`, saldo awal dan koreksi lewat `AdjustStock`, keduanya menambah baris ledger baru. Stok yang tidak cukup atau aturan ledger yang dilanggar menjawab `422`: galat di `qty` untuk koreksi, di `lines` untuk barang masuk. Seluruh penerimaan batal bila satu baris gagal.
 
@@ -394,7 +395,7 @@ curl -s -X POST $B/koreksi-stok -H "Accept: application/json" -H "Content-Type: 
 
 ## Kasir dan Beranda (Tahap 11C)
 
-Sejak Tahap 11C halaman kasir (layar kasir, tutup shift, hasil shift, riwayat, struk), Beranda, dan tombol simulasi di lab diorama hanya kerangka. Datanya dibaca dan dikirim lewat endpoint di bawah ini, dan rute web lama yang menulis atau menjawab JSON sudah dihapus. Bentuk jawaban sama dengan bagian Inventaris: `{data}`, aksi `{message, data}`, galat isian `422`, dan waktu `Y-m-d H:i:s` dalam WIB.
+Sejak Tahap 11C halaman kasir (layar kasir, tutup shift, hasil shift, riwayat, struk), Beranda, dan tombol simulasi di lab diorama hanya kerangka. Datanya dibaca dan dikirim lewat endpoint di bawah ini, dan rute web lama yang menulis atau menjawab JSON sudah dihapus. Bentuk jawaban sama dengan bagian Inventaris: `{data}`, aksi `{message, data}`, galat isian `422`, dan waktu ISO 8601 dengan offset WITA (`+08:00`).
 
 **Aturan uang tidak berubah.** Buka shift lewat `OpenShift`, tutup lewat `CloseShift`, batal lewat `VoidSale`, dan checkout lewat `CompleteSale`. Bila aturan dilanggar, jawabannya `422` dengan pesan di isian `opening_cash`, `counted_cash`, atau `reason`.
 
@@ -422,7 +423,7 @@ GET  /api/v1/penjualan/{id}
 
 - **Riwayat:** paginator Laravel ditambah `scope` (`kasir` atau `admin`) dan `period`.
   - Kasir melihat penjualannya sendiri; admin melihat penjualan di shift yang masih terbuka.
-  - `periode`: `semua`, `hari-ini`, `7-hari`, atau `bulan-ini`, menurut tanggal WIB. Nilai lain dianggap `semua`.
+  - `periode`: `semua`, `hari-ini`, `7-hari`, atau `bulan-ini`, menurut tanggal WITA. Nilai lain dianggap `semua`.
   - Tiap baris membawa `is_voided`, `void_reason`, dan `can_void`.
 - **Batal:** hanya admin. Alasan wajib, shift penjualan harus masih terbuka, dan stok dibalik lewat ledger. Jawabannya `{"message": "Penjualan INV-... dibatalkan.", "data": {"id", "number", "total"}, "store_event": {"name": "sale.voided", "detail": {"number", "total"}}}`.
   - `store_event` disusun server hanya setelah pembatalan berhasil. Layar yang membatalkan cukup meneruskannya ke diorama.
@@ -446,7 +447,7 @@ POST /api/v1/diorama/simulasi
 
 ## Anggota dan simpanan (Tahap 11D)
 
-Sejak Tahap 11D halaman Anggota (daftar, formulir, buku simpanan) hanya kerangka; datanya dibaca dan ditulis lewat endpoint di bawah ini. Bentuk jawaban sama dengan bagian lain: daftar berupa paginator, satu data `{data}`, aksi `{message, data}` dengan `201` untuk baris baru, dan galat isian `422`. Waktu `Y-m-d H:i:s` dalam zona tampilan; tanggal `Y-m-d`; bulan wajib `Y-m`.
+Sejak Tahap 11D halaman Anggota (daftar, formulir, buku simpanan) hanya kerangka; datanya dibaca dan ditulis lewat endpoint di bawah ini. Bentuk jawaban sama dengan bagian lain: daftar berupa paginator, satu data `{data}`, aksi `{message, data}` dengan `201` untuk baris baru, dan galat isian `422`. Waktu ISO 8601 dengan offset WITA; tanggal `Y-m-d`; bulan wajib `Y-m`.
 
 **Aturan uang tidak berubah.** Semua tulisan simpanan lewat `PostSaving` (ledger hanya-tambah, `balance_after`, baris pembalik) dan `ExitMember`. Tiap aksi berjalan dalam **satu transaksi database** yang mengunci baris anggota lebih dulu, sehingga dua penarikan hampir bersamaan tidak bisa membuat saldo minus. Setor dan tarik juga mencatat log aktivitas `savings.deposited` / `savings.withdrawn` (anggota, jenis, jumlah, nomor SP) di transaksi yang sama.
 
@@ -496,6 +497,21 @@ Sejak Tahap 11E halaman Pengguna dan Hak akses hanya kerangka; datanya lewat end
 | `PUT /hak-akses/pengguna/{id}` `{role}` | Aturan sama dengan ubah pengguna; pesan "Peran X menjadi Label." | `422` di `role` |
 
 **Pesan galat berbahasa Indonesia.** `APP_LOCALE=id` dan berkas `lang/id/validation.php` membuat semua pesan validasi (di semua endpoint, bukan hanya pengguna) berbahasa Indonesia, misalnya `"Nama wajib diisi."`, `"Email sudah dipakai."`, `"Konfirmasi kata sandi tidak cocok."`.
+
+## Zona waktu (Tahap Z)
+
+Toko memakai **WITA (`Asia/Makassar`, UTC+8)** untuk semua tanggal bisnis. Database tetap menyimpan **UTC**.
+
+- **Perubahan format (Tahap Z, 2 Des 2026).** Semua waktu di jawaban API sekarang ISO 8601 dengan offset, misalnya `"2026-12-02T00:30:00+08:00"`. Sebelumnya `"2026-12-01 23:30:00"` tanpa offset dalam WIB. Klien yang membaca waktu sebaiknya memakai pengurai ISO 8601 standar.
+  - Medan yang berubah: `created_at` (penjualan, riwayat, struk), `opened_at`/`closed_at` (shift), `occurred_at` (mutasi stok, barang masuk, stok keluar, simpanan), serta `sold_at`/`voided_at` di daftar penjualan batal pada laporan penjualan (sebelumnya teks `d/m/Y H:i`).
+  - Tidak berubah: tanggal tanpa jam (`joined_at`, `exited_at`, filter dan rincian laporan `from`/`to`/`date`) tetap `Y-m-d`, bulan simpanan wajib tetap `Y-m`. Isi CSV laporan tetap tanggal `Y-m-d` dan jam `H:i` dalam WITA.
+- **Tanggal bisnis dalam WITA:**
+  - tanggal di nomor nota `INV-`, nomor simpanan `SP-`, dan nomor barang masuk `BM-`;
+  - batas hari laporan (`hari-ini`, `7-hari`, `bulan-ini`, `rentang`), riwayat penjualan, dan kartu "Hari Ini" di Beranda;
+  - tanggal bergabung dan keluar anggota, bulan simpanan wajib.
+- **Masukan tanpa offset** (filter `dari`/`sampai`, tanggal terima barang masuk) dibaca sebagai waktu WITA.
+- **Batas hari dalam kueri:** satu hari WITA = 16.00.00 UTC hari sebelumnya sampai 15.59.59 UTC. Contoh: penjualan pukul 00.10 WITA tanggal 2 (16.10 UTC tanggal 1) masuk laporan tanggal 2 dan bernomor `INV-20261202-…`.
+- **Kode:** satu sumber di `App\Support\StoreTime` (membaca `config('app.display_timezone')`, bawaan `Asia/Makassar`). Tesnya `tests/Feature/StoreTimeTest.php`.
 
 ## Demo "30% Hard Problem" dengan Postman
 

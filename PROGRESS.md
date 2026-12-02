@@ -1,8 +1,81 @@
 # PROGRESS
 
+## Tahap Z: Penyeragaman zona waktu ke WITA (2 Des 2026)
+
+Status: **selesai, di-commit, dan di-push** ke `origin/feature/hd2d-ui`. Ini bukan tahap desain: tampilan tidak berubah, hanya perilaku waktu. Logika bisnis lain, aturan harga, dan struktur database tidak disentuh. Tidak ada paket baru, migration, atau pemanggilan Higgsfield.
+
+### Temuan audit (sebelum diubah)
+
+| Berkas | Perilaku sebelumnya | Perilaku sekarang |
+| --- | --- | --- |
+| `config/app.php` `display_timezone` | Bawaan `Asia/Jakarta` (WIB); `.env` tidak mengisinya | Bawaan `Asia/Makassar`; `.env.example` berisi `APP_DISPLAY_TIMEZONE=Asia/Makassar` |
+| `config/app.php` `timezone` | `UTC` (penyimpanan) | Tetap `UTC` |
+| `CompleteSale` (nomor `INV-`), `PostSaving` (nomor `SP-`), `ReceiveStock` (nomor `BM-`) | Tanggal nomor dari WIB; 00.00–00.59 WITA masih tanggal kemarin | Tanggal WITA lewat `StoreTime::dateCode()` |
+| `ReportPeriod` (laporan, riwayat `periode`, kartu Hari Ini, `ReportRequest`) | Batas hari WIB lalu dikonversi ke UTC | Batas hari WITA lalu dikonversi ke UTC |
+| `PostSaving` bulan wajib, `CreateMember`/`ExitMember`, `MemberController` bulan wajib, `MemberFactory`, `DemoDataSeeder` | Tanggal/bulan WIB | Tanggal/bulan WITA |
+| `OpenShift`, `CloseShift`, `VoidSale` | Hanya `now()` (UTC), tanpa batas hari | Tidak perlu diubah |
+| `AdjustStock`, `ReceiveStock` (`occurred_at`) | Disimpan UTC | Tetap UTC |
+| `StockReceiptController`, `StockReceiptRequest` (isian tanggal terima) | Isian dibaca sebagai WIB | Dibaca sebagai WITA |
+| Controller API: `SaleController`, `Pos\PosController`, `Pos\ShiftController`, `StockMovementController`, `Inventory\StockOutController`, `Inventory\StockReceiptController`, `Members\SavingsController` | `Y-m-d H:i:s` tanpa offset, dalam WIB | ISO 8601 `+08:00` lewat `StoreTime::iso()` |
+| `SalesReport` daftar penjualan batal (`sold_at`, `voided_at`) | Teks `d/m/Y H:i` WIB | ISO 8601 `+08:00`; CSV tetap `Y-m-d` dan `H:i` (WITA) |
+| `lib/format.ts` `formatWaktu` | Mengambil angka dari teks, tanpa konversi zona | Mengonversi ISO ber-offset ke WITA; teks tanpa offset dianggap sudah WITA |
+| Jam header (`app-sidebar-header.tsx`) | `Intl` tanpa `timeZone`, jadi jam komputer pengguna | `formatHeaderTanggal`/`formatHeaderJam` dari `lib/format` (WITA) |
+| Siang/senja/malam diorama (`diorama/engine/clock.ts`) | `getHours()` jam komputer | `storeHour()` (WITA) |
+| `pages/laporan/penjualan.tsx` | Menampilkan teks waktu dari server apa adanya | `formatWaktu` |
+| MySQL | Zona sistem (WITA), tetapi semua nilai ditulis eksplisit dari PHP dalam UTC; hanya `failed_jobs.failed_at` memakai `CURRENT_TIMESTAMP` (bukan data bisnis) | Tidak diubah |
+
+- Tidak ada formatter waktu lain di frontend. Header HD-2D memakai `app-sidebar-header.tsx`, dan berkas HD-2D tidak disentuh.
+
+### Data lama (hanya dilaporkan, tidak diubah)
+
+- **Diperiksa di database `kasir`:** baris yang dibuat antara 00.00 dan 00.59 WITA (16.00–16.59 UTC), yaitu satu-satunya jendela di mana tanggal WIB dan WITA berbeda.
+- **Hasil: 0 baris terdampak** di `sales` (6), `sale_voids` (1), `savings_ledger` (25), `stock_entries` (1), `stock_movements` (32), `cash_shifts` (4), `members` (6), dan `activity_logs` (74). Tidak ada nomor nota, SP, atau BM lama yang tanggalnya salah.
+- **Yang berubah hanya tampilan jam data lama.** Sekarang tampil WITA, satu jam lebih lambat dari tampilan WIB dulu; misalnya nota yang dulu tampil 17:11 kini 18:11. Nilai UTC di database tetap sama.
+
+### Yang diubah
+
+- **Satu sumber waktu:** `app/Support/StoreTime.php`, dengan `tz()`, `now()`, `local()`, `storage()`, `iso()`, `date()`, `dateCode()`, `parse()`, dan `dayRangeUtc()`. Semua `config('app.display_timezone')` yang tersebar diganti ke helper ini; `ReportPeriod` ikut memakainya.
+- **Frontend:** `lib/format.ts` berisi `STORE_TIMEZONE`, `storeParts`, `storeHour`, `formatHeaderTanggal`, `formatHeaderJam`, dan `formatWaktu`. Nilai `STORE_TIMEZONE` dijaga sama dengan config oleh tes Pest.
+- **Dokumen:**
+  - `docs/api.md`: bagian "Zona waktu (Tahap Z)", berisi perubahan format dan daftar medan;
+  - `docs/skema.md`: D7 dan catatan waktu;
+  - `README.md`: catatan bahwa timezone aplikasi adalah `Asia/Makassar`.
+
+### Pemeriksaan
+
+- **Pest 615 lulus**, 3295 assertion (607 sebelumnya). Tes baru `tests/Feature/StoreTimeTest.php` (8 kasus) dengan waktu dibekukan:
+  - 15.59 UTC (23.59 WITA), 16.00 UTC (tepat tengah malam WITA), dan 16.30 UTC (00.30 WITA): nomor `INV-` dan `SP-`, tanggal bergabung, laporan harian, dan riwayat "hari ini" mendapat tanggal WITA yang benar. Penyimpanan tetap UTC, dan API mengirim ISO `+08:00`.
+  - Urutan nomor mulai dari 0001 lagi pada 00.00 WITA.
+  - Batas rentang laporan: penjualan 00.10 WITA masuk tanggal itu, 23.59 WITA masuk tanggal sebelumnya; termasuk lewat `GET /laporan/penjualan` dengan rincian per hari dan batas kueri UTC.
+  - Helper `StoreTime` dan kesamaan zona frontend dengan config.
+  - Dengan `APP_DISPLAY_TIMEZONE=Asia/Jakarta`, kedelapan tes itu gagal, jadi tes benar-benar memeriksa zona.
+- **Tes lama yang disesuaikan:**
+  - format ISO di `StockApiTest`, `PosScreenApiTest`, dan `SaleHistoryApiTest`;
+  - `BerandaTest` dan `SalesReportTest` sebelumnya memaksa `Asia/Jakarta`; sekarang memakai WITA.
+- **Vitest 401 lulus.** Baru: `lib/format.test.ts` (konversi Z/`+08:00`/`+07:00`, batas 15.59/16.00/16.30 UTC, header, `storeHour`). `clock.test.ts` sekarang memakai jam ber-offset. Kedua berkas juga lulus dengan `TZ=UTC` dan `TZ=America/New_York`.
+- tsc bersih, Pint lulus, build berhasil, lint hanya dua peringatan lama di `docs/`, tidak ada CRLF.
+- **Browser (admin):**
+  - riwayat penjualan dan laporan tampil sama formatnya (`01/12/2026 18:15`) dari ISO `+08:00`;
+  - header "Rabu, 2 Desember 2026 09.58".
+
+### Sengaja tidak disentuh
+
+- Data lama di database (tidak ada yang terdampak; tidak dimigrasi).
+- `config/app.php` `timezone` tetap `UTC`, dan nilai tersimpan tetap UTC.
+- Struktur database, aturan harga, uang, stok, dan simpanan.
+- Berkas HD-2D, tampilan, dan CSV laporan.
+- Atribut `dateTime` pada `<time>` di header tetap ISO UTC (untuk mesin, tidak terlihat).
+
+### Saran untuk tahap berikutnya
+
+- Lanjut HD-2D B3–B6 (B4 tidak lagi menunggu WITA).
+
+---
+
 ## Keputusan pemilik: zona waktu toko WITA (2 Des 2026)
 
 - **Keputusan:** seluruh aplikasi memakai **WITA (Asia/Makassar, UTC+8)**. Waktu tetap disimpan dalam UTC di database.
+- **Sudah dikerjakan di Tahap Z** (lihat di atas). Catatan di bawah ini adalah kondisi saat 11D.
 - **Belum diubah di 11D.** Penyeragaman dikerjakan sebagai tahap kecil terpisah **sebelum B4**: jam header, format waktu di API, laporan, dan data tampilan.
 - **Kondisi sekarang (dicatat saat 11D):**
   - **Penyimpanan:** UTC (`occurred_at`, `created_at`).

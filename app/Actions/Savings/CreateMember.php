@@ -6,6 +6,7 @@ use App\Actions\Activity\LogActivity;
 use App\Enums\MemberStatus;
 use App\Exceptions\SavingsException;
 use App\Models\Member;
+use App\Support\StoreTime;
 use Illuminate\Support\Facades\DB;
 
 class CreateMember
@@ -26,7 +27,7 @@ class CreateMember
             throw SavingsException::invalid('Nama anggota wajib diisi.');
         }
 
-        $today = now()->timezone(config('app.display_timezone'))->toDateString();
+        $today = StoreTime::date();
         $joinedAt = ($data['joined_at'] ?? null) ?: $today;
 
         if ($joinedAt > $today) {

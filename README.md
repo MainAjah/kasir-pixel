@@ -107,8 +107,11 @@ npm -v
 
    **Wajib di setiap lingkungan (lokal, demo, server):** `.env` harus berisi `APP_LOCALE=id`. Tanpa baris ini pesan galat validasi tampil dalam bahasa Inggris, karena bawaan Laravel `en`. `.env.example` sudah berisi `APP_LOCALE=id`, tetapi `.env` lama yang disalin sebelum Tahap 11E perlu diubah sendiri. Tes tidak terpengaruh, karena `phpunit.xml` memaksakan `id`.
 
+   **Zona waktu:** timezone aplikasi untuk tanggal bisnis adalah **`Asia/Makassar` (WITA, UTC+8)**, lewat `APP_DISPLAY_TIMEZONE` (bawaannya sudah `Asia/Makassar`). Database tetap menyimpan UTC (`config/app.php` `timezone`), jadi itu jangan diubah. Tanggal di nomor nota dan simpanan, batas hari laporan, jam header, dan waktu di REST API (ISO 8601, `+08:00`) semuanya WITA. Rinciannya ada di [docs/api.md](docs/api.md#zona-waktu-tahap-z).
+
    ```dotenv
    APP_NAME="Kasir Koperasi"
+   APP_DISPLAY_TIMEZONE=Asia/Makassar
    APP_LOCALE=id
    DB_CONNECTION=mysql
    DB_HOST=127.0.0.1

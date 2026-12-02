@@ -8,6 +8,7 @@ use App\Models\Product;
 use App\Models\ProductUnit;
 use App\Models\Sale;
 use App\Support\PosProduct;
+use App\Support\StoreTime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -27,7 +28,7 @@ class PosController extends Controller
             'data' => [
                 'shift' => $shift ? [
                     'id' => $shift->id,
-                    'opened_at' => $shift->opened_at->timezone(config('app.display_timezone'))->format('Y-m-d H:i:s'),
+                    'opened_at' => StoreTime::iso($shift->opened_at),
                     'opening_cash' => $shift->opening_cash,
                     'sales_count' => Sale::where('cash_shift_id', $shift->id)->whereDoesntHave('void')->count(),
                 ] : null,

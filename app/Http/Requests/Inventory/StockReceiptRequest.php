@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Inventory;
 
+use App\Support\StoreTime;
 use Carbon\Carbon;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
@@ -22,9 +23,9 @@ class StockReceiptRequest extends FormRequest
             'supplier_id' => ['nullable', 'integer', Rule::exists('suppliers', 'id')->where('is_active', true)->whereNull('deleted_at')],
             'supplier_name' => ['nullable', 'string', 'max:150'],
             'note' => ['nullable', 'string', 'max:500'],
-            // Diisi dalam WIB (zona tampilan), jadi dibandingkan dengan "sekarang" di zona yang sama.
+            // Diisi dalam WITA (zona toko), jadi dibandingkan dengan "sekarang" di zona yang sama.
             'occurred_at' => ['nullable', 'date', function (string $attribute, mixed $value, Closure $fail) {
-                if (Carbon::parse($value, config('app.display_timezone'))->isFuture()) {
+                if (Carbon::parse($value, StoreTime::tz())->isFuture()) {
                     $fail('Tanggal terima tidak boleh di masa depan.');
                 }
             }],

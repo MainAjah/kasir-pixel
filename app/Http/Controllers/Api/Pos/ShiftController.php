@@ -12,7 +12,7 @@ use App\Http\Requests\Pos\OpenShiftRequest;
 use App\Models\CashShift;
 use App\Models\Payment;
 use App\Models\Sale;
-use Carbon\Carbon;
+use App\Support\StoreTime;
 use DateTimeInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -117,6 +117,6 @@ class ShiftController extends Controller
 
     private function time(DateTimeInterface $at): string
     {
-        return Carbon::instance($at)->timezone(config('app.display_timezone'))->format('Y-m-d H:i:s');
+        return StoreTime::iso($at);
     }
 }

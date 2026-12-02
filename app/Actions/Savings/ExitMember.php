@@ -7,6 +7,7 @@ use App\Enums\MemberStatus;
 use App\Enums\SavingsType;
 use App\Exceptions\SavingsException;
 use App\Models\Member;
+use App\Support\StoreTime;
 use Illuminate\Support\Facades\DB;
 
 class ExitMember
@@ -43,7 +44,7 @@ class ExitMember
 
             $locked->update([
                 'status' => MemberStatus::Exited,
-                'exited_at' => now()->timezone(config('app.display_timezone'))->toDateString(),
+                'exited_at' => StoreTime::date(),
             ]);
 
             $this->logActivity->handle('member.exited', $locked, [

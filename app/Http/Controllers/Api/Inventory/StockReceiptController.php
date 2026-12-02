@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Inventory\StockReceiptRequest;
 use App\Models\StockEntry;
 use App\Models\StockMovement;
+use App\Support\StoreTime;
 use Carbon\Carbon;
 use DateTimeInterface;
 use Illuminate\Http\JsonResponse;
@@ -16,7 +17,7 @@ use Illuminate\Validation\ValidationException;
 /**
  * Barang masuk (penerimaan barang) lewat REST API (Tahap 11B, admin). Stok tetap
  * hanya lewat ReceiveStock → AdjustStock (ledger hanya-tambah). Waktu tampil dan
- * diisi dalam zona tampilan (WIB), disimpan dalam UTC.
+ * diisi dalam zona toko (WITA), disimpan dalam UTC.
  */
 class StockReceiptController extends Controller
 {
@@ -98,7 +99,7 @@ class StockReceiptController extends Controller
                 $data['lines'],
                 $data['supplier_name'] ?? null,
                 $data['note'] ?? null,
-                isset($data['occurred_at']) ? Carbon::parse($data['occurred_at'], config('app.display_timezone')) : null,
+                isset($data['occurred_at']) ? Carbon::parse($data['occurred_at'], StoreTime::tz()) : null,
                 isset($data['supplier_id']) ? (int) $data['supplier_id'] : null,
             );
         } catch (StockException $e) {
@@ -114,6 +115,6 @@ class StockReceiptController extends Controller
 
     private function time(DateTimeInterface $at): string
     {
-        return Carbon::instance($at)->timezone(config('app.display_timezone'))->format('Y-m-d H:i:s');
+        return StoreTime::iso($at);
     }
 }

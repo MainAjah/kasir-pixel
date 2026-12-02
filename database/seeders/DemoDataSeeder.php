@@ -15,6 +15,7 @@ use App\Models\Category;
 use App\Models\Member;
 use App\Models\Product;
 use App\Models\User;
+use App\Support\StoreTime;
 use Illuminate\Database\Seeder;
 use Illuminate\Http\File;
 use RuntimeException;
@@ -151,7 +152,7 @@ class DemoDataSeeder extends Seeder
     {
         $create = app(CreateMember::class);
         $post = app(PostSaving::class);
-        $tz = config('app.display_timezone');
+        $tz = StoreTime::tz();
         $pokok = (int) config('koperasi.savings.pokok');
         $wajib = (int) config('koperasi.savings.wajib');
 

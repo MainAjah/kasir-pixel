@@ -13,6 +13,7 @@ use App\Http\Requests\Pos\CompleteSaleRequest;
 use App\Http\Requests\Pos\VoidSaleRequest;
 use App\Models\Sale;
 use App\Support\ReportPeriod;
+use App\Support\StoreTime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -29,7 +30,7 @@ use Illuminate\Validation\ValidationException;
  */
 class SaleController extends Controller
 {
-    /** Tab periode di riwayat (Tahap 5E-1); selain "semua" memakai ReportPeriod (zona tampilan). */
+    /** Tab periode di riwayat (Tahap 5E-1); selain "semua" memakai ReportPeriod (zona toko). */
     private const PERIODS = ['semua', 'hari-ini', '7-hari', 'bulan-ini'];
 
     /**
@@ -41,7 +42,6 @@ class SaleController extends Controller
     {
         $user = $request->user();
         $isAdmin = $user->hasRole(Role::Admin->value);
-        $tz = config('app.display_timezone');
         $period = in_array($request->query('periode'), self::PERIODS, true) ? $request->query('periode') : 'semua';
 
         $sales = Sale::query()
@@ -58,7 +58,7 @@ class SaleController extends Controller
             ->through(fn (Sale $s) => [
                 'id' => $s->id,
                 'number' => $s->number,
-                'created_at' => $s->created_at->timezone($tz)->format('Y-m-d H:i:s'),
+                'created_at' => StoreTime::iso($s->created_at),
                 'total' => $s->total,
                 'items_count' => $s->items_count,
                 'cashier' => $s->cashier?->name,
@@ -150,7 +150,7 @@ class SaleController extends Controller
         return [
             'id' => $sale->id,
             'number' => $sale->number,
-            'created_at' => $sale->created_at->timezone(config('app.display_timezone'))->format('Y-m-d H:i:s'),
+            'created_at' => StoreTime::iso($sale->created_at),
             'cashier' => $sale->cashier?->name,
             'total' => $sale->total,
             'tendered' => $payment?->tendered,
