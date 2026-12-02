@@ -1,13 +1,18 @@
-import { Head, router } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
 import { useState } from 'react';
+import { toast } from 'sonner';
 import AccessController from '@/actions/App/Http/Controllers/Admin/AccessController';
+import ApiAccessController from '@/actions/App/Http/Controllers/Api/Admin/AccessController';
 import PixelTable, {
     ActiveBadge,
     ROLE_LABELS,
     RoleBadge,
 } from '@/components/admin/pixel-table';
 import NativeSelect from '@/components/native-select';
+import { ApiErrorPanel, ApiLoading } from '@/components/api-status';
 import { PRIMARY_BUTTON, ROW, TBODY, THEAD } from '@/components/pixel/styles';
+import { useApi } from '@/hooks/use-api';
+import { ApiError, apiSend } from '@/lib/api';
 
 type RoleCard = {
     value: string;
@@ -27,7 +32,13 @@ type UserRow = {
     is_self: boolean;
 };
 
-function RoleSelect({ user }: { user: UserRow }) {
+function RoleSelect({
+    user,
+    onChanged,
+}: {
+    user: UserRow;
+    onChanged: () => void;
+}) {
     const [role, setRole] = useState(user.role ?? '');
     const [saving, setSaving] = useState(false);
     const changed = role !== (user.role ?? '');
@@ -51,24 +62,30 @@ function RoleSelect({ user }: { user: UserRow }) {
                 type="button"
                 className={`${PRIMARY_BUTTON} h-8 px-3 text-sm`}
                 disabled={!changed || saving || user.is_self}
-                onClick={() =>
-                    router.put(
-                        AccessController.update.url(user.id),
-                        { role },
-                        {
-                            preserveScroll: true,
-                            onStart: () => setSaving(true),
-                            onFinish: () => setSaving(false),
-                            // Ditolak server: kembalikan pilihan ke peran semula.
-                            onSuccess: (page) => {
-                                const fresh = (
-                                    page.props.users as UserRow[]
-                                ).find((u) => u.id === user.id);
-                                setRole(fresh?.role ?? '');
-                            },
-                        },
-                    )
-                }
+                onClick={async () => {
+                    // Tahap 11E: PUT /api/v1/hak-akses/pengguna/{id} (ChangeUserRole).
+                    setSaving(true);
+
+                    try {
+                        const body = await apiSend<{ message: string }>(
+                            'PUT',
+                            ApiAccessController.update.url(user.id),
+                            { role },
+                        );
+                        toast.success(body.message);
+                        onChanged();
+                    } catch (e) {
+                        // Ditolak server: kembalikan pilihan ke peran semula.
+                        toast.error(
+                            e instanceof ApiError
+                                ? (e.errors.role ?? e.message)
+                                : 'Gagal mengganti peran.',
+                        );
+                        setRole(user.role ?? '');
+                    } finally {
+                        setSaving(false);
+                    }
+                }}
             >
                 Simpan
             </button>
@@ -78,16 +95,40 @@ function RoleSelect({ user }: { user: UserRow }) {
 
 /**
  * Hak akses (Tahap 6B, admin): peran yang ada, peta apa yang bisa dibuka tiap
- * peran (hanya baca, dari kode), dan mengganti peran pengguna.
+ * peran (hanya baca, dari kode), dan mengganti peran pengguna. Sejak Tahap 11E
+ * halaman ini kerangka: datanya dari `GET /api/v1/hak-akses`.
  */
-export default function HakAksesIndex({
+export default function HakAksesIndex() {
+    const { data, error, reload } = useApi<{
+        data: { roles: RoleCard[]; rows: AccessRow[]; users: UserRow[] };
+    }>(ApiAccessController.index.url());
+
+    if (!data) {
+        return (
+            <div className="p-4">
+                <Head title="Hak akses" />
+                {error ? (
+                    <ApiErrorPanel error={error} onRetry={reload} />
+                ) : (
+                    <ApiLoading label="Memuat hak akses" />
+                )}
+            </div>
+        );
+    }
+
+    return <HakAksesBody {...data.data} onChanged={reload} />;
+}
+
+function HakAksesBody({
     roles,
     rows,
     users,
+    onChanged,
 }: {
     roles: RoleCard[];
     rows: AccessRow[];
     users: UserRow[];
+    onChanged: () => void;
 }) {
     return (
         <>
@@ -204,6 +245,7 @@ export default function HakAksesIndex({
                                         <RoleSelect
                                             key={`${u.id}-${u.role}`}
                                             user={u}
+                                            onChanged={onChanged}
                                         />
                                     </td>
                                 </tr>

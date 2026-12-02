@@ -62,6 +62,9 @@ Ini jawaban atas "30% Hard Problem" di soal: kasir checkout 5 barang, barang ke-
 
   Checkout yang gagal karena stok dijawab **409** dengan `rolled_back: true` dan `failed_item` (barang mana, tersedia berapa, diminta berapa).
 - **Layar kasir memakai API yang sama.** Tombol Proses Pembayaran memanggil `POST /api/v1/penjualan` dengan cookie sesi kasir (Sanctum stateful). Klien lain seperti Postman memakai token Bearer. Bila gagal, baris barang yang membatalkan transaksi ditandai merah dan keranjang tetap utuh.
+- **Semua data lewat REST API (Tahap 11).** Halaman Inertia hanya kerangka: data dibaca dan ditulis lewat `/api/v1` dengan cookie sesi, dan aturan tetap di Action yang sama.
+  - Rute tulis web yang tersisa hanya login (Fortify) dan Pengaturan (profil, kata sandi).
+  - Galat validasi dijawab `422` dengan pesan berbahasa Indonesia (`lang/id/validation.php`).
 - **Satu sumber harga.** `App\Actions\Pos\PriceCart` dipakai oleh endpoint hitung dan oleh checkout, jadi angka "hitung" dan "bayar" pasti sama.
 
 ## 4. Harga selalu dari server
@@ -83,6 +86,7 @@ Ini jawaban atas "30% Hard Problem" di soal: kasir checkout 5 barang, barang ke-
   - REST API memakai `auth:sanctum` ditambah middleware peran yang sama (`routes/api.php`);
   - Gate untuk pos di Beranda.
 - **Pengguna nonaktif** tidak bisa masuk, dan sesinya diputus bila sedang berjalan.
+- **Admin tidak bisa mengunci diri sendiri.** Peran sendiri tidak bisa diubah, akun sendiri tidak bisa dinonaktifkan, dan harus selalu ada minimal satu admin aktif (`ChangeUserRole`, `SetUserActive`). Hitungan admin aktif belum dikunci, jadi dua admin yang saling menonaktifkan pada detik yang sama secara teori bisa menyisakan nol admin.
 - **Halaman Hak akses** menampilkan peta dari `App\Support\AccessMap`. Tes Pest memastikan peta itu sama dengan penjaga sebenarnya: peran yang tercantum bisa membuka, dan peran lain mendapat 403.
 
 ## 7. Diorama

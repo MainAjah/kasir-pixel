@@ -1,11 +1,15 @@
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import UserController from '@/actions/App/Http/Controllers/Admin/UserController';
+import ApiUserController from '@/actions/App/Http/Controllers/Api/Admin/UserController';
+import { ApiErrorPanel, ApiLoading } from '@/components/api-status';
 import InputError from '@/components/input-error';
 import NativeSelect from '@/components/native-select';
 import PixelPanel from '@/components/pixel/pixel-panel';
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/pixel/styles';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useApi } from '@/hooks/use-api';
+import { useApiForm } from '@/hooks/use-api-form';
 
 type UserData = {
     id: number;
@@ -17,15 +21,49 @@ type UserData = {
 
 type RoleOption = { value: string; label: string };
 
-/** Tambah atau ubah pengguna (Tahap 6B, admin). */
-export default function PenggunaForm({
+/**
+ * Tambah atau ubah pengguna (Tahap 6B, admin). Sejak Tahap 11E isi lama dan pilihan
+ * peran dari REST API (`/api/v1/pengguna`), simpan lewat `POST`/`PUT`.
+ */
+export default function PenggunaForm({ userId }: { userId: number | null }) {
+    const { data, error, reload } = useApi<{
+        data?: UserData;
+        roles: RoleOption[];
+    }>(
+        userId
+            ? ApiUserController.show.url(userId)
+            : ApiUserController.index.url(),
+    );
+
+    if (!data) {
+        return (
+            <div className="max-w-xl p-4">
+                <Head title={userId ? 'Ubah pengguna' : 'Tambah pengguna'} />
+                {error ? (
+                    <ApiErrorPanel error={error} onRetry={reload} />
+                ) : (
+                    <ApiLoading label="Memuat formulir pengguna" />
+                )}
+            </div>
+        );
+    }
+
+    return (
+        <PenggunaFormBody
+            user={userId ? (data.data ?? null) : null}
+            roles={data.roles}
+        />
+    );
+}
+
+function PenggunaFormBody({
     user,
     roles,
 }: {
     user: UserData | null;
     roles: RoleOption[];
 }) {
-    const form = useForm({
+    const form = useApiForm({
         name: user?.name ?? '',
         email: user?.email ?? '',
         role: user?.role ?? 'kasir',
@@ -42,10 +80,15 @@ export default function PenggunaForm({
                     className="pixel-form"
                     onSubmit={(e) => {
                         e.preventDefault();
-                        form.submit(
+                        void form.submit(
+                            user ? 'PUT' : 'POST',
                             user
-                                ? UserController.update(user.id)
-                                : UserController.store(),
+                                ? ApiUserController.update.url(user.id)
+                                : ApiUserController.store.url(),
+                            {
+                                onSuccess: () =>
+                                    router.visit(UserController.index.url()),
+                            },
                         );
                     }}
                 >

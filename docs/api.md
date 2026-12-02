@@ -87,6 +87,12 @@ Jawaban `200` `{"message": "Token dicabut."}`. Setelah itu token tidak berlaku l
 | `GET`, `POST` | `/anggota/{id}/simpanan` | admin, bendahara | Riwayat simpanan; setor atau tarik |
 | `POST` | `/simpanan/{id}/balik` | admin, bendahara | Pembalikan satu baris simpanan |
 | `POST` | `/anggota/{id}/keluar` | admin, bendahara | Anggota keluar: seluruh saldo ditarik |
+| `GET` | `/laporan/penjualan`, `/laporan/penjualan.csv` | admin | Laporan penjualan (JSON atau CSV) per periode dan kasir (Tahap 11A) |
+| `GET` | `/laporan/inventaris`, `/laporan/inventaris.csv` | admin | Laporan inventaris (JSON atau CSV) per periode |
+| `GET`, `POST` | `/pengguna`, `/pengguna/{id}` (+ `PUT`) | admin | Daftar, tambah, detail, ubah pengguna (Tahap 11E) |
+| `POST` | `/pengguna/{id}/nonaktifkan`, `/pengguna/{id}/aktifkan` | admin | Aktif/nonaktif pengguna |
+| `GET` | `/hak-akses` | admin | Kartu peran, peta akses, daftar pengguna |
+| `PUT` | `/hak-akses/pengguna/{id}` | admin | Ganti peran satu pengguna |
 
 Bendahara tidak punya akses ke endpoint kasir dan stok (`403`), sama seperti di aplikasi. Bendahara hanya bisa membaca Beranda serta mengelola anggota dan simpanan. Kasir tidak punya akses ke endpoint anggota (`403`), kecuali pencarian anggota di layar kasir.
 
@@ -461,6 +467,36 @@ Contoh setor dengan token bendahara:
 curl -s -X POST $B/anggota/6/simpanan -H "Accept: application/json" -H "Content-Type: application/json"   -H "Authorization: Bearer $TOKEN" -d '{"savings_type":"sukarela","kind":"deposit","amount":50000}'
 ```
 
+## Laporan (Tahap 11A)
+
+Hanya membaca, khusus admin. Filter sama untuk JSON dan CSV, divalidasi `ReportRequest` (galat `422` di isian):
+
+| Filter | Isi |
+| --- | --- |
+| `periode` | `hari-ini` (bawaan), `7-hari`, `bulan-ini`, atau `rentang` |
+| `dari`, `sampai` | Wajib bila `periode=rentang`, format `Y-m-d`. `sampai` ≥ `dari`, keduanya tidak di masa depan, paling panjang 366 hari |
+| `kasir` | Id pengguna (hanya laporan penjualan); kosong = semua kasir |
+
+- `GET /laporan/penjualan` → `{data: {filters, cashiers, report}}`. Laporan memuat ringkasan, per hari, per kasir, barang terlaris, dan penjualan yang dibatalkan.
+- `GET /laporan/inventaris` → `{data: {filters, report}}`.
+- `GET /laporan/penjualan.csv` dan `/laporan/inventaris.csv` → berkas CSV `laporan-penjualan-YYYYMMDD-YYYYMMDD.csv` (atau `laporan-inventaris-…`).
+
+## Pengguna dan hak akses (Tahap 11E)
+
+Sejak Tahap 11E halaman Pengguna dan Hak akses hanya kerangka; datanya lewat endpoint di bawah ini, khusus admin (kasir dan bendahara `403`, tamu `401`). Aturan tetap di `SaveUser`, `ChangeUserRole`, dan `SetUserActive`, dan tiap perubahan dicatat di log aktivitas (`user.created`, `user.updated`, `user.role_changed`, `user.deactivated`, `user.activated`). Pengguna tidak pernah dihapus, hanya dinonaktifkan.
+
+| Endpoint | Aturan | Galat |
+| --- | --- | --- |
+| `GET /pengguna?page=` | Paginator berisi `id, name, email, role, role_label, is_active, is_self`, ditambah `roles` (pilihan peran) | – |
+| `GET /pengguna/{id}` | `{data, roles}` untuk formulir ubah | `404` |
+| `POST /pengguna` `{name, email, role, password, password_confirmation}` | Email unik, kata sandi minimal 8 karakter, peran harus salah satu dari tiga peran yang ada (peran baru tidak pernah dibuat). Kata sandi tidak pernah ikut di jawaban | `422` per isian |
+| `PUT /pengguna/{id}` `{name, email, role, password?}` | Kata sandi kosong berarti tidak diganti. Peran sendiri tidak bisa diubah; admin aktif terakhir tidak bisa diturunkan | `422` di isian atau `role` |
+| `POST /pengguna/{id}/nonaktifkan`, `/aktifkan` | Akun sendiri tidak bisa dinonaktifkan; harus tetap ada minimal satu admin aktif. Kasir dengan shift terbuka boleh dinonaktifkan dan shift-nya tetap terbuka | `422` di `is_active` |
+| `GET /hak-akses` | `{data: {roles, rows, users}}`: kartu peran dengan jumlah pengguna aktif, peta akses dari kode (hanya baca), dan daftar pengguna | – |
+| `PUT /hak-akses/pengguna/{id}` `{role}` | Aturan sama dengan ubah pengguna; pesan "Peran X menjadi Label." | `422` di `role` |
+
+**Pesan galat berbahasa Indonesia.** `APP_LOCALE=id` dan berkas `lang/id/validation.php` membuat semua pesan validasi (di semua endpoint, bukan hanya pengguna) berbahasa Indonesia, misalnya `"Nama wajib diisi."`, `"Email sudah dipakai."`, `"Konfirmasi kata sandi tidak cocok."`.
+
 ## Demo "30% Hard Problem" dengan Postman
 
 Skenario soal: kasir checkout beberapa barang; di tengah proses, barang ke-4 ternyata habis karena dibeli lewat jalur lain. Seluruh keranjang harus di-rollback.
@@ -502,5 +538,7 @@ php artisan test tests/Feature/Api
   - inventaris (Tahap 11B, `tests/Feature/Api/Inventory/`): penjaga per peran, Daftar Barang, produk dan gambar, kategori, supplier, barang masuk, penyesuaian stok, dan stok keluar;
   - kasir dan Beranda (Tahap 11C, `tests/Feature/Api/Pos/` dan `DashboardApiTest`): layar kasir, pencarian, shift, riwayat, pembatalan, struk, relai peristiwa, data awal Beranda, polling, dan pos;
   - anggota dan simpanan (Tahap 11D, `tests/Feature/Api/Members/`): penjaga per peran, daftar dan detail, daftarkan dan ubah (atomik), setor, tarik, pembalikan, keluar anggota (termasuk saldo nol dan atomik), log aktivitas, dan urutan kunci untuk penarikan hampir bersamaan;
+  - laporan (Tahap 11A, `tests/Feature/Reports/`): filter, isi, dan CSV;
+  - pengguna dan hak akses (Tahap 11E, `tests/Feature/Api/Admin/`): penjaga di 8 endpoint, tambah, ubah, ganti peran, aktif/nonaktif, akun sendiri, admin terakhir, dan pesan galat berbahasa Indonesia;
   - **skenario soal persis:** 5 barang, barang ke-4 habis dibeli kasir lain di antara hitung dan bayar → `409`, tanpa sisa nota, baris, pembayaran, atau mutasi, dan stok kelima barang tidak berubah.
 - **Yang tidak dites:** deadlock sungguhan (dua koneksi bersamaan) tidak bisa diuji dengan tes Pest satu koneksi. Pencegahannya dijelaskan di [desain.md](desain.md).

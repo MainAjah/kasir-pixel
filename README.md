@@ -170,7 +170,9 @@ Tanpa server Vite, halaman tampil kosong. Sebagai gantinya, bisa juga `npm run b
 
 ## REST API
 
-Alamat dasar `http://localhost:8000/api/v1`, format JSON. Layar kasir sendiri membayar lewat API ini.
+Alamat dasar `http://localhost:8000/api/v1`, format JSON.
+
+Sejak Tahap 11 semua data aplikasi dibaca dan ditulis lewat API ini. Halaman Inertia hanya kerangka yang memanggil API dengan cookie sesi (Sanctum stateful). Rute tulis web yang tersisa hanya login (Fortify) dan Pengaturan (profil, kata sandi). Pesan galat validasi berbahasa Indonesia (`lang/id/validation.php`, `APP_LOCALE=id`).
 
 | Metode | Jalur | Gunanya |
 | --- | --- | --- |
@@ -180,6 +182,11 @@ Alamat dasar `http://localhost:8000/api/v1`, format JSON. Layar kasir sendiri me
 | `POST` | `/penjualan` | Checkout **all-or-nothing**: satu barang gagal berarti seluruh keranjang di-rollback (409) |
 | `GET` | `/penjualan/{id}` | Detail nota |
 | `GET` | `/produk/{id}/mutasi` | Mutasi stok (kartu stok), khusus admin |
+| | `/inventaris/…`, `/kategori`, `/supplier`, `/penerimaan`, `/koreksi-stok` | Inventaris (admin; daftar barang juga kasir) |
+| | `/kasir/…`, `/penjualan`, `/beranda/…` | Shift, riwayat, pembatalan, dan data diorama Beranda |
+| | `/anggota/…`, `/simpanan/…` | Anggota dan simpanan (admin, bendahara) |
+| | `/laporan/…` | Laporan penjualan dan inventaris, JSON atau CSV (admin) |
+| | `/pengguna/…`, `/hak-akses/…` | Kelola pengguna, peran, aktif/nonaktif (admin) |
 
 Contoh singkat dengan curl:
 

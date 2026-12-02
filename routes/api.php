@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Api\Admin\AccessController;
+use App\Http\Controllers\Api\Admin\UserController;
 use App\Http\Controllers\Api\CartController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\Inventory\CategoryController;
@@ -103,6 +105,21 @@ Route::prefix('v1')->name('api.')->group(function () {
         });
 
         Route::middleware('role:admin')->group(function () {
+            // Tahap 11E: kelola pengguna dan hak akses (SaveUser, ChangeUserRole, SetUserActive).
+            Route::get('pengguna', [UserController::class, 'index'])->name('users.index');
+            Route::post('pengguna', [UserController::class, 'store'])->name('users.store');
+            Route::get('pengguna/{user}', [UserController::class, 'show'])
+                ->whereNumber('user')->name('users.show');
+            Route::put('pengguna/{user}', [UserController::class, 'update'])
+                ->whereNumber('user')->name('users.update');
+            Route::post('pengguna/{user}/nonaktifkan', [UserController::class, 'deactivate'])
+                ->whereNumber('user')->name('users.deactivate');
+            Route::post('pengguna/{user}/aktifkan', [UserController::class, 'activate'])
+                ->whereNumber('user')->name('users.activate');
+            Route::get('hak-akses', [AccessController::class, 'index'])->name('access.index');
+            Route::put('hak-akses/pengguna/{user}', [AccessController::class, 'update'])
+                ->whereNumber('user')->name('access.update');
+
             // Tahap 11C: pembatalan hanya admin (docs/skema.md K5), selama shift penjualan masih terbuka.
             Route::post('penjualan/{sale}/batal', [SaleController::class, 'void'])
                 ->whereNumber('sale')

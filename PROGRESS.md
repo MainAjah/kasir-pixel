@@ -17,6 +17,75 @@
   - Log aktivitas (`created_at`, UTC) selalu sama detiknya dengan baris ledger pasangannya.
   - Dampak yang perlu diingat saat penyeragaman: antara pukul 00.00 dan 01.00 WITA, tanggal nomor SP/nota dan batas hari masih memakai tanggal WIB kemarin.
 
+## Tahap 11E: Pengguna, hak akses, dan penutup Tahap 11 (2 Des 2026)
+
+Status: **selesai dan lulus semua pemeriksaan, menunggu persetujuan pemilik sebelum commit.** Tampilan HD-2D tidak disentuh. Tidak ada paket baru, migration, atau pemanggilan Higgsfield.
+
+- **Cadangan sebelum mulai:** `tmp/cadangan-kasir-20261202-0840-sebelum-11e.sql` (mysqldump `--single-transaction --routines --triggers --databases kasir`).
+
+### Yang sudah selesai
+
+- **Endpoint baru `/api/v1`** (khusus admin; `Api\Admin\UserController`, `Api\Admin\AccessController`; dokumentasi di `docs/api.md` bagian "Pengguna dan hak akses (Tahap 11E)"):
+  - `GET`/`POST pengguna`, `GET`/`PUT pengguna/{id}`, `POST pengguna/{id}/nonaktifkan` dan `aktifkan`;
+  - `GET hak-akses`, `PUT hak-akses/pengguna/{id}`.
+  - Aturan tetap di `SaveUser`, `ChangeUserRole`, dan `SetUserActive`. `UserException` dijawab 422 di `role` atau `is_active`.
+  - Tamu 401; kasir dan bendahara 403; id salah 404.
+- **Web:**
+  - 5 rute tulis di `routes/admin.php` dihapus. Yang tersisa hanya GET: `pengguna`, `pengguna/baru`, `pengguna/{id}/ubah`, `hak-akses`, dan dua halaman laporan.
+  - Controller web `Admin\UserController` dan `Admin\AccessController` tetap ada sebagai kerangka halaman. Tidak ada berkas yang dihapus.
+  - **Rute tulis web yang tersisa di seluruh aplikasi** hanya login (Fortify) dan Pengaturan (profil, kata sandi), sesuai keputusan Tahap 11.
+- **Halaman** (tampilan sama): `pages/pengguna/{index,form}.tsx` dan `pages/hak-akses/index.tsx` memakai `useApi`, `useApiForm`, dan `apiSend`. Penolakan server tampil sebagai pesan di daftar pengguna, atau sebagai toast di Hak akses, dengan pilihan peran dikembalikan ke semula.
+- **Pesan galat validasi berbahasa Indonesia:**
+  - `lang/id/validation.php` berisi semua kunci bawaan Laravel dan nama isian umum (nama, kata sandi, peran, jumlah, dan sebagainya).
+  - Berlaku di semua endpoint karena `APP_LOCALE=id`. `.env.example` dan `phpunit.xml` ikut diubah ke `id`, supaya salinan baru dan tes menampilkan bahasa yang sama.
+- **Dokumen:**
+  - `docs/api.md`: tabel endpoint dilengkapi laporan 11A dan pengguna/hak akses 11E, ditambah bagian "Laporan (Tahap 11A)" (filter dan bentuk jawaban), bagian 11E, dan daftar isi tes;
+  - `README.md`: bagian REST API, termasuk ringkasan semua kelompok endpoint dan sisa rute tulis web;
+  - `docs/desain.md`: catatan "semua data lewat REST API" dan aturan admin.
+
+### Pemeriksaan
+
+- **Otomatis:**
+  - Pest **604 lulus**, 3228 assertion (585 sebelum 11E);
+  - Vitest 389 lulus, tsc bersih, Pint lulus, `npm run build` berhasil;
+  - lint: hanya dua peringatan lama di `docs/`;
+  - tidak ada berkas ber-CRLF.
+- **Perbandingan tes:**
+  - `UserManagementTest` 17 → 12 kasus dan `AccessTest` 7 → 4 (kerangka, penjaga halaman, rute lama 404/405, admin terakhir di tingkat Action, login pengguna nonaktif).
+  - Tes baru: `UserApiTest` 23 dan `AccessApiTest` 4.
+  - Ke-18 tes lama yang hilang semuanya punya padanan. Rincian di `tmp/perbandingan-tes-11e.md` (di luar commit).
+- **Browser 1093×614 sebagai admin (database `kasir`):**
+
+| Langkah | Hasil |
+| --- | --- |
+| Formulir tambah pengguna dikirim kosong | 422, tampil "Nama wajib diisi.", "Email wajib diisi.", "Kata sandi wajib diisi." |
+| Tambah "Uji 11E" (kasir) | Masuk daftar, aktif (log #72 `user.created`) |
+| Hak akses: ganti peran Uji 11E ke Bendahara | Toast "Peran Uji 11E menjadi Bendahara." (log #73 `user.role_changed`) |
+| Daftar pengguna: nonaktifkan Uji 11E | Konfirmasi "Nonaktifkan Uji 11E? …", status Nonaktif, toast "Uji 11E dinonaktifkan." (log #74 `user.deactivated`) |
+| Tombol nonaktifkan dan pilihan peran di baris sendiri | Dimatikan di tampilan ("Anda tidak bisa menonaktifkan akun sendiri.") |
+| API dari sesi admin: nonaktifkan akun sendiri | 422 "Anda tidak bisa menonaktifkan akun sendiri." |
+| API dari sesi admin: ubah peran sendiri | 422 "Anda tidak bisa mengubah peran sendiri." |
+| Sesudahnya | Admin tetap admin dan aktif |
+
+  - Admin ini satu-satunya admin aktif, jadi uji di atas juga menolak menonaktifkan atau menurunkan **admin terakhir**.
+  - Aturan "admin terakhir" sendiri (pesan "Harus tetap ada minimal satu admin aktif.") hanya bisa terpicu bila pelakunya bukan admin aktif. Admin aktif selalu menghitung dirinya, dan dirinya sendiri sudah ditolak lebih dulu. Karena itu aturan ini dites di Pest: lewat Action, dan lewat API oleh admin nonaktif dengan middleware sesi aktif dilewati.
+  - Di panel browser, `window.confirm` tertutup otomatis, jadi untuk uji nonaktifkan konfirmasi dijawab "OK" lewat skrip.
+  - Data uji "Uji 11E" (id 5, nonaktif, bendahara) dibiarkan di database `kasir`. Bisa dipulihkan dari cadangan di atas.
+
+### Temuan (belum diperbaiki, perlu persetujuan)
+
+- **Hitungan admin aktif tanpa kunci.** `SetUserActive` dan `ChangeUserRole` menghitung admin aktif di dalam transaksi, tetapi tanpa `lockForUpdate`. Dua admin yang saling menonaktifkan pada saat yang hampir sama secara teori bisa menyisakan nol admin aktif.
+  - Perbaikan yang mungkin: kunci baris semua admin sebelum menghitung.
+  - Ini sudah ada sejak Tahap 6B, bukan akibat 11E.
+
+### Saran untuk tahap berikutnya
+
+- **Tahap kecil penyeragaman WITA** (Asia/Makassar) sebelum B4, sesuai keputusan pemilik: Sonnet upaya sedang.
+- Lalu lanjut HD-2D B3–B6.
+- Bila disetujui, perbaikan kunci hitungan admin bisa digabung ke tahap kecil tersendiri, dengan tes.
+
+---
+
 ## Tahap 11D: Anggota dan simpanan lewat REST API (2 Des 2026)
 
 Status: **disetujui pemilik (2 Des 2026), di-commit di atas `11985fb`, lalu di-push ke `origin/feature/hd2d-ui`.** Tampilan HD-2D tidak disentuh. Tidak ada paket baru, migration, atau pemanggilan Higgsfield.
