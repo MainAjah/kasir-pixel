@@ -2,11 +2,12 @@
 
 ## Keadaan terakhir dan langkah berikutnya
 
-- **Terakhir:** B4d (efek adegan) di-commit, belum di-push. Sebelumnya B4a (kerangka, bilah atas, buka shift), B4b (daftar barang dan keranjang), B4c (bayar di halaman, panel struk, dialog batal JRPG, F8/Esc).
+- **Terakhir:** B4e (layar kecil) di-commit, belum di-push. Sebelumnya B4a (kerangka, bilah atas, buka shift), B4b (daftar barang dan keranjang), B4c (bayar di halaman, panel struk, dialog batal JRPG, F8/Esc), B4d (efek adegan).
+  - Layar kecil (< 768 px): keranjang jadi bilah di dasar panel (judul, jumlah, total, tombol Bayar). Bayar atau F8 membuka lembar bawah berisi keranjang dan pembayaran; Esc atau Tutup menutupnya. Sehabis bayar struk ringkas (nota, kembalian, Cetak) tetap terlihat di bilah.
   - Kerangka `pages/kasir/index.tsx`; isi panel `components/pos/pos-screen.tsx` (logika jual lama tetap) dengan komponen di `components/hd2d/kasir/`; logika tampilan `components/hd2d/kasir-logic.ts` (dites `kasir.test.ts`); CSS `resources/css/hd2d-kasir.css`.
   - Efek: `kasir/effects.tsx` mendengar `item.scanned` (kilau di lapak, ikon terbang ke keranjang) dan `sale.completed` (`scene.flash()`, `scene.reactToCheckout()`, 8 koin ke kotak XP, "+10 XP"). DOM + WAAPI, transform/opacity saja, `pointer-events: none`, mati saat gerak dikurangi, selesai < 1,3 detik.
-  - Uji bayar di Playwright memakai respons palsu lewat `page.route` (tidak menulis penjualan ke database).
-- **Berikutnya:** B4e (layar kecil: adegan pendek, panel penuh, keranjang dan total menempel di bawah sebagai bilah yang bisa dibuka), lalu Playwright tiga ukuran, pengukuran, PROGRESS/CREDITS, push.
+  - Uji bayar di Playwright memakai respons palsu lewat `page.route` (`.playwright-mcp/b4-mock.js`). **Satu kali mock gagal dan bayar diteruskan ke server:** penjualan nyata #9 `INV-20261202-0001` (Rp 12.500, air mineral botol + biskuit kelapa, shift #2) tercipta di database dev. Belum di-void; menunggu keputusan pemilik. Mock sekarang membatalkan permintaan bila gagal.
+- **Berikutnya:** Playwright tiga ukuran dan semua keadaan, pengukuran (FPS, klik→keranjang, ukuran bundel, kontras, kebocoran WebGL), Pest/Pint/cek lengkap, bagian B4 lengkap di PROGRESS, CREDITS, push.
 - Bagian ini diperbarui setelah tiap commit kecil (lihat aturan di bawah).
 
 ## Aturan pemilik untuk B4 dan sesudahnya (2 Des 2026)

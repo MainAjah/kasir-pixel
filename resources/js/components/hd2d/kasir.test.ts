@@ -546,3 +546,41 @@ describe('efek adegan', () => {
         expect(effects).toContain("onStoreEvent('sale.completed'");
     });
 });
+
+describe('layar kecil', () => {
+    const cart = read('./kasir/cart.tsx');
+    const pos = read('../pos/pos-screen.tsx');
+
+    it('di bawah batas tata letak samping keranjang jadi bilah yang bisa dibuka', () => {
+        const below = `@media (max-width: ${KASIR_PANEL.sideLayoutMin - 0.02}px)`;
+        expect(css).toContain(below);
+
+        const mobile = css.slice(css.indexOf(below));
+        expect(mobile).toMatch(/\.hd-kasir__keranjang-isi \{\s+display: none;/);
+        expect(mobile).toMatch(
+            /\.hd-kasir__keranjang\[data-terbuka\] \{[^}]*position: fixed;/,
+        );
+        // Layar lebar: pembungkus isi tidak mengubah kolom flex keranjang.
+        expect(css).toMatch(
+            /\.hd-kasir__keranjang-isi \{\s+display: contents;/,
+        );
+        // Halaman tidak pernah melebar karena teks satu baris.
+        expect(css).toContain('grid-template-columns: minmax(0, 1fr);');
+    });
+
+    it('tombol buka memberi tahu keadaannya dan menunjuk isi keranjang', () => {
+        expect(cart).toContain('aria-expanded={open}');
+        expect(cart).toContain('aria-controls="keranjang-isi"');
+        expect(cart).toContain('id="keranjang-isi"');
+        // Total tetap terlihat walau keranjang tertutup.
+        expect(cart).toContain('hd-kasir__total-ringkas');
+    });
+
+    it('F8 membuka keranjang sebelum fokus ke uang, Esc menutupnya', () => {
+        expect(pos).toContain('flushSync(() => setCartOpen(true));');
+        expect(pos.indexOf('flushSync(() => setCartOpen(true));')).toBeLessThan(
+            pos.indexOf('field?.focus();'),
+        );
+        expect(pos).toContain('closeCartOnEscape(e);');
+    });
+});

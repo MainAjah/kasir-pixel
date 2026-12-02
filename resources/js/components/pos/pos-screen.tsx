@@ -6,7 +6,7 @@ import {
     useRef,
     useState,
 } from 'react';
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import LookupController from '@/actions/App/Http/Controllers/Api/Pos/LookupController';
 import ApiSaleController from '@/actions/App/Http/Controllers/Api/SaleController';
 import KasirCart from '@/components/hd2d/kasir/cart';
@@ -86,6 +86,8 @@ export default function PosScreen({
     const [failedProductId, setFailedProductId] = useState<number | null>(null);
     const [lastSale, setLastSale] = useState<LastSale | null>(null);
     const [confirmCancel, setConfirmCancel] = useState(false);
+    // Layar kecil: keranjang dan pembayaran dibuka dari bilah bawah.
+    const [cartOpen, setCartOpen] = useState(false);
 
     const scanRef = useRef<HTMLInputElement>(null);
     const tenderedRef = useRef<HTMLInputElement>(null);
@@ -116,17 +118,30 @@ export default function PosScreen({
             return;
         }
 
-        const field = tenderedRef.current;
-
-        if (cart.length === 0 || !field) {
+        if (cart.length === 0) {
             say(KASIR_LINES.keranjangKosong());
             focusScan();
 
             return;
         }
 
-        field.focus();
-        field.select();
+        // Layar kecil: buka keranjang dulu supaya kolom uang terlihat.
+        flushSync(() => setCartOpen(true));
+        const field = tenderedRef.current;
+        field?.focus();
+        field?.select();
+    });
+
+    /** Esc di luar kolom isian menutup keranjang yang terbuka (layar kecil). */
+    const closeCartOnEscape = useEffectEvent((e: KeyboardEvent) => {
+        if (
+            e.key === 'Escape' &&
+            !e.defaultPrevented &&
+            cartOpen &&
+            !confirmCancel
+        ) {
+            setCartOpen(false);
+        }
     });
 
     // Kolom cari/scan selalu fokus: saat dibuka, setelah klik di area kosong
@@ -145,6 +160,8 @@ export default function PosScreen({
 
                 return;
             }
+
+            closeCartOnEscape(e);
 
             if (
                 !isField(document.activeElement) &&
@@ -329,6 +346,7 @@ export default function PosScreen({
         setError(null);
         setFailedProductId(null);
         setLastSale(null);
+        setCartOpen(false);
         say(KASIR_LINES.batal());
         focusScan();
     }
@@ -380,6 +398,7 @@ export default function PosScreen({
             setTendered('');
             setMember(null);
             setPaying(false);
+            setCartOpen(false);
             say(KASIR_LINES.bayarBerhasil(sale));
             // Sama dengan flash halaman struk dulu: diorama dan efek adegan.
             emitStoreEvent('sale.completed', {
@@ -429,14 +448,16 @@ export default function PosScreen({
         focusScan();
     }
 
-    const receipt = lastSale ? (
-        <KasirReceipt
-            sale={lastSale.receipt}
-            receiptUrl={lastSale.url}
-            onPrint={() => window.print()}
-            compact={cart.length > 0}
-        />
-    ) : null;
+    const receipt = lastSale
+        ? (compact: boolean) => (
+              <KasirReceipt
+                  sale={lastSale.receipt}
+                  receiptUrl={lastSale.url}
+                  onPrint={() => window.print()}
+                  compact={compact}
+              />
+          )
+        : null;
 
     return (
         <>
@@ -464,13 +485,18 @@ export default function PosScreen({
                 tendered={tendered}
                 onTenderedChange={setTendered}
                 tenderedRef={tenderedRef}
-                onTenderedEscape={focusScan}
+                onTenderedEscape={() => {
+                    setCartOpen(false);
+                    focusScan();
+                }}
                 error={error}
                 failedProductId={failedProductId}
                 canPay={canPay}
                 paying={paying}
                 onPay={() => void pay()}
                 receipt={receipt}
+                open={cartOpen}
+                onOpenChange={setCartOpen}
             />
 
             <KasirConfirmDialog

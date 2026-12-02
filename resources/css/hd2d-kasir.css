@@ -24,6 +24,8 @@
         'penjaga'
         'panel';
     grid-template-rows: auto clamp(120px, 20svh, 190px) auto minmax(0, 1fr);
+    /* Teks satu baris (struk ringkas) tidak boleh melebarkan halaman. */
+    grid-template-columns: minmax(0, 1fr);
     height: 100dvh;
     overflow: hidden;
     background: #121331;
@@ -164,6 +166,17 @@
     font-size: 0.875rem;
     color: var(--hd-krem);
     white-space: nowrap;
+}
+
+/* "sejak …" dipotong lebih dulu bila bilah atas sempit; jam tidak menyusut. */
+.hd-kasir__stat[data-shift] dd > .hd-kasir__redup {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.hd-kasir__stat--jam {
+    flex: none;
 }
 
 .hd-kasir__stat--kasir {
@@ -349,6 +362,97 @@
     align-items: center;
     gap: 8px;
     font-size: 1rem;
+}
+
+/*
+ * Isi keranjang (baris, anggota, total, bayar). Di layar lebar pembungkusnya
+ * "hilang" (display: contents) sehingga anak-anaknya tetap ikut kolom flex
+ * keranjang. Tombol buka, total ringkas, dan struk ringkas khusus layar kecil.
+ */
+.hd-kasir__keranjang-isi {
+    display: contents;
+}
+
+.hd-kasir__buka-keranjang,
+.hd-kasir__total-ringkas,
+.hd-kasir__hanya-hp {
+    display: none;
+}
+
+/*
+ * Layar kecil (< 768 px): keranjang jadi bilah di dasar panel (judul, jumlah,
+ * total, tombol Bayar). Bayar membuka lembar bawah berisi keranjang dan
+ * pembayaran; F8 membukanya juga, Esc atau Tutup menutupnya.
+ */
+@media (max-width: 767.98px) {
+    .hd-kasir__keranjang-isi {
+        display: none;
+    }
+
+    .hd-kasir__buka-keranjang,
+    .hd-kasir__total-ringkas {
+        display: inline-flex;
+    }
+
+    .hd-kasir__hanya-hp {
+        display: block;
+    }
+
+    .hd-kasir__total-ringkas {
+        margin-left: auto;
+        font-family: var(--hd-font-judul);
+        font-size: 1.0625rem;
+        font-weight: 700;
+        color: var(--hd-emas);
+        white-space: nowrap;
+    }
+
+    .hd-kasir__keranjang:not([data-terbuka]) .hd-kasir__batal,
+    .hd-kasir__keranjang[data-terbuka] .hd-kasir__total-ringkas {
+        display: none;
+    }
+
+    .hd-kasir__buka-keranjang {
+        min-width: 76px;
+        justify-content: center;
+    }
+
+    .hd-kasir__keranjang[data-terbuka] {
+        position: fixed;
+        inset: auto 0 0;
+        z-index: 20;
+        max-height: 82dvh;
+        margin: 0;
+        padding: 0 12px 12px;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        background: var(--hd-panel);
+        border-top: 1px solid var(--hd-emas-tua);
+        box-shadow:
+            inset 0 3px 0 -2px var(--hd-garis-dalam),
+            0 -12px 28px rgb(0 0 0 / 0.6);
+    }
+
+    .hd-kasir__keranjang[data-terbuka] .hd-kasir__keranjang-kepala {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        padding: 10px 0 8px;
+        background: var(--hd-panel);
+        border-bottom: 1px solid rgb(184 149 79 / 0.35);
+    }
+
+    .hd-kasir__keranjang[data-terbuka] .hd-kasir__keranjang-isi {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    /* Di lembar bawah seluruh lembar yang bergulir, bukan daftar barangnya. */
+    .hd-kasir__keranjang[data-terbuka] .hd-kasir__isi-keranjang {
+        flex: none;
+        overflow: visible;
+    }
 }
 
 .hd-kasir__lencana {
