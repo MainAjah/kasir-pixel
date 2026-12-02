@@ -3,7 +3,7 @@
 ## Keadaan terakhir dan langkah berikutnya
 
 - **Terakhir:** Tahap B4 selesai dan di-push ke `origin/feature/hd2d-ui`: B4a–B4e, perbaikan efek (`d237be0`), lalu dokumen ini dan `CREDITS.md`. Rincian di bagian "Tahap HD-2D B4" di bawah.
-  - **Menunggu keputusan pemilik:** penjualan nyata #9 `INV-20261202-0001` (Rp 12.500) di database dev, tercipta saat satu uji bayar lolos dari mock. Belum di-void.
+  - Penjualan uji #9 `INV-20261202-0001` di database dev sudah di-void atas persetujuan pemilik (3 Des 2026). Void lewat `VoidSale` sebagai admin: pembatalan #2, mutasi pembalik #39 dan #40, log aktivitas #75.
 - **Berikutnya:** menunggu tinjauan pemilik atas B4 (tangkapan layar di `.playwright-mcp/b4/`). Tahap berikutnya belum ditentukan.
 - Bagian ini diperbarui setelah tiap commit kecil (lihat aturan di bawah).
 
@@ -126,7 +126,11 @@ Lencana "Habis" (±2,2) dan keterangan baris stok habis (±2,5) ada di baris non
 
 ### Butir terbuka
 
-- **Penjualan nyata #9 `INV-20261202-0001` (Rp 12.500, air mineral botol + biskuit kelapa, shift #2) di database dev.** Penjualan ini tercipta saat satu uji bayar lolos dari mock. Void juga mengubah data, jadi menunggu keputusan pemilik. Mock kini membatalkan permintaan bila gagal; jalan-jalan sesudahnya tidak menambah penjualan (jumlah tetap 7, id terbesar 9).
+- ~~Penjualan nyata #9 `INV-20261202-0001` (Rp 12.500, air mineral botol + biskuit kelapa, shift #2) di database dev~~: **sudah di-void** atas persetujuan pemilik (3 Des 2026).
+  - Penjualan ini tercipta saat satu uji bayar lolos dari mock. Mock kini membatalkan permintaan bila gagal, dan jalan-jalan sesudahnya tidak menambah penjualan.
+  - Void lewat `VoidSale` (jalur yang sama dengan API), sebagai admin, dengan alasan "Penjualan uji Playwright Tahap B4…".
+  - Tercatat: pembatalan #2, mutasi pembalik `sale_void` #39 (produk 9, stok 56 → 57) dan #40 (produk 15, 21 → 22), serta log `sale.voided` #75.
+  - Penjualan #9 sendiri tidak diubah.
 - **Heap +2,7 MB setelah 20× keluar-masuk** (B3 +1,0). Konteks WebGL semuanya dilepas; kemungkinan cache riwayat Inertia, belum dipastikan.
 - **Klik → cat 5,1 ms dengan adegan**, dibanding 2,7 sebelum B4. Selisihnya dari kerja render per bingkai, dan masih jauh di bawah satu bingkai.
 - **Di HP ada satu tap tambahan (Bayar)** untuk membuka lembar keranjang. Jumlahnya impas karena "Transaksi Baru" hilang.
