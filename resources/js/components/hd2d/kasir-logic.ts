@@ -1,0 +1,419 @@
+/**
+ * Logika tampilan halaman kasir HD-2D (Tahap B4), murni dan dites Vitest.
+ *
+ * Hanya tampilan: harga, stok, dan hasil bayar tetap diputuskan server
+ * (CompleteSale). Di sini: ukuran panel, baris daftar barang, keputusan tombol
+ * Enter di kolom pindai (aturan lama Tahap 5E-1 dan 11C), kalimat penjaga
+ * toko, level dan XP hiasan, serta titik lapak untuk efek adegan.
+ */
+import {
+    filterCatalog,
+    findByBarcode,
+    stockStatus,
+} from '@/components/pos/catalog';
+import type {
+    CatalogProduct,
+    PosShift,
+    UnitHit,
+} from '@/components/pos/catalog';
+import { formatNumber, formatRupiah, STORE_TIMEZONE } from '@/lib/format';
+import type { HdTone } from './shopkeeper-dialog';
+
+// ---- Tata letak ------------------------------------------------------------
+
+/**
+ * Mulai lebar 768 px: adegan latar penuh, bilah atas, panel kerja di kanan
+ * selebar clamp(400px, 24vw + 220px, 640px) dengan jarak 16 px dari tepi.
+ * Di bawahnya: adegan pendek di atas, panel selebar layar, keranjang menempel
+ * di bawah. Nilainya sama dengan hd2d-kasir.css (dicek tes).
+ */
+export const KASIR_PANEL = {
+    min: 400,
+    vw: 24,
+    base: 220,
+    max: 640,
+    gap: 16,
+    topBar: 56,
+    sideLayoutMin: 768,
+} as const;
+
+/** Lebar panel kerja (px) pada lebar layar tertentu. */
+export function kasirPanelWidth(viewportWidth: number): number {
+    return Math.min(
+        KASIR_PANEL.max,
+        Math.max(
+            KASIR_PANEL.min,
+            (viewportWidth * KASIR_PANEL.vw) / 100 + KASIR_PANEL.base,
+        ),
+    );
+}
+
+/** Sisi kiri dan kanan panel (px layar), atau null bila panel di bawah adegan. */
+export function kasirPanelSpan(
+    viewportWidth: number,
+): { left: number; right: number } | null {
+    if (viewportWidth < KASIR_PANEL.sideLayoutMin) {
+        return null;
+    }
+
+    const right = viewportWidth - KASIR_PANEL.gap;
+
+    return { left: right - kasirPanelWidth(viewportWidth), right };
+}
+
+/**
+ * Titik fokus lapak (tengah permukaan meja, `focusPoint()` di layout adegan)
+ * dalam NDC kamera dasar: x dikali rasio aspek (x/aspek) dan y. Dihitung dari
+ * `projectNdc` dan dicek tes, supaya halaman kasir tidak perlu memuat modul
+ * tata letak adegan hanya untuk titik asal efek.
+ */
+export const STALL_NDC = { xTimesAspect: -0.12698, y: -0.4511 } as const;
+
+/** Titik lapak di layar untuk kotak adegan (px halaman). */
+export function stallScreenPoint(box: {
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+}): { x: number; y: number } {
+    const aspect = box.width / Math.max(1, box.height);
+    const ndcX = STALL_NDC.xTimesAspect / aspect;
+
+    return {
+        x: box.left + ((ndcX + 1) / 2) * box.width,
+        y: box.top + ((1 - STALL_NDC.y) / 2) * box.height,
+    };
+}
+
+// ---- Bilah atas ------------------------------------------------------------
+
+/**
+ * Level dan XP: hiasan bergaya game, dihitung dari jumlah transaksi sah di
+ * shift (`sales_count` dari server). Tidak disimpan dan tidak mengubah data.
+ */
+export const KASIR_XP = { perSale: 10, perLevel: 100 } as const;
+
+export function xpProgress(salesCount: number): {
+    level: number;
+    xp: number;
+    inLevel: number;
+    perLevel: number;
+    fraction: number;
+} {
+    const sales = Math.max(0, Math.floor(salesCount) || 0);
+    const xp = sales * KASIR_XP.perSale;
+    const inLevel = xp % KASIR_XP.perLevel;
+
+    return {
+        level: Math.floor(xp / KASIR_XP.perLevel) + 1,
+        xp,
+        inLevel,
+        perLevel: KASIR_XP.perLevel,
+        fraction: inLevel / KASIR_XP.perLevel,
+    };
+}
+
+export type ShiftStatus =
+    | { state: 'memuat' }
+    | { state: 'tutup' }
+    | { state: 'buka'; since: string; sales: number };
+
+/** Status shift untuk bilah atas: memuat, tutup (belum dibuka), atau buka. */
+export function shiftStatus(
+    loaded: boolean,
+    shift: PosShift | null,
+): ShiftStatus {
+    if (!loaded) {
+        return { state: 'memuat' };
+    }
+
+    return shift
+        ? { state: 'buka', since: shift.opened_at, sales: shift.sales_count }
+        : { state: 'tutup' };
+}
+
+const SHORT_DATE = new Intl.DateTimeFormat('id-ID', {
+    timeZone: STORE_TIMEZONE,
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+});
+
+/** Tanggal pendek di bilah atas, mis. "Rab, 2 Des" (zona toko). */
+export function formatTanggalPendek(date: Date): string {
+    return SHORT_DATE.format(date);
+}
+
+// ---- Daftar barang ---------------------------------------------------------
+
+/** Satu baris daftar: satu satuan jual (satuan dasar lebih dulu). */
+export type KasirRow = {
+    id: string;
+    product: CatalogProduct;
+    unit: UnitHit;
+    base: boolean;
+    /** Satuan ini tidak bisa dijual (stok satuan dasar tidak cukup). */
+    out: boolean;
+    /** Stok produk menipis (≤ stok minimum). */
+    low: boolean;
+};
+
+export const rowId = (listId: string, unitId: number) => `${listId}-s${unitId}`;
+
+/** Ratakan produk menjadi baris per satuan, urutan sama dengan katalog. */
+export function catalogRows(
+    products: readonly CatalogProduct[],
+    listId: string,
+): KasirRow[] {
+    return products.flatMap((product) => {
+        const status = stockStatus(product.stock, product.min_stock);
+
+        return product.units.map((unit, index) => ({
+            id: rowId(listId, unit.product_unit_id),
+            product,
+            unit,
+            base: index === 0,
+            out: index === 0 ? status === 'habis' : unit.stock_units <= 0,
+            low: status === 'menipis',
+        }));
+    });
+}
+
+/**
+ * Keputusan tombol Enter di kolom pindai. Urutannya sama dengan layar kasir
+ * lama, ditambah baris yang dipilih dengan panah:
+ *
+ * 1. kosong: diam;
+ * 2. barcode persis di katalog: tambah (stok habis di katalog: tanya server
+ *    dulu, karena katalog bisa basi);
+ * 3. baris yang dipilih dengan panah: tambah, atau jelaskan bila habis;
+ * 4. satu-satunya barang yang cocok: tambah satuan dasarnya, atau jelaskan
+ *    bila habis;
+ * 5. beberapa barang cocok: diam, kasir memilih sendiri;
+ * 6. tidak ada yang cocok: tanya server (barang baru setelah halaman dibuka).
+ */
+export type EnterAction =
+    | { type: 'diam' }
+    | { type: 'tambah'; unit: UnitHit }
+    | { type: 'habis'; product: CatalogProduct; unit: UnitHit }
+    | { type: 'periksa'; code: string };
+
+export function decideEnter({
+    catalog,
+    query,
+    tab,
+    picked,
+}: {
+    catalog: readonly CatalogProduct[];
+    query: string;
+    tab: string;
+    /** Baris yang dipilih dengan panah (bukan hover), atau null. */
+    picked: KasirRow | null;
+}): EnterAction {
+    const code = query.trim();
+
+    if (picked) {
+        return picked.out
+            ? { type: 'habis', product: picked.product, unit: picked.unit }
+            : { type: 'tambah', unit: picked.unit };
+    }
+
+    if (code === '') {
+        return { type: 'diam' };
+    }
+
+    const scanned = findByBarcode([...catalog], code);
+
+    if (scanned) {
+        return scanned.stock_units > 0
+            ? { type: 'tambah', unit: scanned }
+            : { type: 'periksa', code };
+    }
+
+    const shown = filterCatalog([...catalog], code, tab);
+
+    if (shown.length === 1) {
+        const only = shown[0];
+
+        return stockStatus(only.stock, only.min_stock) === 'habis'
+            ? { type: 'habis', product: only, unit: only.units[0] }
+            : { type: 'tambah', unit: only.units[0] };
+    }
+
+    return shown.length > 1 ? { type: 'diam' } : { type: 'periksa', code };
+}
+
+/**
+ * Baris yang ditunjuk kursor berlian: pilihan panah, atau baris pertama bila
+ * pencarian hanya menyisakan satu barang (Enter akan menambah barang itu).
+ */
+export function cursorIndex(
+    rows: readonly KasirRow[],
+    picked: number,
+    query: string,
+): number {
+    if (picked >= 0 && picked < rows.length) {
+        return picked;
+    }
+
+    const products = new Set(rows.map((r) => r.product.id));
+
+    return query.trim() !== '' && products.size === 1 ? 0 : -1;
+}
+
+// ---- Ikon barang -------------------------------------------------------------
+
+/** Ikon item HD-2D (Tahap A+, `public/assets/hd2d/ikon/`, 20×20). */
+export const HD_ICON_KEYS = [
+    'air-galon',
+    'air-mineral',
+    'beras',
+    'biskuit',
+    'cokelat',
+    'deterjen',
+    'garam',
+    'gula',
+    'jeli',
+    'jus-jeruk',
+    'kacang',
+    'kecap',
+    'keripik',
+    'kerupuk',
+    'kopi',
+    'korek-api',
+    'mi-instan',
+    'minuman-kaleng',
+    'minyak-goreng',
+    'pasta-gigi',
+    'pembersih-lantai',
+    'permen',
+    'roti',
+    'sabun-cuci-piring',
+    'sabun',
+    'sampo',
+    'sarden',
+    'sikat-gigi',
+    'sirup',
+    'susu-kotak',
+    'teh-botol',
+    'teh-kotak',
+    'telur',
+    'tepung',
+    'tisu',
+    'wafer',
+] as const;
+
+/** Peti kayu (properti Tahap A+) untuk barang tanpa ikon dan tanpa gambar. */
+export const FALLBACK_ICON = '/assets/hd2d/properti/peti.png';
+
+export function slugify(text: string): string {
+    return text
+        .toLocaleLowerCase('id')
+        .normalize('NFD')
+        .replace(/[̀-ͯ]/g, '')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '');
+}
+
+/** Ikon HD-2D yang cocok dengan awal nama barang (kunci terpanjang menang). */
+export function hdIconKey(name: string): string | null {
+    const slug = slugify(name);
+    let best: string | null = null;
+
+    for (const key of HD_ICON_KEYS) {
+        if (
+            (slug === key || slug.startsWith(`${key}-`)) &&
+            key.length > (best?.length ?? 0)
+        ) {
+            best = key;
+        }
+    }
+
+    return best;
+}
+
+/** Ikon baris: ikon HD-2D bila namanya cocok, lalu gambar unggahan, lalu peti. */
+export function productIcon(product: {
+    name: string;
+    image_url: string | null;
+}): string {
+    const key = hdIconKey(product.name);
+
+    if (key) {
+        return `/assets/hd2d/ikon/${key}.png`;
+    }
+
+    return product.image_url ?? FALLBACK_ICON;
+}
+
+// ---- Kalimat penjaga toko --------------------------------------------------
+
+export type KasirLine = { message: string; tone: HdTone };
+
+const unitLabel = (unit: UnitHit) =>
+    unit.conversion > 1
+        ? `${unit.unit_name} isi ${formatNumber(unit.conversion)}`
+        : unit.unit_name;
+
+export const KASIR_LINES = {
+    sapaan: (cashier: string): KasirLine => ({
+        message: `Selamat bertugas, ${cashier}. Pindai barcode atau cari barang, lalu tekan Enter.`,
+        tone: 'normal',
+    }),
+    memuat: (): KasirLine => ({
+        message: 'Sebentar, kusiapkan lapaknya dulu…',
+        tone: 'normal',
+    }),
+    shiftTutup: (): KasirLine => ({
+        message:
+            'Shift belum dibuka. Hitung uang di laci, lalu isi kas awal sebelum mulai menjual.',
+        tone: 'normal',
+    }),
+    tambah: (unit: UnitHit, qtyInCart: number, total: number): KasirLine => ({
+        message: `${unit.product_name} (${unitLabel(unit)}) masuk keranjang, jadi ${formatNumber(qtyInCart)}. Total ${formatRupiah(total)}.`,
+        tone: 'normal',
+    }),
+    habis: (
+        product: { name: string; stock: number },
+        unit: UnitHit,
+    ): KasirLine =>
+        product.stock > 0 && unit.conversion > 1
+            ? {
+                  message: `Stok ${product.name} tidak cukup untuk satu ${unit.unit_name}. Tersisa ${formatNumber(product.stock)} satuan dasar.`,
+                  tone: 'galat',
+              }
+            : {
+                  message: `Maaf, ${product.name} sedang habis. Belum bisa ditambah ke keranjang.`,
+                  tone: 'galat',
+              },
+    tidakDitemukan: (message: string): KasirLine => ({
+        message,
+        tone: 'galat',
+    }),
+    beberapa: (count: number): KasirLine => ({
+        message: `Ada ${formatNumber(count)} barang yang cocok. Pilih dengan panah atas atau bawah, lalu Enter.`,
+        tone: 'normal',
+    }),
+    keranjangKosong: (): KasirLine => ({
+        message: 'Keranjang masih kosong. Tambahkan barang dulu.',
+        tone: 'normal',
+    }),
+    bayarGagal: (message: string): KasirLine => ({ message, tone: 'galat' }),
+    bayarBerhasil: (sale: {
+        number: string;
+        total: number;
+        change: number;
+    }): KasirLine => ({
+        message: `Transaksi berhasil, nota ${sale.number}. Total ${formatRupiah(sale.total)}, kembalian ${formatRupiah(sale.change)}. Terima kasih!`,
+        tone: 'sukses',
+    }),
+    batal: (): KasirLine => ({
+        message:
+            'Transaksi dibatalkan. Keranjang kosong lagi, belum ada yang tersimpan.',
+        tone: 'normal',
+    }),
+} as const;
+
+/** Teks bantuan papan ketik di bawah kolom pindai. */
+export const KASIR_KEYS_HINT =
+    'Enter menambah · ↑↓ memilih · Esc menghapus · F8 ke pembayaran';

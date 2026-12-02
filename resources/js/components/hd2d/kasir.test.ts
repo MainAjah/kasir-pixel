@@ -1,0 +1,430 @@
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { describe, expect, it } from 'vite-plus/test';
+import { formatRupiah } from '../../lib/format';
+import type { CatalogProduct, UnitHit } from '../pos/catalog';
+import { ZOMBIE, focusPoint, projectNdc } from '../../hd2d/scene/layout';
+import {
+    FALLBACK_ICON,
+    HD_ICON_KEYS,
+    KASIR_LINES,
+    KASIR_PANEL,
+    KASIR_XP,
+    STALL_NDC,
+    catalogRows,
+    cursorIndex,
+    decideEnter,
+    formatTanggalPendek,
+    hdIconKey,
+    kasirPanelSpan,
+    kasirPanelWidth,
+    productIcon,
+    shiftStatus,
+    slugify,
+    stallScreenPoint,
+    xpProgress,
+} from './kasir-logic';
+
+/*
+ * Tahap B4: halaman kasir HD-2D. Hanya logika tampilan; jual, stok, dan
+ * shift sendiri tetap dicek Pest (tests/Feature/Pos, tests/Feature/Api).
+ */
+
+const read = (path: string) =>
+    readFileSync(new URL(path, import.meta.url), 'utf8');
+const css = read('../../../css/hd2d-kasir.css');
+const page = read('../../pages/kasir/index.tsx');
+
+function unit(over: Partial<UnitHit> = {}): UnitHit {
+    return {
+        product_unit_id: 1,
+        product_id: 1,
+        sku: 'AIR-600',
+        product_name: 'Air mineral 600 ml',
+        unit_name: 'botol',
+        conversion: 1,
+        price: 4000,
+        barcode: '8990000100081',
+        stock_base: 57,
+        stock_units: 57,
+        ...over,
+    };
+}
+
+function product(over: Partial<CatalogProduct> = {}): CatalogProduct {
+    return {
+        id: 1,
+        sku: 'AIR-600',
+        name: 'Air mineral 600 ml',
+        image_url: null,
+        category: 'Minuman',
+        stock: 57,
+        min_stock: 10,
+        units: [unit()],
+        ...over,
+    };
+}
+
+// Data uji sama dengan seeder: air (botol dan dus isi 24), biskuit, keripik habis.
+const air = product({
+    units: [
+        unit(),
+        unit({
+            product_unit_id: 2,
+            unit_name: 'dus',
+            conversion: 24,
+            price: 90000,
+            barcode: '8990000100082',
+            stock_units: 2,
+        }),
+    ],
+});
+const biskuit = product({
+    id: 2,
+    sku: 'BIS-KLP',
+    name: 'Biskuit kelapa',
+    category: 'Makanan',
+    stock: 22,
+    min_stock: 5,
+    units: [
+        unit({
+            product_unit_id: 3,
+            product_id: 2,
+            sku: 'BIS-KLP',
+            product_name: 'Biskuit kelapa',
+            unit_name: 'pak',
+            price: 8500,
+            barcode: '8990000200011',
+            stock_base: 22,
+            stock_units: 22,
+        }),
+    ],
+});
+const keripik = product({
+    id: 4,
+    sku: 'KRP-SGK',
+    name: 'Keripik singkong',
+    category: 'Makanan',
+    stock: 0,
+    min_stock: 5,
+    units: [
+        unit({
+            product_unit_id: 6,
+            product_id: 4,
+            sku: 'KRP-SGK',
+            product_name: 'Keripik singkong',
+            unit_name: 'bungkus',
+            price: 6000,
+            barcode: '8990000400019',
+            stock_base: 0,
+            stock_units: 0,
+        }),
+    ],
+});
+const catalog = [air, biskuit, keripik];
+
+describe('tata letak', () => {
+    it('ukuran panel di CSS sama dengan KASIR_PANEL', () => {
+        const { min, vw, base, max, gap, topBar, sideLayoutMin } = KASIR_PANEL;
+        const clamp = `clamp(${min}px, calc(${vw}vw + ${base}px), ${max}px)`;
+
+        expect(css).toContain(`width: ${clamp};`);
+        expect(css).toContain(`@media (min-width: ${sideLayoutMin}px)`);
+        expect(css).toContain(`height: ${topBar}px;`);
+        expect(css).toContain(`top: calc(${topBar}px + 12px);`);
+        expect(css).toContain(`right: ${gap}px;`);
+    });
+
+    it('lebar panel dijepit 400 sampai 640 px', () => {
+        expect(kasirPanelWidth(768)).toBeCloseTo(404.32);
+        expect(kasirPanelWidth(1366)).toBeCloseTo(547.84);
+        expect(kasirPanelWidth(1920)).toBe(640);
+        expect(kasirPanelWidth(500)).toBe(400);
+        expect(kasirPanelWidth(4000)).toBe(640);
+    });
+
+    it('di bawah 768 px panel tidak di samping', () => {
+        expect(kasirPanelSpan(390)).toBeNull();
+        expect(kasirPanelSpan(767)).toBeNull();
+        expect(kasirPanelSpan(1366)).toEqual({
+            left: 1366 - 16 - kasirPanelWidth(1366),
+            right: 1350,
+        });
+    });
+
+    it('STALL_NDC sama dengan proyeksi titik fokus lapak', () => {
+        for (const aspect of [16 / 9, 4 / 3, 16 / 10, 21 / 9]) {
+            const [x, y] = projectNdc(focusPoint(), aspect);
+            expect(x * aspect).toBeCloseTo(STALL_NDC.xTimesAspect, 4);
+            expect(y).toBeCloseTo(STALL_NDC.y, 4);
+        }
+    });
+
+    it.each([
+        [1920, 1080],
+        [1366, 768],
+        [1440, 900],
+        [1280, 800],
+        [1024, 768],
+        [2560, 1440],
+    ])('lapak dan zombie tidak tertutup panel (%i×%i)', (w, h) => {
+        const panel = kasirPanelSpan(w)!;
+        const stall = stallScreenPoint({
+            left: 0,
+            top: 0,
+            width: w,
+            height: h,
+        });
+        const zombieX =
+            ((projectNdc([ZOMBIE.x, 2, ZOMBIE.z], w / h)[0] + 1) / 2) * w;
+
+        expect(zombieX).toBeLessThan(panel.left - 24);
+        expect(stall.x).toBeLessThan(panel.left - 24);
+        // Titik lapak di separuh bawah layar, di atas tepi bawah.
+        expect(stall.y).toBeGreaterThan(h / 2);
+        expect(stall.y).toBeLessThan(h);
+    });
+
+    it('halaman memuat adegan hanya lewat HdSceneBackdrop (import dinamis)', () => {
+        const sources = [
+            page,
+            read('./kasir-logic.ts'),
+            ...readdirSync(new URL('./kasir/', import.meta.url)).map((f) =>
+                read(`./kasir/${f}`),
+            ),
+        ];
+
+        for (const source of sources) {
+            expect(source).not.toMatch(/from 'three'/);
+            expect(source).not.toMatch(
+                /^import [^t].*hd2d\/scene\/hd2d-scene/m,
+            );
+        }
+
+        expect(page).toContain('HdSceneBackdrop');
+        expect(page).toContain("'../../../css/hd2d-kasir.css'");
+    });
+
+    it('layar penuh tanpa layout menu samping', () => {
+        expect(page).toContain(
+            'KasirIndex.layout = (page: ReactNode) => <>{page}</>;',
+        );
+    });
+});
+
+describe('bilah atas', () => {
+    it('status shift: memuat, tutup, buka', () => {
+        expect(shiftStatus(false, null)).toEqual({ state: 'memuat' });
+        expect(shiftStatus(true, null)).toEqual({ state: 'tutup' });
+        expect(
+            shiftStatus(true, {
+                id: 2,
+                opened_at: '2026-12-02T00:10:00Z',
+                opening_cash: 100000,
+                sales_count: 3,
+            }),
+        ).toEqual({ state: 'buka', since: '2026-12-02T00:10:00Z', sales: 3 });
+    });
+
+    it('XP hiasan dari jumlah transaksi shift', () => {
+        expect(KASIR_XP).toEqual({ perSale: 10, perLevel: 100 });
+        expect(xpProgress(0)).toEqual({
+            level: 1,
+            xp: 0,
+            inLevel: 0,
+            perLevel: 100,
+            fraction: 0,
+        });
+        expect(xpProgress(3)).toMatchObject({ level: 1, inLevel: 30 });
+        expect(xpProgress(10)).toMatchObject({ level: 2, inLevel: 0 });
+        expect(xpProgress(27)).toMatchObject({ level: 3, inLevel: 70 });
+        expect(xpProgress(-5)).toMatchObject({ level: 1, xp: 0 });
+        expect(xpProgress(Number.NaN)).toMatchObject({ level: 1, xp: 0 });
+    });
+
+    it('tanggal pendek memakai zona toko (WITA)', () => {
+        // 16.30 UTC = 00.30 WITA keesokan harinya.
+        expect(formatTanggalPendek(new Date('2026-12-02T16:30:00Z'))).toMatch(
+            /3 Des/,
+        );
+    });
+});
+
+describe('daftar barang', () => {
+    it('satu baris per satuan, satuan dasar lebih dulu', () => {
+        const rows = catalogRows(catalog, 'brg');
+
+        expect(rows.map((r) => r.id)).toEqual([
+            'brg-s1',
+            'brg-s2',
+            'brg-s3',
+            'brg-s6',
+        ]);
+        expect(rows.map((r) => r.base)).toEqual([true, false, true, true]);
+        expect(rows.find((r) => r.id === 'brg-s6')?.out).toBe(true);
+        expect(rows.find((r) => r.id === 'brg-s2')?.out).toBe(false);
+    });
+
+    it('satuan besar habis bila stok dasar tidak cukup satu satuan', () => {
+        const sisa = product({
+            stock: 10,
+            units: [
+                unit({ stock_base: 10, stock_units: 10 }),
+                unit({
+                    product_unit_id: 2,
+                    unit_name: 'dus',
+                    conversion: 24,
+                    stock_base: 10,
+                    stock_units: 0,
+                }),
+            ],
+        });
+        const [botol, dus] = catalogRows([sisa], 'x');
+
+        expect(botol.out).toBe(false);
+        expect(botol.low).toBe(true);
+        expect(dus.out).toBe(true);
+    });
+
+    it('kursor: pilihan panah, atau satu-satunya barang yang cocok', () => {
+        const rows = catalogRows(catalog, 'brg');
+
+        expect(cursorIndex(rows, 2, '')).toBe(2);
+        expect(cursorIndex(rows, -1, '')).toBe(-1);
+        expect(cursorIndex(rows.slice(0, 2), -1, 'air')).toBe(0);
+        expect(cursorIndex(rows, -1, 'a')).toBe(-1);
+        expect(cursorIndex(rows, 9, '')).toBe(-1);
+    });
+});
+
+describe('tombol Enter di kolom pindai', () => {
+    const decide = (query: string, tab = 'Semua', picked = null) =>
+        decideEnter({ catalog, query, tab, picked });
+
+    it('kosong: diam', () => {
+        expect(decide('  ')).toEqual({ type: 'diam' });
+    });
+
+    it('barcode persis: tambah satuan itu', () => {
+        expect(decide('8990000100082')).toEqual({
+            type: 'tambah',
+            unit: air.units[1],
+        });
+    });
+
+    it('barcode barang habis di katalog: tanya server dulu', () => {
+        expect(decide('8990000400019')).toEqual({
+            type: 'periksa',
+            code: '8990000400019',
+        });
+    });
+
+    it('satu barang cocok: tambah satuan dasar, atau jelaskan bila habis', () => {
+        expect(decide('biskuit')).toEqual({
+            type: 'tambah',
+            unit: biskuit.units[0],
+        });
+        expect(decide('keripik')).toEqual({
+            type: 'habis',
+            product: keripik,
+            unit: keripik.units[0],
+        });
+    });
+
+    it('beberapa cocok: diam; tidak ada yang cocok: tanya server', () => {
+        expect(decide('k')).toEqual({ type: 'diam' });
+        expect(decide('9999')).toEqual({ type: 'periksa', code: '9999' });
+        // Tab ikut menyaring: "k" di Minuman tidak cocok apa pun.
+        expect(decide('kelapa', 'Minuman')).toEqual({
+            type: 'periksa',
+            code: 'kelapa',
+        });
+    });
+
+    it('baris pilihan panah menang', () => {
+        const rows = catalogRows(catalog, 'brg');
+
+        expect(
+            decideEnter({ catalog, query: 'k', tab: 'Semua', picked: rows[1] }),
+        ).toEqual({ type: 'tambah', unit: air.units[1] });
+        expect(
+            decideEnter({ catalog, query: '', tab: 'Semua', picked: rows[3] }),
+        ).toEqual({ type: 'habis', product: keripik, unit: keripik.units[0] });
+    });
+});
+
+describe('ikon barang', () => {
+    it('semua kunci ikon punya berkas', () => {
+        for (const key of HD_ICON_KEYS) {
+            expect(
+                existsSync(
+                    new URL(
+                        `../../../../public/assets/hd2d/ikon/${key}.png`,
+                        import.meta.url,
+                    ),
+                ),
+            ).toBe(true);
+        }
+
+        expect(
+            existsSync(
+                new URL(`../../../../public${FALLBACK_ICON}`, import.meta.url),
+            ),
+        ).toBe(true);
+    });
+
+    it('cocok dengan awal nama, kunci terpanjang menang', () => {
+        expect(slugify('Air Mineral 600 ml')).toBe('air-mineral-600-ml');
+        expect(hdIconKey('Air mineral 600 ml')).toBe('air-mineral');
+        expect(hdIconKey('Sabun cuci piring jeruk')).toBe('sabun-cuci-piring');
+        expect(hdIconKey('Sabun mandi')).toBe('sabun');
+        expect(hdIconKey('Kopi')).toBe('kopi');
+        expect(hdIconKey('Kopiko')).toBeNull();
+        expect(hdIconKey('Cokelat batang')).toBe('cokelat');
+    });
+
+    it('urutan: ikon HD-2D, gambar unggahan, lalu peti', () => {
+        expect(
+            productIcon({ name: 'Keripik singkong', image_url: '/x.png' }),
+        ).toBe('/assets/hd2d/ikon/keripik.png');
+        expect(productIcon({ name: 'Lampu', image_url: '/x.png' })).toBe(
+            '/x.png',
+        );
+        expect(productIcon({ name: 'Lampu', image_url: null })).toBe(
+            FALLBACK_ICON,
+        );
+    });
+});
+
+describe('kalimat penjaga toko', () => {
+    it('stok habis dan stok tidak cukup untuk satuan besar', () => {
+        expect(KASIR_LINES.habis(keripik, keripik.units[0])).toEqual({
+            message:
+                'Maaf, Keripik singkong sedang habis. Belum bisa ditambah ke keranjang.',
+            tone: 'galat',
+        });
+        expect(
+            KASIR_LINES.habis({ name: 'Air mineral', stock: 10 }, air.units[1])
+                .message,
+        ).toBe(
+            'Stok Air mineral tidak cukup untuk satu dus. Tersisa 10 satuan dasar.',
+        );
+    });
+
+    it('tambah menyebut satuan, jumlah di keranjang, dan total', () => {
+        expect(KASIR_LINES.tambah(air.units[1], 2, 180000).message).toBe(
+            `Air mineral 600 ml (dus isi 24) masuk keranjang, jadi 2. Total ${formatRupiah(180000)}.`,
+        );
+    });
+
+    it('nada: galat merah, sukses hijau', () => {
+        expect(KASIR_LINES.bayarGagal('Stok kurang').tone).toBe('galat');
+        expect(
+            KASIR_LINES.bayarBerhasil({
+                number: 'PJ-1',
+                total: 4000,
+                change: 1000,
+            }).tone,
+        ).toBe('sukses');
+        expect(KASIR_LINES.batal().tone).toBe('normal');
+    });
+});

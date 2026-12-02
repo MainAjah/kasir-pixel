@@ -1,14 +1,20 @@
-import { Head } from '@inertiajs/react';
+import { Head, usePage } from '@inertiajs/react';
+import { useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import PosController from '@/actions/App/Http/Controllers/Api/Pos/PosController';
-import ShiftController from '@/actions/App/Http/Controllers/Api/Pos/ShiftController';
-import { ApiErrorPanel, ApiLoading } from '@/components/api-status';
-import InputError from '@/components/input-error';
+import HdButton from '@/components/hd2d/button';
+import { KASIR_LINES, shiftStatus } from '@/components/hd2d/kasir-logic';
+import type { KasirLine } from '@/components/hd2d/kasir-logic';
+import KasirOpenShift from '@/components/hd2d/kasir/open-shift';
+import KasirTopBar from '@/components/hd2d/kasir/top-bar';
+import { HdCorners } from '@/components/hd2d/panel';
+import HdSceneBackdrop from '@/components/hd2d/scene-backdrop';
+import type { BackdropStatus } from '@/components/hd2d/scene-backdrop';
+import HdShopkeeperDialog from '@/components/hd2d/shopkeeper-dialog';
 import type { CatalogProduct, PosShift } from '@/components/pos/catalog';
 import PosScreen from '@/components/pos/pos-screen';
-import { Input } from '@/components/ui/input';
 import { useApi } from '@/hooks/use-api';
-import { useApiForm } from '@/hooks/use-api-form';
-import { formatWaktu } from '@/lib/format';
+import '../../../css/hd2d-kasir.css';
 
 type PosData = {
     shift: PosShift | null;
@@ -16,100 +22,114 @@ type PosData = {
     catalog: CatalogProduct[];
 };
 
+/** Concept art senja (Tahap A), latar statis bila adegan 3D tidak bisa jalan. */
+const LATAR_CADANGAN = '/assets/hd2d/latar/konsep-senja.png';
+
 /**
- * Layar kasir. Sejak Tahap 11C halaman ini kerangka: shift aktif, kasir, dan
- * katalog dari `GET /api/v1/kasir`; buka shift lewat `POST /api/v1/kasir/shift`.
- * Tampilan layar kasir (PosScreen) tidak berubah.
+ * Layar kasir HD-2D (Tahap B4). Data tetap dari `GET /api/v1/kasir`, buka
+ * shift lewat `POST /api/v1/kasir/shift`, dan bayar lewat
+ * `POST /api/v1/penjualan` (di PosScreen). Yang berubah hanya tampilan:
+ * adegan toko senja sebagai latar penuh, bilah atas, panel kerja di kanan, dan
+ * dialog penjaga toko di kiri bawah. three.js hanya dimuat lewat import().
  */
 export default function KasirIndex() {
+    const { name } = usePage().props;
     const { data, error, reload } = useApi<{ data: PosData }>(
         PosController.url(),
     );
     const pos = data?.data ?? null;
+    const [sceneStatus, setSceneStatus] = useState<BackdropStatus>('memuat');
+    const [line] = useState<KasirLine | null>(null);
+    const xpRef = useRef<HTMLDivElement>(null);
+    const sceneFailed = sceneStatus !== 'memuat' && sceneStatus !== 'siap';
+    const status = shiftStatus(pos !== null, pos?.shift ?? null);
+
+    // Kalimat bawaan menurut keadaan; aksi kasir menggantinya.
+    const shown: KasirLine =
+        status.state === 'memuat'
+            ? error
+                ? KASIR_LINES.tidakDitemukan(error.message)
+                : KASIR_LINES.memuat()
+            : status.state === 'tutup'
+              ? KASIR_LINES.shiftTutup()
+              : (line ?? KASIR_LINES.sapaan(pos?.cashier.name ?? 'kasir'));
 
     return (
-        <>
+        <div className="hd-akar hd-kasir">
             <Head title="Kasir" />
-            {!pos && (
-                <div className="p-4">
-                    {error ? (
-                        <ApiErrorPanel error={error} onRetry={reload} />
-                    ) : (
-                        <ApiLoading label="Memuat layar kasir" />
-                    )}
-                </div>
-            )}
-            {pos &&
-                (pos.shift ? (
-                    <PosScreen
-                        shift={{
-                            ...pos.shift,
-                            opened_at: formatWaktu(pos.shift.opened_at),
-                        }}
-                        cashier={pos.cashier}
-                        catalog={pos.catalog}
+
+            <div className="hd-kasir__adegan" aria-hidden="true">
+                <HdSceneBackdrop onStatus={setSceneStatus} />
+                {sceneFailed && (
+                    <img
+                        src={LATAR_CADANGAN}
+                        alt=""
+                        className="hd-kasir__cadangan"
+                        decoding="async"
                     />
+                )}
+            </div>
+
+            <KasirTopBar
+                storeName={name}
+                cashier={pos?.cashier.name ?? null}
+                status={status}
+                xpRef={xpRef}
+            />
+
+            <HdShopkeeperDialog
+                className="hd-kasir__penjaga"
+                message={shown.message}
+                tone={shown.tone}
+            />
+
+            <main className="hd-panel hd-kasir__panel">
+                <HdCorners />
+                {pos?.shift ? (
+                    <div className="hd-kasir__isi">
+                        <PosScreen
+                            shift={pos.shift}
+                            cashier={pos.cashier}
+                            catalog={pos.catalog}
+                        />
+                    </div>
+                ) : pos ? (
+                    <div className="hd-kasir__isi">
+                        <KasirOpenShift onOpened={reload} />
+                    </div>
                 ) : (
-                    <OpenShiftForm onOpened={reload} />
-                ))}
-        </>
-    );
-}
-
-function OpenShiftForm({ onOpened }: { onOpened: () => void }) {
-    const form = useApiForm({ opening_cash: '' });
-
-    return (
-        <div className="p-4">
-            <form
-                className="max-w-md space-y-5 bg-px-sorotan p-6 pixel-frame"
-                onSubmit={(e) => {
-                    e.preventDefault();
-                    void form.submit('POST', ShiftController.store.url(), {
-                        onSuccess: onOpened,
-                    });
-                }}
-            >
-                <div className="space-y-1">
-                    <h2 className="font-pixel text-2xl text-px-tinta">
-                        Buka shift
-                    </h2>
-                    <p className="text-sm text-px-bayangan">
-                        Hitung uang di laci, lalu isi kas awal sebelum mulai
-                        menjual.
-                    </p>
-                </div>
-                <div className="grid gap-2">
-                    <label
-                        htmlFor="opening_cash"
-                        className="text-sm font-semibold text-px-tinta"
+                    <div
+                        className="hd-kasir__isi hd-kasir__tunggu"
+                        role={error ? 'alert' : 'status'}
                     >
-                        Kas awal (Rp)
-                    </label>
-                    <Input
-                        id="opening_cash"
-                        type="number"
-                        min={0}
-                        autoFocus
-                        value={form.data.opening_cash}
-                        onChange={(e) =>
-                            form.setData('opening_cash', e.target.value)
-                        }
-                        className="h-11 border-2 border-px-tinta bg-px-sorotan font-pixel text-lg"
-                    />
-                    <InputError message={form.errors.opening_cash} />
-                </div>
-                <button
-                    disabled={form.processing || form.data.opening_cash === ''}
-                    className="h-12 w-full bg-px-kunyit font-pixel text-lg text-px-tinta pixel-frame hover:bg-px-kunyit-tua focus-visible:ring-2 focus-visible:ring-px-biru-tua focus-visible:outline-none disabled:cursor-not-allowed disabled:bg-px-dinding disabled:text-px-bayangan disabled:shadow-none"
-                >
-                    Buka shift
-                </button>
-            </form>
+                        <h1 className="hd-judul hd-panel__judul">
+                            {error
+                                ? 'Layar kasir gagal dimuat'
+                                : 'Memuat layar kasir…'}
+                        </h1>
+                        {error && (
+                            <>
+                                <p className="hd-pesan hd-pesan--galat">
+                                    {error.message}
+                                </p>
+                                {error.status !== 403 && (
+                                    <div>
+                                        <HdButton
+                                            variant="sekunder"
+                                            onClick={reload}
+                                        >
+                                            Coba lagi
+                                        </HdButton>
+                                    </div>
+                                )}
+                            </>
+                        )}
+                    </div>
+                )}
+            </main>
         </div>
     );
 }
 
-KasirIndex.layout = {
-    breadcrumbs: [{ title: 'Kasir', href: '/kasir' }],
-};
+// Layar penuh tanpa menu samping: adegan adalah latar halaman ini.
+KasirIndex.layout = (page: ReactNode) => <>{page}</>;

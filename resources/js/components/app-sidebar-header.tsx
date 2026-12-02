@@ -1,26 +1,9 @@
 import { usePage } from '@inertiajs/react';
-import { useEffect, useState } from 'react';
 import { activeLink, menuFor } from '@/components/layout/menu';
 import { SidebarTrigger } from '@/components/ui/sidebar';
+import { useNow } from '@/hooks/use-now';
 import { formatHeaderJam, formatHeaderTanggal } from '@/lib/format';
 import type { BreadcrumbItem as BreadcrumbItemType } from '@/types';
-
-/**
- * Saat ini menurut jam browser, diformat dalam zona toko (WITA) lewat
- * lib/format; dimulai setelah halaman aktif supaya sama dengan hasil render server.
- */
-function useNow(): Date | null {
-    const [now, setNow] = useState<Date | null>(null);
-
-    useEffect(() => {
-        setNow(new Date());
-        const timer = window.setInterval(() => setNow(new Date()), 15_000);
-
-        return () => window.clearInterval(timer);
-    }, []);
-
-    return now;
-}
 
 /**
  * Header halaman bertema pixel (Tahap 5E-1): judul halaman (dari breadcrumb
