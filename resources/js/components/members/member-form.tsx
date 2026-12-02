@@ -1,9 +1,11 @@
-import { Link, useForm } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
+import ApiMemberController from '@/actions/App/Http/Controllers/Api/Members/MemberController';
 import MemberController from '@/actions/App/Http/Controllers/Members/MemberController';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useApiForm } from '@/hooks/use-api-form';
 
 type MemberData = {
     id: number;
@@ -14,9 +16,12 @@ type MemberData = {
     joined_at: string;
 };
 
-/** Form buat dan ubah anggota. Nomor dan status tidak bisa diisi dari sini. */
+/**
+ * Form buat dan ubah anggota. Nomor dan status tidak bisa diisi dari sini.
+ * Tahap 11D: simpan lewat `POST`/`PUT /api/v1/anggota`, lalu buka buku simpanannya.
+ */
 export default function MemberForm({ member }: { member: MemberData | null }) {
-    const form = useForm({
+    const form = useApiForm({
         name: member?.name ?? '',
         phone: member?.phone ?? '',
         address: member?.address ?? '',
@@ -28,10 +33,17 @@ export default function MemberForm({ member }: { member: MemberData | null }) {
             className="max-w-xl space-y-6"
             onSubmit={(e) => {
                 e.preventDefault();
-                form.submit(
+                void form.submit<{ data: { id: number } }>(
+                    member ? 'PUT' : 'POST',
                     member
-                        ? MemberController.update(member.id)
-                        : MemberController.store(),
+                        ? ApiMemberController.update.url(member.id)
+                        : ApiMemberController.store.url(),
+                    {
+                        onSuccess: (body) =>
+                            router.visit(
+                                MemberController.show.url(body.data.id),
+                            ),
+                    },
                 );
             }}
         >

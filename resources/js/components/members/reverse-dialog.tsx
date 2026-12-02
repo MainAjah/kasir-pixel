@@ -1,5 +1,4 @@
-import { useForm } from '@inertiajs/react';
-import SavingsController from '@/actions/App/Http/Controllers/Members/SavingsController';
+import SavingsController from '@/actions/App/Http/Controllers/Api/Members/SavingsController';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import {
@@ -12,20 +11,26 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useApiForm } from '@/hooks/use-api-form';
 import { formatRupiah } from '@/lib/format';
 import type { LedgerEntry } from '@/types';
 
-/** Dialog alasan pembalikan. Aturan (sekali, saldo tidak minus) dijaga server. */
+/**
+ * Dialog alasan pembalikan. Aturan (sekali, saldo tidak minus) dijaga server.
+ * Tahap 11D: `POST /api/v1/simpanan/{id}/balik`.
+ */
 export default function ReverseDialog({
     entry,
     open,
     onClose,
+    onDone,
 }: {
     entry: LedgerEntry | null;
     open: boolean;
     onClose: () => void;
+    onDone: () => void;
 }) {
-    const form = useForm({ reason: '' });
+    const form = useApiForm({ reason: '' });
 
     function close() {
         form.reset();
@@ -43,10 +48,16 @@ export default function ReverseDialog({
                         if (!entry) {
                             return;
                         }
-                        form.submit(SavingsController.reverse(entry.id), {
-                            preserveScroll: true,
-                            onSuccess: close,
-                        });
+                        void form.submit(
+                            'POST',
+                            SavingsController.reverse.url(entry.id),
+                            {
+                                onSuccess: () => {
+                                    close();
+                                    onDone();
+                                },
+                            },
+                        );
                     }}
                 >
                     <DialogHeader>

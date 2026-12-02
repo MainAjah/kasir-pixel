@@ -1,13 +1,17 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
+import ApiMemberController from '@/actions/App/Http/Controllers/Api/Members/MemberController';
 import MemberController from '@/actions/App/Http/Controllers/Members/MemberController';
+import { ApiErrorPanel, ApiLoading } from '@/components/api-status';
 import Heading from '@/components/heading';
 import NativeSelect from '@/components/native-select';
 import Pagination from '@/components/pagination';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { formatRupiah } from '@/lib/format';
+import { useApi } from '@/hooks/use-api';
+import { pageQuery, toPageLinks } from '@/lib/api';
+import { formatRupiah, formatTanggal } from '@/lib/format';
 import type { Balances, Paginated } from '@/types';
 
 type Row = {
@@ -22,13 +26,30 @@ type Row = {
     pokok_unpaid: boolean;
 };
 
-export default function AnggotaIndex({
-    members,
-    filters,
-}: {
-    members: Paginated<Row>;
-    filters: { q: string; status: string };
-}) {
+/**
+ * Daftar anggota. Sejak Tahap 11D halaman ini kerangka: data dari
+ * `GET /api/v1/anggota` dengan pencarian, status, dan halaman dari query alamat.
+ */
+export default function AnggotaIndex() {
+    const page = usePage();
+    const query = pageQuery(page.url);
+    const filters = {
+        q: query.q ?? '',
+        status:
+            query.status === 'active' || query.status === 'exited'
+                ? query.status
+                : 'all',
+    };
+    const {
+        data: members,
+        error,
+        loading,
+        reload,
+    } = useApi<Paginated<Row>>(ApiMemberController.index.url(), {
+        q: filters.q,
+        status: filters.status === 'all' ? null : filters.status,
+        page: query.page,
+    });
     const [q, setQ] = useState(filters.q);
     const [status, setStatus] = useState(filters.status);
 
@@ -93,81 +114,89 @@ export default function AnggotaIndex({
                     </Button>
                 </form>
 
-                <div className="overflow-x-auto rounded-md border">
-                    <table className="w-full text-sm">
-                        <thead className="bg-muted/50 text-left">
-                            <tr>
-                                <th className="p-3">Nomor</th>
-                                <th className="p-3">Nama</th>
-                                <th className="p-3">Bergabung</th>
-                                <th className="p-3 text-right">Pokok</th>
-                                <th className="p-3 text-right">Wajib</th>
-                                <th className="p-3 text-right">Sukarela</th>
-                                <th className="p-3" />
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {members.data.length === 0 && (
+                {error && <ApiErrorPanel error={error} onRetry={reload} />}
+                {!members && loading && <ApiLoading label="Memuat anggota" />}
+                {members && (
+                    <div className="overflow-x-auto rounded-md border">
+                        <table className="w-full text-sm">
+                            <thead className="bg-muted/50 text-left">
                                 <tr>
-                                    <td
-                                        colSpan={7}
-                                        className="p-6 text-center text-muted-foreground"
-                                    >
-                                        Belum ada anggota.
-                                    </td>
+                                    <th className="p-3">Nomor</th>
+                                    <th className="p-3">Nama</th>
+                                    <th className="p-3">Bergabung</th>
+                                    <th className="p-3 text-right">Pokok</th>
+                                    <th className="p-3 text-right">Wajib</th>
+                                    <th className="p-3 text-right">Sukarela</th>
+                                    <th className="p-3" />
                                 </tr>
-                            )}
-                            {members.data.map((m) => (
-                                <tr key={m.id} className="border-t">
-                                    <td className="p-3 font-mono">
-                                        {m.number}
-                                    </td>
-                                    <td className="p-3">
-                                        {m.name}
-                                        {m.status === 'exited' && (
-                                            <Badge
-                                                variant="secondary"
-                                                className="ml-2"
-                                            >
-                                                {m.status_label}
-                                            </Badge>
-                                        )}
-                                        {m.pokok_unpaid && (
-                                            <Badge
-                                                variant="outline"
-                                                className="ml-2"
-                                            >
-                                                Pokok belum dibayar
-                                            </Badge>
-                                        )}
-                                    </td>
-                                    <td className="p-3 whitespace-nowrap">
-                                        {m.joined_at}
-                                    </td>
-                                    <td className="p-3 text-right whitespace-nowrap">
-                                        {formatRupiah(m.balances.pokok)}
-                                    </td>
-                                    <td className="p-3 text-right whitespace-nowrap">
-                                        {formatRupiah(m.balances.wajib)}
-                                    </td>
-                                    <td className="p-3 text-right whitespace-nowrap">
-                                        {formatRupiah(m.balances.sukarela)}
-                                    </td>
-                                    <td className="p-3 text-right">
-                                        <Link
-                                            className="underline"
-                                            href={MemberController.show(m.id)}
+                            </thead>
+                            <tbody>
+                                {members.data.length === 0 && (
+                                    <tr>
+                                        <td
+                                            colSpan={7}
+                                            className="p-6 text-center text-muted-foreground"
                                         >
-                                            Buku
-                                        </Link>
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
+                                            Belum ada anggota.
+                                        </td>
+                                    </tr>
+                                )}
+                                {members.data.map((m) => (
+                                    <tr key={m.id} className="border-t">
+                                        <td className="p-3 font-mono">
+                                            {m.number}
+                                        </td>
+                                        <td className="p-3">
+                                            {m.name}
+                                            {m.status === 'exited' && (
+                                                <Badge
+                                                    variant="secondary"
+                                                    className="ml-2"
+                                                >
+                                                    {m.status_label}
+                                                </Badge>
+                                            )}
+                                            {m.pokok_unpaid && (
+                                                <Badge
+                                                    variant="outline"
+                                                    className="ml-2"
+                                                >
+                                                    Pokok belum dibayar
+                                                </Badge>
+                                            )}
+                                        </td>
+                                        <td className="p-3 whitespace-nowrap">
+                                            {formatTanggal(m.joined_at)}
+                                        </td>
+                                        <td className="p-3 text-right whitespace-nowrap">
+                                            {formatRupiah(m.balances.pokok)}
+                                        </td>
+                                        <td className="p-3 text-right whitespace-nowrap">
+                                            {formatRupiah(m.balances.wajib)}
+                                        </td>
+                                        <td className="p-3 text-right whitespace-nowrap">
+                                            {formatRupiah(m.balances.sukarela)}
+                                        </td>
+                                        <td className="p-3 text-right">
+                                            <Link
+                                                className="underline"
+                                                href={MemberController.show(
+                                                    m.id,
+                                                )}
+                                            >
+                                                Buku
+                                            </Link>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
 
-                <Pagination links={members.links} />
+                {members && (
+                    <Pagination links={toPageLinks(members.links, page.url)} />
+                )}
             </div>
         </>
     );

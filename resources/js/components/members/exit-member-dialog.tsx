@@ -1,5 +1,5 @@
-import { useForm } from '@inertiajs/react';
-import MemberExitController from '@/actions/App/Http/Controllers/Members/MemberExitController';
+import { useState } from 'react';
+import ApiMemberController from '@/actions/App/Http/Controllers/Api/Members/MemberController';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import {
@@ -11,22 +11,35 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/components/ui/dialog';
+import { useApiForm } from '@/hooks/use-api-form';
 import { formatRupiah } from '@/lib/format';
 
-/** Konfirmasi keluar anggota. Penarikan semua saldo dilakukan server dalam satu transaksi. */
+/**
+ * Konfirmasi keluar anggota. Penarikan semua saldo dilakukan server dalam satu
+ * transaksi (Tahap 11D: `POST /api/v1/anggota/{id}/keluar`).
+ */
 export default function ExitMemberDialog({
     memberId,
     memberName,
     total,
+    onDone,
 }: {
     memberId: number;
     memberName: string;
     total: number;
+    onDone: () => void;
 }) {
-    const form = useForm({});
+    const form = useApiForm({});
+    const [open, setOpen] = useState(false);
 
     return (
-        <Dialog>
+        <Dialog
+            open={open}
+            onOpenChange={(o) => {
+                setOpen(o);
+                form.clearErrors();
+            }}
+        >
             <DialogTrigger asChild>
                 <Button variant="outline">Keluar anggota</Button>
             </DialogTrigger>
@@ -35,7 +48,16 @@ export default function ExitMemberDialog({
                     className="space-y-4"
                     onSubmit={(e) => {
                         e.preventDefault();
-                        form.submit(MemberExitController.store(memberId));
+                        void form.submit(
+                            'POST',
+                            ApiMemberController.exit.url(memberId),
+                            {
+                                onSuccess: () => {
+                                    setOpen(false);
+                                    onDone();
+                                },
+                            },
+                        );
                     }}
                 >
                     <DialogHeader>
@@ -47,9 +69,7 @@ export default function ExitMemberDialog({
                             bisa bergabung kembali.
                         </DialogDescription>
                     </DialogHeader>
-                    <InputError
-                        message={(form.errors as Record<string, string>).exit}
-                    />
+                    <InputError message={form.errors.exit} />
                     <DialogFooter>
                         <Button
                             variant="destructive"

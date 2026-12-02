@@ -1,5 +1,106 @@
 # PROGRESS
 
+## Keputusan pemilik: zona waktu toko WITA (2 Des 2026)
+
+- **Keputusan:** seluruh aplikasi memakai **WITA (Asia/Makassar, UTC+8)**. Waktu tetap disimpan dalam UTC di database.
+- **Belum diubah di 11D.** Penyeragaman dikerjakan sebagai tahap kecil terpisah **sebelum B4**: jam header, format waktu di API, laporan, dan data tampilan.
+- **Kondisi sekarang (dicatat saat 11D):**
+  - **Penyimpanan:** UTC (`occurred_at`, `created_at`).
+  - **Zona tampilan** (`config('app.display_timezone')`) = **WIB (Asia/Jakarta)**. Ini dipakai oleh:
+    - waktu di semua jawaban API;
+    - tanggal pada nomor SP (`SP-yyyymmdd-nnnn`) dan nomor nota;
+    - batas "hari ini", "7 hari", dan "bulan ini" di riwayat dan laporan;
+    - bulan simpanan wajib (termasuk "bulan yang belum tiba");
+    - `joined_at` dan `exited_at` anggota;
+    - kartu Hari Ini di Beranda.
+  - **Jam di header** memakai jam komputer pengguna (laptop pemilik WITA). Contoh di uji 11D: header 08.31, sedangkan baris simpanan yang sama tampil 07:32 (WIB).
+  - Log aktivitas (`created_at`, UTC) selalu sama detiknya dengan baris ledger pasangannya.
+  - Dampak yang perlu diingat saat penyeragaman: antara pukul 00.00 dan 01.00 WITA, tanggal nomor SP/nota dan batas hari masih memakai tanggal WIB kemarin.
+
+## Tahap 11D: Anggota dan simpanan lewat REST API (2 Des 2026)
+
+Status: **disetujui pemilik (2 Des 2026), di-commit di atas `11985fb`, lalu di-push ke `origin/feature/hd2d-ui`.** Tampilan HD-2D tidak disentuh. Tidak ada paket baru, migration, atau pemanggilan Higgsfield.
+
+- **Rencana disetujui pemilik 2 Des 2026**, dengan keputusan:
+  - **A.** `UpdateMember` dibungkus `DB::transaction`;
+  - **B.** controller web `Members\SavingsController` dan `Members\MemberExitController` dihapus, dengan syarat cakupan tes tidak berkurang;
+  - **C.** log `savings.deposited` dan `savings.withdrawn` ditambahkan dalam transaksi yang sama dengan baris ledger.
+- **Cadangan sebelum mulai:** `tmp/cadangan-kasir-20261202-0820-sebelum-11d.sql` (mysqldump `--single-transaction --routines --triggers --databases kasir`, 30 tabel).
+
+### Yang sudah selesai
+
+- **Endpoint baru `/api/v1`** (admin dan bendahara; `Api\Members\MemberController`, `Api\Members\SavingsController`; dokumentasi di `docs/api.md` bagian "Anggota dan simpanan (Tahap 11D)"):
+  - `GET`/`POST anggota`, `GET`/`PUT anggota/{id}`, `POST anggota/{id}/keluar`;
+  - `GET`/`POST anggota/{id}/simpanan`, `POST simpanan/{id}/balik`.
+  - Galat aturan (`SavingsException`) dijawab 422 di `name`/`joined_at`, `amount`, `reason`, atau `exit`.
+  - Tamu 401; kasir dan pengguna nonaktif 403; id salah 404.
+- **Uang (aturan tidak berubah):**
+  - `PostSaving`, `ExitMember`, dan `CreateMember` tetap; satu transaksi per aksi dengan kunci baris anggota.
+  - **Keputusan C:** `deposit`, `withdraw`, dan `withdrawForExit` menulis log (`member_number`, nomor SP, jenis, jumlah, `balance_after`) di dalam transaksinya. Penarikan saat keluar anggota juga tercatat sebagai `savings.withdrawn`, ditambah `member.exited` seperti dulu.
+- **Keputusan A:** `UpdateMember` menyimpan data dan log `member.updated` dalam satu transaksi.
+- **Web:**
+  - 5 rute tulis di `routes/members.php` dihapus;
+  - halaman `/anggota`, `/anggota/baru`, `/anggota/{id}`, dan `/anggota/{id}/ubah` hanya kerangka;
+  - 2 controller web dihapus (keputusan B).
+- **Halaman** (tampilan sama): `pages/anggota/{index,form,buku}.tsx` dan `components/members/{member-form,savings-form,reverse-dialog,exit-member-dialog}.tsx` memakai `useApi`/`useApiForm`.
+  - Buku simpanan memuat ulang data dan riwayat setelah setiap aksi, dan form setor dipasang ulang seperti sesudah pengalihan halaman dulu.
+  - Pembantu baru `formatTanggal` dan `formatBulan` menjaga format tampilan lama (`d/m/Y`, `m/Y`).
+
+### Pemeriksaan
+
+- **Otomatis:**
+  - Pest **585 lulus** (553 sebelum 11D);
+  - Vitest 389 lulus, tsc bersih, Pint lulus, `npm run build` berhasil;
+  - lint: hanya dua peringatan lama di `docs/`;
+  - tidak ada berkas ber-CRLF.
+- **Perbandingan tes:** `MemberHttpTest` 22 → 12 kasus (kerangka). Tes baru: `MemberApiTest` 26 dan `SavingsApiTest` 16. Ke-17 tes lama yang hilang dari `MemberHttpTest` semuanya punya padanan, sebagian diperketat. Rincian di `tmp/perbandingan-tes-11d.md` (di luar commit).
+- **Uji tambahan:**
+  1. **Keluar anggota dengan saldo nol** (Pest): tanpa baris ledger, status keluar, `exited_at` terisi, log `member.exited` `{withdrawn: [], total: 0}`.
+  2. **Penarikan hampir bersamaan:**
+     - **Pest:** urutan query membuktikan baris anggota dikunci (`for update`) sebelum saldo dibaca dan ditulis, dan penarikan kedua ditolak 422.
+     - **Dua koneksi sungguhan** di database pengembangan (dua proses PHP; proses A memegang kunci 3 detik): A berhasil (SP-20261202-0007, saldo 10.000). B menunggu sekitar 2 detik, lalu ditolak "tersedia Rp 10.000, diminta Rp 30.000". Tidak ada saldo minus.
+  3. **Keluar anggota** hanya dijalankan pada "Uji 11D".
+- **Browser 1093×614 (database `kasir`):**
+  - kasir: `/anggota` dan API anggota → 403.
+  - **Siklus nyata sebagai bendahara**, anggota baru **A-000006 "Uji 11D"**:
+
+| Langkah | Baris | Jenis | Jumlah | Saldo setelah |
+| --- | --- | --- | ---: | ---: |
+| Daftar lewat form (log `member.created`) | – | – | – | 0 / 0 / 0 |
+| Ubah telepon 0800 → 08111 (log `member.updated`) | – | – | – | – |
+| Setor pokok | SP-20261202-0001 | pokok | +100.000 | 100.000 |
+| Setor wajib 12/2026 | SP-20261202-0002 | wajib | +25.000 | 25.000 |
+| Setor sukarela | SP-20261202-0003 | sukarela | +50.000 | 50.000 |
+| Tarik sukarela | SP-20261202-0004 | sukarela | −20.000 | 30.000 |
+| Tarik Rp 999.999 → 422 "tidak cukup"; tarik wajib → 422 | – | – | – | 30.000 |
+| Balik SP-0004 ("uji 11D balik tarik") | SP-20261202-0005 | sukarela (pembalik) | +20.000 | 50.000 |
+| Balik lagi SP-0004 → 422 "sudah pernah dibalik"; balik SP-0005 → 422 "pembalik tidak bisa dibalik" | – | – | – | 50.000 |
+| Tarik sukarela | SP-20261202-0006 | sukarela | −10.000 | 40.000 |
+| Balik setoran SP-0003 → 422 "tersedia Rp 40.000, diminta Rp 50.000" | – | – | – | 40.000 |
+| Uji serentak, proses A | SP-20261202-0007 | sukarela | −30.000 | 10.000 |
+| Uji serentak, proses B → ditolak | – | – | – | 10.000 |
+| Keluar anggota (total Rp 135.000) | SP-20261202-0008 / 0009 / 0010 | pokok / wajib / sukarela | −100.000 / −25.000 / −10.000 | 0 / 0 / 0 |
+| Setor setelah keluar → 422; keluar lagi → 422 | – | – | – | 0 |
+
+  - **Log aktivitas #59–#71:**
+    - `member.created`, `member.updated`;
+    - 3× `savings.deposited`, 5× `savings.withdrawn` (termasuk 3 dari keluar anggota);
+    - 1× `savings.reversed`, 1× `member.exited` (`total` 135.000).
+    - Setiap log sama detiknya dengan baris ledger pasangannya.
+  - Data uji dibiarkan di database `kasir`. Bisa dipulihkan dari cadangan di atas.
+
+### Batasan
+
+- Contoh `curl` di `docs/api.md` bagian 11D tertulis satu baris panjang.
+- Peringatan zona waktu: lihat bagian keputusan WITA di atas.
+
+### Saran untuk tahap berikutnya
+
+- **11E, Pengguna, hak akses, penutup:** Sonnet upaya sedang; dokumen lengkap, termasuk tabel endpoint 11A.
+- **Tahap kecil penyeragaman WITA** sebelum B4, sesuai keputusan pemilik.
+
+---
+
 ## Tahap 11C: Kasir dan Beranda lewat REST API (1 Des 2026)
 
 Status: **selesai, disetujui pemilik (1 Des 2026), di-commit (`5f9c967`), dan di-push ke `origin/feature/hd2d-ui` bersama perbaikannya.** Cabang `feature/hd2d-ui`, di atas `72143ba`. Tampilan HD-2D tidak disentuh. Tampilan halaman kasir dan Beranda tidak berubah; pemilik mengizinkan cara memuat datanya diubah (1 Des 2026). Tidak ada paket baru, migration, atau pemanggilan Higgsfield.

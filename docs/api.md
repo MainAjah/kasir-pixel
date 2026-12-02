@@ -83,8 +83,12 @@ Jawaban `200` `{"message": "Token dicabut."}`. Setelah itu token tidak berlaku l
 | `POST` | `/penjualan/{id}/batal` | admin | Batalkan penjualan di shift yang masih terbuka |
 | `GET` | `/beranda`, `/beranda/peristiwa`, `/beranda/pos/{pos}` | semua peran (pos dijaga per peran) | Data awal diorama, polling 5 detik, membuka pos |
 | `POST` | `/diorama/simulasi` | admin | Satu penjualan acak untuk demo diorama |
+| `GET`, `POST` | `/anggota`, `/anggota/{id}` (+ `PUT`) | admin, bendahara | Daftar, daftarkan, detail, ubah anggota (Tahap 11D) |
+| `GET`, `POST` | `/anggota/{id}/simpanan` | admin, bendahara | Riwayat simpanan; setor atau tarik |
+| `POST` | `/simpanan/{id}/balik` | admin, bendahara | Pembalikan satu baris simpanan |
+| `POST` | `/anggota/{id}/keluar` | admin, bendahara | Anggota keluar: seluruh saldo ditarik |
 
-Bendahara tidak punya akses ke endpoint kasir dan stok (`403`), sama seperti di aplikasi. Bendahara hanya bisa membaca Beranda.
+Bendahara tidak punya akses ke endpoint kasir dan stok (`403`), sama seperti di aplikasi. Bendahara hanya bisa membaca Beranda serta mengelola anggota dan simpanan. Kasir tidak punya akses ke endpoint anggota (`403`), kecuali pencarian anggota di layar kasir.
 
 ## Produk
 
@@ -434,6 +438,29 @@ POST /api/v1/diorama/simulasi
 - **`pos/{pos}`:** pilihan fitur pos bila peran pengguna boleh membukanya. Bila tidak boleh, `403` dengan pesan untuk diorama ("Pos Inventaris hanya untuk Admin.").
 - **`diorama/simulasi`:** satu penjualan acak sungguhan atas nama kasir contoh. Jawabannya `201` dengan isi pesanan dan `store_event` (`sale.completed`) susunan server untuk diorama lab. Bila tidak ada stok, `422` dengan pesan, tanpa `store_event`.
 
+## Anggota dan simpanan (Tahap 11D)
+
+Sejak Tahap 11D halaman Anggota (daftar, formulir, buku simpanan) hanya kerangka; datanya dibaca dan ditulis lewat endpoint di bawah ini. Bentuk jawaban sama dengan bagian lain: daftar berupa paginator, satu data `{data}`, aksi `{message, data}` dengan `201` untuk baris baru, dan galat isian `422`. Waktu `Y-m-d H:i:s` dalam zona tampilan; tanggal `Y-m-d`; bulan wajib `Y-m`.
+
+**Aturan uang tidak berubah.** Semua tulisan simpanan lewat `PostSaving` (ledger hanya-tambah, `balance_after`, baris pembalik) dan `ExitMember`. Tiap aksi berjalan dalam **satu transaksi database** yang mengunci baris anggota lebih dulu, sehingga dua penarikan hampir bersamaan tidak bisa membuat saldo minus. Setor dan tarik juga mencatat log aktivitas `savings.deposited` / `savings.withdrawn` (anggota, jenis, jumlah, nomor SP) di transaksi yang sama.
+
+| Endpoint | Aturan | Galat |
+| --- | --- | --- |
+| `GET /anggota?q=&status=&page=` | Saldo per jenis dari ledger; `pokok_unpaid` untuk anggota aktif yang belum menyetor pokok | – |
+| `POST /anggota` `{name, phone?, address?, joined_at?}` | Nomor A-000001 dan seterusnya dibuat server, tidak dipakai ulang. Tanggal bergabung tidak boleh di masa depan. Nomor dan status dari luar diabaikan | `422` di `name` atau `joined_at` |
+| `GET /anggota/{id}` | Data, `balances`, `rates` (tarif dari config), `months` (bulan wajib dari bulan bergabung, `paid`) | `404` |
+| `PUT /anggota/{id}` `{name, phone?, address?}` | Hanya nama dan kontak; simpan dan log `member.updated` dalam satu transaksi | `422` di `name` |
+| `GET /anggota/{id}/simpanan?jenis=&page=` | Riwayat terbaru di atas dengan `balance_after`, `is_reversal`, `is_reversed`, `can_reverse` | `404` |
+| `POST /anggota/{id}/simpanan` `{savings_type, kind, amount, period?, note?}` | `kind`: `deposit` atau `withdrawal`. Pokok tepat tarif dan sekali; wajib tepat tarif, sekali per bulan, dari bulan bergabung sampai bulan ini; sukarela setor minimal tarif. Tarik hanya sukarela dan tidak melebihi saldo. Anggota keluar ditolak | `422` di isian validasi atau di `amount` |
+| `POST /simpanan/{id}/balik` `{reason}` | Alasan wajib; sekali per baris; baris pembalik tidak bisa dibalik; saldo tidak boleh minus; boleh untuk anggota yang sudah keluar | `422` di `reason` |
+| `POST /anggota/{id}/keluar` | Tarik seluruh saldo per jenis (satu baris per jenis yang lebih dari nol), status menjadi keluar, log `member.exited`; semuanya satu transaksi. Saldo nol: tanpa baris penarikan, status tetap berubah | `422` di `exit` |
+
+Contoh setor dengan token bendahara:
+
+```bash
+curl -s -X POST $B/anggota/6/simpanan -H "Accept: application/json" -H "Content-Type: application/json"   -H "Authorization: Bearer $TOKEN" -d '{"savings_type":"sukarela","kind":"deposit","amount":50000}'
+```
+
 ## Demo "30% Hard Problem" dengan Postman
 
 Skenario soal: kasir checkout beberapa barang; di tengah proses, barang ke-4 ternyata habis karena dibeli lewat jalur lain. Seluruh keranjang harus di-rollback.
@@ -474,5 +501,6 @@ php artisan test tests/Feature/Api
   - produk, hitung total, checkout, dan mutasi;
   - inventaris (Tahap 11B, `tests/Feature/Api/Inventory/`): penjaga per peran, Daftar Barang, produk dan gambar, kategori, supplier, barang masuk, penyesuaian stok, dan stok keluar;
   - kasir dan Beranda (Tahap 11C, `tests/Feature/Api/Pos/` dan `DashboardApiTest`): layar kasir, pencarian, shift, riwayat, pembatalan, struk, relai peristiwa, data awal Beranda, polling, dan pos;
+  - anggota dan simpanan (Tahap 11D, `tests/Feature/Api/Members/`): penjaga per peran, daftar dan detail, daftarkan dan ubah (atomik), setor, tarik, pembalikan, keluar anggota (termasuk saldo nol dan atomik), log aktivitas, dan urutan kunci untuk penarikan hampir bersamaan;
   - **skenario soal persis:** 5 barang, barang ke-4 habis dibeli kasir lain di antara hitung dan bayar → `409`, tanpa sisa nota, baris, pembayaran, atau mutasi, dan stok kelima barang tidak berubah.
 - **Yang tidak dites:** deadlock sungguhan (dua koneksi bersamaan) tidak bisa diuji dengan tes Pest satu koneksi. Pencegahannya dijelaskan di [desain.md](desain.md).

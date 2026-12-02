@@ -6,7 +6,7 @@ import {
     toPageLinks,
     withQuery,
 } from './api';
-import { formatWaktu } from './format';
+import { formatBulan, formatTanggal, formatWaktu } from './format';
 
 describe('pembantu REST API (Tahap 11)', () => {
     it('422 membawa galat pertama tiap isian dan pesan server', () => {
@@ -115,5 +115,15 @@ describe('formatWaktu (11B)', () => {
         expect(formatWaktu('2026-11-21 10:05:33')).toBe('21/11/2026 10:05');
         expect(formatWaktu('2026-11-21T03:00')).toBe('21/11/2026 03:00');
         expect(formatWaktu(null)).toBe('-');
+    });
+});
+
+describe('formatTanggal dan formatBulan (11D)', () => {
+    it('tanggal dan bulan API menjadi format tampilan lama', () => {
+        expect(formatTanggal('2026-11-21')).toBe('21/11/2026');
+        expect(formatTanggal(null)).toBe('-');
+        expect(formatBulan('2026-11')).toBe('11/2026');
+        expect(formatBulan('2026-11-01')).toBe('11/2026');
+        expect(formatBulan(null)).toBeNull();
     });
 });

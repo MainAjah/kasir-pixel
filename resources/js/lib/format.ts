@@ -23,3 +23,17 @@ export function formatWaktu(value: string | null | undefined): string {
 
     return m ? `${m[3]}/${m[2]}/${m[1]} ${m[4]}:${m[5]}` : (value ?? '-');
 }
+
+/** Tanggal dari REST API ("2026-11-21") menjadi "21/11/2026" (Tahap 11D). */
+export function formatTanggal(value: string | null | undefined): string {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(value ?? '');
+
+    return m ? `${m[3]}/${m[2]}/${m[1]}` : (value ?? '-');
+}
+
+/** Bulan dari REST API ("2026-11") menjadi "11/2026", seperti bulan simpanan wajib dulu. */
+export function formatBulan(value: string | null | undefined): string | null {
+    const m = /^(\d{4})-(\d{2})/.exec(value ?? '');
+
+    return m ? `${m[2]}/${m[1]}` : null;
+}

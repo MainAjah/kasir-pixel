@@ -43,7 +43,10 @@ class PostSaving
 
             $periodDate = $this->validateDeposit($locked, $type, $amount, $period);
 
-            return $this->insert($locked, $type, SavingsEntryType::Deposit, $amount, $userId, $periodDate, null, $note);
+            $entry = $this->insert($locked, $type, SavingsEntryType::Deposit, $amount, $userId, $periodDate, null, $note);
+            $this->logEntry('savings.deposited', $locked, $entry, $userId);
+
+            return $entry;
         });
     }
 
@@ -63,7 +66,10 @@ class PostSaving
                 throw SavingsException::invalid("{$type->label()} tidak bisa ditarik selama anggota masih aktif; hanya lewat proses keluar anggota.");
             }
 
-            return $this->insert($locked, $type, SavingsEntryType::Withdrawal, -$amount, $userId, null, null, $note);
+            $entry = $this->insert($locked, $type, SavingsEntryType::Withdrawal, -$amount, $userId, null, null, $note);
+            $this->logEntry('savings.withdrawn', $locked, $entry, $userId);
+
+            return $entry;
         });
     }
 
@@ -77,7 +83,10 @@ class PostSaving
             $locked = $this->lockActiveMember($member);
             $this->requirePositive($amount);
 
-            return $this->insert($locked, $type, SavingsEntryType::Withdrawal, -$amount, $userId, null, null, 'Keluar anggota');
+            $entry = $this->insert($locked, $type, SavingsEntryType::Withdrawal, -$amount, $userId, null, null, 'Keluar anggota');
+            $this->logEntry('savings.withdrawn', $locked, $entry, $userId);
+
+            return $entry;
         });
     }
 
@@ -125,6 +134,21 @@ class PostSaving
 
             return $entry;
         });
+    }
+
+    /**
+     * Log setor atau tarik (Tahap 11D): anggota, jenis, jumlah, dan nomor SP. Ditulis di dalam
+     * transaksi yang sama dengan baris ledger, jadi keduanya tersimpan atau batal bersama.
+     */
+    private function logEntry(string $action, Member $member, SavingsEntry $entry, int $userId): void
+    {
+        $this->logActivity->handle($action, $member, [
+            'member_number' => $member->member_number,
+            'number' => $entry->number,
+            'type' => $entry->savings_type->value,
+            'amount' => abs($entry->amount),
+            'balance_after' => $entry->balance_after,
+        ], $userId);
     }
 
     private function lockActiveMember(Member $member): Member

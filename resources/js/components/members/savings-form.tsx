@@ -1,10 +1,10 @@
-import { useForm } from '@inertiajs/react';
-import SavingsController from '@/actions/App/Http/Controllers/Members/SavingsController';
+import SavingsController from '@/actions/App/Http/Controllers/Api/Members/SavingsController';
 import InputError from '@/components/input-error';
 import NativeSelect from '@/components/native-select';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useApiForm } from '@/hooks/use-api-form';
 import { canWithdraw, fixedAmount, SAVINGS_TYPES } from '@/lib/savings';
 import { formatRupiah } from '@/lib/format';
 import type { MonthOption, Rates, SavingsType } from '@/types';
@@ -12,18 +12,21 @@ import type { MonthOption, Rates, SavingsType } from '@/types';
 /**
  * Form setor/tarik. Aturan sebenarnya ada di server (PostSaving); form ini hanya
  * mengisi nominal tarif otomatis dan menyembunyikan pilihan yang pasti ditolak.
+ * Tahap 11D: simpan lewat `POST /api/v1/anggota/{id}/simpanan`.
  */
 export default function SavingsForm({
     memberId,
     rates,
     months,
+    onSaved,
 }: {
     memberId: number;
     rates: Rates;
     months: MonthOption[];
+    onSaved: () => void;
 }) {
     const firstUnpaid = months.find((m) => !m.paid);
-    const form = useForm({
+    const form = useApiForm({
         kind: 'deposit',
         savings_type: 'sukarela' as SavingsType,
         amount: '',
@@ -39,7 +42,7 @@ export default function SavingsForm({
     function setType(next: SavingsType) {
         const nominal = fixedAmount(next, rates);
 
-        form.setData((d) => ({
+        form.setAll((d) => ({
             ...d,
             savings_type: next,
             // Pokok dan wajib tidak bisa ditarik: kembali ke setoran.
@@ -50,16 +53,19 @@ export default function SavingsForm({
 
     function submit(e: React.FormEvent) {
         e.preventDefault();
-        form.transform((d) => ({
-            ...d,
-            period:
-                d.savings_type === 'wajib' && d.kind === 'deposit'
-                    ? d.period
-                    : null,
-        }));
-        form.submit(SavingsController.store(memberId), {
-            preserveScroll: true,
-            onSuccess: () => form.reset('amount', 'note'),
+        const d = form.data;
+        void form.submit('POST', SavingsController.store.url(memberId), {
+            body: {
+                ...d,
+                period:
+                    d.savings_type === 'wajib' && d.kind === 'deposit'
+                        ? d.period
+                        : null,
+            },
+            onSuccess: () => {
+                form.setAll((x) => ({ ...x, amount: '', note: '' }));
+                onSaved();
+            },
         });
     }
 
