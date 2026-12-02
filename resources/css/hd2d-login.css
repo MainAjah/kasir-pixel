@@ -1,0 +1,448 @@
+/*
+ * Halaman login HD-2D (Tahap B3). Hanya dimuat oleh pages/auth/login.tsx,
+ * jadi CSS halaman lain tidak bertambah. Memakai token dan komponen B1
+ * (hd2d.css); di sini hanya tata letak, judul, animasi masuk, dan isian
+ * kecil khusus login.
+ *
+ * Sengaja di luar @layer: aturan penyesuai tombol passkey (komponen bawaan
+ * yang memakai utilitas Tailwind) harus menang dari @layer utilities.
+ */
+
+.hd-login {
+    --hd-login-geser: 0 16px;
+
+    position: relative;
+    min-height: 100dvh;
+    overflow-x: clip;
+    background: #121331;
+}
+
+/* ---- Adegan: blok di atas pada layar sempit, latar penuh mulai 1024 px --- */
+
+.hd-login__adegan {
+    position: relative;
+    height: clamp(170px, 28svh, 420px);
+    overflow: hidden;
+}
+
+.hd-login__cadangan {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 38% 50%;
+    image-rendering: pixelated;
+}
+
+/* Tirai gelap di atas adegan, hanya terlihat saat animasi masuk. */
+.hd-login__tirai {
+    position: absolute;
+    inset: 0;
+    background: #05060f;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.hd-login__isi {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    justify-content: center;
+    padding: 16px 16px 32px;
+}
+
+.hd-login__kolom {
+    display: grid;
+    gap: 12px;
+    width: min(420px, 100%);
+    min-width: 0;
+}
+
+@media (min-width: 1024px) {
+    .hd-login {
+        --hd-login-geser: 28px 0;
+    }
+
+    .hd-login__adegan {
+        position: fixed;
+        inset: 0;
+        height: auto;
+    }
+
+    /* Panel di kanan: Greepy berlari di kiri bawah, zombie di tengah. */
+    .hd-login__isi {
+        min-height: 100dvh;
+        align-items: center;
+        justify-content: flex-end;
+        padding: 24px clamp(24px, 6vw, 112px);
+    }
+}
+
+/* ---- Panel dan judul --------------------------------------------------- */
+
+.hd-login__panel {
+    padding: 22px 24px 20px;
+}
+
+.hd-login__kepala {
+    margin-bottom: 18px;
+    padding-bottom: 14px;
+    text-align: center;
+    background: linear-gradient(
+            90deg,
+            transparent,
+            var(--hd-emas-tua) 12%,
+            var(--hd-emas-tua) 88%,
+            transparent
+        )
+        bottom / 100% 1px no-repeat;
+}
+
+.hd-login__judul {
+    font-size: clamp(1.5rem, 1rem + 2vw, 2.125rem);
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: 0.08em;
+    text-wrap: balance;
+    text-shadow:
+        0 0 18px rgb(227 194 122 / 0.45),
+        0 0 4px rgb(227 194 122 / 0.3),
+        0 2px 0 rgb(0 0 0 / 0.75);
+}
+
+.hd-login__keterangan {
+    margin-top: 6px;
+    font-size: 0.9375rem;
+    line-height: 1.4;
+    color: var(--hd-krem-redup);
+}
+
+.hd-login__isian {
+    display: grid;
+    gap: 14px;
+}
+
+/* Galat dari server: garis merah pada kolom (pesannya di dialog penjaga). */
+.hd-login .hd-kolom:has(input[aria-invalid='true']) {
+    border-color: var(--hd-merah);
+    box-shadow:
+        inset 0 -2px 0 var(--hd-merah),
+        inset 0 2px 6px rgb(0 0 0 / 0.5);
+}
+
+/* ---- Tombol lihat kata sandi ------------------------------------------- */
+
+.hd-login__sandi {
+    position: relative;
+}
+
+.hd-login__sandi .hd-kolom input {
+    padding-right: 34px;
+}
+
+.hd-login__lihat {
+    position: absolute;
+    right: 1px;
+    bottom: 1px;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    color: var(--hd-krem-redup);
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+}
+
+.hd-login__lihat:hover,
+.hd-login__lihat[aria-pressed='true'] {
+    color: var(--hd-emas);
+}
+
+.hd-login__lihat:focus-visible {
+    outline: 2px solid var(--hd-emas);
+    outline-offset: -2px;
+}
+
+.hd-login__lihat svg {
+    width: 18px;
+    height: 18px;
+}
+
+/* ---- Ingat saya dan lupa kata sandi ------------------------------------ */
+
+.hd-login__baris {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+}
+
+.hd-login__ingat {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.9375rem;
+    color: var(--hd-krem);
+    cursor: pointer;
+}
+
+.hd-login__centang {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    background: rgb(5 6 16 / 0.72);
+    border: 1px solid var(--hd-emas-tua);
+    box-shadow: inset 0 0 0 2px rgb(5 6 16 / 0.9);
+    cursor: pointer;
+    appearance: none;
+}
+
+.hd-login__centang::before {
+    content: '';
+    width: 8px;
+    height: 8px;
+    background: var(--hd-emas);
+    transform: rotate(45deg) scale(0);
+    transition: transform var(--hd-cepat) var(--hd-pegas);
+}
+
+.hd-login__centang:checked {
+    border-color: var(--hd-emas);
+}
+
+.hd-login__centang:checked::before {
+    transform: rotate(45deg) scale(1);
+}
+
+.hd-login__centang:focus-visible {
+    outline: 2px solid var(--hd-emas);
+    outline-offset: 3px;
+}
+
+.hd-login__tautan {
+    font-size: 0.9375rem;
+    color: var(--hd-emas);
+    text-decoration: underline;
+    text-decoration-color: rgb(227 194 122 / 0.5);
+    text-underline-offset: 3px;
+}
+
+.hd-login__tautan:hover {
+    color: #f3dca6;
+    text-decoration-color: currentColor;
+}
+
+.hd-login__tautan:focus-visible {
+    outline: 2px solid var(--hd-emas);
+    outline-offset: 3px;
+}
+
+/* ---- Tombol masuk: efek tekan lebih dalam, emas tetap saat memuat ----- */
+
+.hd-login__tombol {
+    margin-top: 4px;
+}
+
+.hd-login__tombol:active:not(:disabled) {
+    transform: translateY(2px);
+    filter: brightness(0.94);
+    box-shadow:
+        inset 0 2px 0 rgb(94 71 32 / 0.45),
+        0 0 0 rgb(0 0 0 / 0.45);
+}
+
+.hd-login__tombol[aria-busy='true']:disabled {
+    color: var(--hd-tinta);
+    background: linear-gradient(180deg, #e9cf94 0%, #cfae6a 45%, #a88645 100%);
+    border-color: #5e4720;
+    box-shadow:
+        inset 0 1px 0 rgb(255 248 225 / 0.5),
+        0 2px 0 rgb(0 0 0 / 0.45);
+    text-shadow: none;
+    cursor: progress;
+}
+
+.hd-login__tombol svg {
+    width: 18px;
+    height: 18px;
+}
+
+/* ---- Passkey: komponen bawaan, diberi gaya tombol sekunder B1 ---------- */
+
+.hd-login__passkey {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.hd-login__passkey:empty {
+    display: none;
+}
+
+.hd-login__passkey > div {
+    margin: 0;
+}
+
+.hd-login__passkey [data-slot='separator-root'] {
+    display: none;
+}
+
+.hd-login__passkey span {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 0;
+    font-family: var(--hd-font-judul);
+    font-size: 0.75rem;
+    letter-spacing: 0.14em;
+    color: var(--hd-krem-redup);
+    background: none;
+}
+
+.hd-login__passkey span::before,
+.hd-login__passkey span::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--hd-emas-tua));
+}
+
+.hd-login__passkey span::after {
+    background: linear-gradient(90deg, var(--hd-emas-tua), transparent);
+}
+
+.hd-login__passkey [data-slot='button'] {
+    height: 40px;
+    gap: 8px;
+    font-family: var(--hd-font-judul);
+    font-size: 0.9375rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: var(--hd-krem);
+    background: rgb(12 13 28 / 0.72);
+    border: 1px solid var(--hd-emas-tua);
+    border-radius: 0;
+    box-shadow:
+        inset 0 0 0 2px rgb(12 13 28 / 0.9),
+        inset 0 0 0 3px var(--hd-garis-dalam);
+}
+
+.hd-login__passkey [data-slot='button']:hover:not(:disabled) {
+    color: #fff8e8;
+    background: linear-gradient(
+        180deg,
+        rgb(227 194 122 / 0.18),
+        rgb(227 194 122 / 0.06)
+    );
+}
+
+.hd-login__passkey [data-slot='button']:active:not(:disabled) {
+    transform: translateY(1px);
+}
+
+.hd-login__passkey [data-slot='button']:focus-visible {
+    outline: 2px solid var(--hd-emas);
+    outline-offset: 3px;
+}
+
+.hd-login__passkey p {
+    font-size: 0.8125rem;
+    color: var(--hd-merah);
+}
+
+/* ---- Dialog penjaga toko ----------------------------------------------- */
+
+/*
+ * Layar sempit: dialog tampil di atas form agar galat langsung terlihat tanpa
+ * menggulir. Urutan fokus tidak berubah karena dialog tidak berisi kontrol.
+ */
+.hd-login__dialog {
+    order: -1;
+    min-width: 0;
+}
+
+@media (min-width: 1024px) {
+    .hd-login__dialog {
+        order: 0;
+    }
+}
+
+/* ---- Animasi masuk (≤ 1,2 detik; nilai sama dengan login-logic.ts) ---- */
+
+.hd-login[data-intro='main'] .hd-login__tirai {
+    animation: hd-login-tirai 900ms ease-out 0ms both;
+}
+
+.hd-login[data-intro='main'] .hd-login__panel {
+    animation: hd-login-panel 520ms var(--hd-pegas) 120ms both;
+}
+
+.hd-login[data-intro='main'] .hd-login__judul {
+    animation: hd-login-judul 700ms ease-out 300ms both;
+}
+
+.hd-login[data-intro='main'] .hd-login__dialog {
+    animation: hd-login-dialog 520ms var(--hd-pegas) 560ms both;
+}
+
+@keyframes hd-login-tirai {
+    from {
+        opacity: 1;
+    }
+    to {
+        opacity: 0;
+    }
+}
+
+@keyframes hd-login-panel {
+    from {
+        opacity: 0;
+        translate: var(--hd-login-geser);
+    }
+}
+
+@keyframes hd-login-judul {
+    from {
+        opacity: 0;
+        letter-spacing: 0.22em;
+        text-shadow: 0 0 0 transparent;
+    }
+    60% {
+        opacity: 1;
+        text-shadow:
+            0 0 28px rgb(227 194 122 / 0.75),
+            0 0 6px rgb(227 194 122 / 0.5),
+            0 2px 0 rgb(0 0 0 / 0.75);
+    }
+}
+
+@keyframes hd-login-dialog {
+    from {
+        opacity: 0;
+        translate: 0 12px;
+    }
+}
+
+/* Gerak dikurangi: tanpa animasi masuk, tanpa putaran, tanpa transisi. */
+@media (prefers-reduced-motion: reduce) {
+    .hd-login .hd-login__tirai,
+    .hd-login .hd-login__panel,
+    .hd-login .hd-login__judul,
+    .hd-login .hd-login__dialog,
+    .hd-login .animate-spin {
+        animation: none;
+    }
+
+    .hd-login__centang::before,
+    .hd-login__passkey [data-slot='button'] {
+        transition: none;
+    }
+}

@@ -1,5 +1,143 @@
 # PROGRESS
 
+## Tahap HD-2D B3: Halaman login bergaya HD-2D (2 Des 2026)
+
+Status: **selesai, di-commit, dan di-push** ke `origin/feature/hd2d-ui`. Hanya lapisan tampilan yang berubah. Logika login, validasi, form Inertia, batas percobaan, pengalihan, dan pesan galat server tetap. Tidak ada paket baru, aset baru, atau pemanggilan Higgsfield.
+
+### Yang dibuat
+
+- **`pages/auth/login.tsx`** (ditulis ulang, hanya tampilan):
+  - tetap memakai `<Form {...store.form()} resetOnSuccess={['password']}>`, nama dan id isian (`email`, `password`, `remember`), `PasskeyVerify`, tautan lupa kata sandi, prop `status`, `disabled={processing}`, dan `data-test="login-button"`;
+  - layar penuh tanpa tata letak auth bawaan (`layout = (page) => page`, sama seperti lab).
+- **Latar:** `HdSceneBackdrop` (B2b) dipakai tanpa diubah: toko senja, lampu menyala, genangan memantulkan langit, tetesan sehabis hujan, mutu otomatis tingkat 0–4.
+  - Bila WebGL tidak ada, gagal, hilang, atau terlalu lambat, halaman login menampilkan `konsep-senja.png` (aset Tahap A) di atas latar gradien. three.js tidak diunduh sama sekali bila WebGL2 tidak tersedia.
+- **Panel kanan** (`HdPanel`):
+  - judul nama toko (`config('app.name')`) dengan huruf Cinzel berpendar emas;
+  - `HdInput` Email dan Kata sandi, dengan label terhubung; tombol lihat sandi memakai `aria-pressed`;
+  - centang "Ingat saya" bergaya berlian dan tautan "Lupa kata sandi?";
+  - `HdButton` besar dengan efek tekan lebih dalam. Saat memuat tombol tetap emas, ditambah putaran dan teks "Memeriksa…";
+  - tombol passkey diberi gaya tombol sekunder B1 hanya lewat CSS, tanpa mengubah komponennya.
+- **Galat sebagai dialog JRPG:** `HdShopkeeperDialog` (zombie) selalu terpasang. Isinya:
+  - sapaan saat halaman dibuka;
+  - "Sebentar, kuperiksa dulu…" saat memuat;
+  - galat server apa adanya, berwarna merah;
+  - status sesi, berwarna hijau.
+
+  Karena selalu terpasang, wilayah `aria-live`-nya pasti mengumumkan setiap perubahan. Isian yang salah mendapat `aria-invalid`, `aria-describedby` ke teks galat, dan garis merah.
+- **Animasi masuk 1,1 detik** (paling lama 1,2 detik): tirai gelap memudar, panel bergeser masuk, judul berpendar, lalu dialog muncul.
+  - Tombol papan ketik atau klik apa pun melewatinya, dan ketikan pertama tetap masuk ke isian.
+  - Saat gerak dikurangi: tidak ada animasi masuk, putaran, atau transisi. Adegan statis (tanpa partikel, Greepy duduk) lewat aturan adegan yang sudah ada.
+- **Tata letak:**
+  - mulai lebar 1024 px: adegan penuh, panel 420 px di kanan. Greepy berlari di kiri bawah dan zombie di tengah, jadi tidak tertutup (dihitung dengan `projectNdc` dan dites);
+  - di bawah 1024 px: adegan di atas (28svh), lalu dialog, lalu panel. Dialog sengaja di atas form agar galat langsung terlihat di HP tanpa menggulir.
+- **Berkas baru:**
+  - `components/hd2d/login-logic.ts`: urutan animasi, kalimat dialog, ukuran panel;
+  - `components/hd2d/use-login-intro.ts`;
+  - `css/hd2d-login.css`: hanya dimuat halaman login, sehingga `hd2d.css` dan CSS halaman lain tidak bertambah;
+  - `components/hd2d/login.test.ts`;
+  - `tests/Feature/Auth/LoginPageTest.php`.
+- **Setelah login berhasil:** pengalihan tetap seperti sebelumnya (ke Beranda), karena B4 belum ada. Ini sudah dicoba di browser, termasuk kuki "Ingat saya".
+
+### Pengukuran (Playwright, Intel UHD lewat ANGLE D3D11, konsol bersih)
+
+- **FPS per tingkat mutu.** Adegan yang sama dipaksa ke tiap tingkat di `/hd2d-scene-lab?tingkat=N`, karena halaman login sengaja tidak punya tombol lab:
+
+| Tingkat | 1366×768: FPS, CPU p50/p90, draw call | 1920×1080: FPS, CPU p50/p90, draw call |
+| --- | --- | --- |
+| 0 penuh | 27,1 · 1,2/2,2 ms · 99 | 27,4 · 0,8/1,7 ms · 99 |
+| 1 tanpa riak | 27,1 · 1,2/2,2 ms · 98 | 27,0 · 1,2/2,4 ms · 98 |
+| 2 genangan statis | 27,2 · 1,1/1,9 ms · 98 | 27,3 · 1,2/1,7 ms · 98 |
+| 3 tetesan separuh | 27,3 · 1,2/1,9 ms · 98 | 27,3 · 0,8/1,7 ms · 98 |
+| 4 tanpa post/bayangan | 27,4 · 0,9/1,3 ms · 80 | 27,2 · 0,8/1,5 ms · 80 |
+
+- **FPS halaman login sendiri** (mutu otomatis, dihitung dari bingkai yang memuat draw call, 8 detik):
+  - 27,5 di 1366×768, 1920×1080, dan 390×844;
+  - 27,1 saat gerak dikurangi (adegan statis tetapi tetap digambar);
+  - batas loop 30 FPS.
+- **Lepas sumber daya** (20× bolak-balik login → lupa kata sandi → kembali, navigasi Inertia):
+  - 42 konteks WebGL dibuat dan 42 dilepas (cek dukungan dan adegan);
+  - setelah keluar dari login tidak ada kanvas tersisa;
+  - heap JS sesudah GC: 7,9 MB → 11,0 MB (10×) → 11,3 MB (20×) → 8,9 MB setelah keluar.
+- **Bundle (gzip `-9`, dibanding build sebelum B3):**
+  - potongan login 5,6 KB (2,3 KB gzip) dan CSS login 6,1 KB (1,9 KB gzip);
+  - total muat awal login +10,6 KB gzip (komponen B1, latar, dialog, potret);
+  - three.js dan adegan hanya lewat `import()`: 626 KB mentah / 159 KB gzip, dan hanya bila WebGL2 ada.
+- **Bundle halaman lain:**
+  - semua halaman aplikasi sama atau lebih kecil dalam gzip;
+  - `app.css` −0,2 KB, karena utilitas Tailwind login lama hilang;
+  - entri `app.js` +79 B mentah (daftar preload login bertambah), gzip sama;
+  - `confirm-password` dan `reset-password` +178 B mentah tetapi −0,3 KB gzip, karena `PasswordInput` pindah ke potongannya sendiri;
+  - **pengecualian:** dua lab admin naik karena potongan bersama dengan login dipecah ulang: `/hd2d-lab` +0,15 KB gzip dan `/hd2d-scene-lab` +0,5 KB gzip.
+- **Kontras dari piksel nyata.** Adegan difoto 3× tanpa panel, lalu lapisan panel, kolom, atau dialog digabungkan di atas tiap piksel di bawah setiap teks. Yang dicatat nilai terburuk:
+
+| Teks | 1366×768 | 1920×1080 | 390×844 |
+| --- | --- | --- | --- |
+| Judul emas | 9,61 | 8,75 | 10,72 |
+| Keterangan, label, "ATAU" | ≥ 6,02 | ≥ 6,18 | ≥ 8,35 |
+| Isi kolom / teks contoh kolom | 15,38 / 5,09 | 15,39 / 5,12 | 16,32 / 5,37 |
+| "Ingat saya" / "Lupa kata sandi?" | 12,79 / 9,12 | 12,43 / 9,18 | 15,83 / 11,25 |
+| Tombol Masuk / passkey | 8,61 / 15,10 | 8,61 / 15,36 | 8,61 / 15,88 |
+| Dialog: nama / galat merah | 10,58 / 6,43 | 10,98 / 6,32 | 11,22 / 6,70 |
+
+  Di bawah panel 1366 ada piksel hampir putih (luminansi 0,997, halo lampu), tetapi semua teks tetap ≥ 4,5:1.
+- **Papan ketik:**
+  - urutan Tab: email → kata sandi → lihat sandi → Ingat saya → Lupa kata sandi? → Masuk → passkey;
+  - semua punya garis fokus emas 2 px (isian: bingkai kolom emas);
+  - Enter mengirim form, termasuk saat latar cadangan.
+
+### Tangkapan layar (`.playwright-mcp/b3/`, tidak di-commit)
+
+- **Desktop 1920×1080:** `desktop-1920x1080-{1-normal,2-galat,3-memuat,4-gerak-dikurangi}.png`.
+- **Laptop 1366×768:**
+  - `laptop-1366x768-{1-normal,2-galat,3-memuat,4-gerak-dikurangi}.png`;
+  - tambahan `0-animasi-masuk`, `5-cadangan-tanpa-webgl`, `6-fokus-keyboard`.
+- **HP 390×844 (halaman penuh):** `hp-390x844-{1-normal,2-galat,3-memuat,4-gerak-dikurangi}.png`.
+- **HP lain:** `hp-360x640-1-normal.png` dan `hp-480x854-1-normal.png`. Tidak ada gulir mendatar di 360, 390, dan 480.
+
+### Pemeriksaan
+
+- **Pest 620 lulus.** `AuthenticationTest` dan tes auth lain tidak diubah. Tes baru `LoginPageTest` (5):
+  - komponen dan props sama;
+  - status sesi diteruskan;
+  - kredensial salah mengembalikan galat `auth.failed` di email;
+  - isian kosong ditolak;
+  - `remember` menyimpan kuki ingat.
+- **Vitest 419 lulus.** Tes baru `login.test.ts` (18):
+  - animasi ≤ 1,2 detik dan nilai CSS sama dengan TS;
+  - animasi mati saat gerak dikurangi;
+  - urutan kalimat dialog;
+  - ukuran panel sama dengan CSS;
+  - Greepy dan zombie tidak tertutup panel di 6 ukuran layar;
+  - kontras warna khusus login;
+  - nama isian dan penanda tes tetap;
+  - three tidak diimpor langsung.
+- tsc bersih, Pint lulus, build berhasil, lint hanya dua peringatan lama di `docs/referensi-karakter/alat/`, format bersih, dan semua berkas LF.
+
+### Keputusan yang saya ambil sendiri
+
+- **Label "Email", bukan "nama pengguna":** Fortify login dengan email, dan nama isian tidak boleh berubah.
+- **Passkey tetap ada** karena fitur ini aktif di Fortify. Letaknya di bawah tombol Masuk, setelah "atau".
+- **Tidak ada layar "klik untuk memulai"** (catatan B3–B6 lama). Spesifikasi B3 meminta animasi masuk ≤ 1,2 detik yang bisa dilewati; judul tetap berpendar.
+- **Dialog penjaga selalu tampil** (dengan sapaan), agar pengumuman `aria-live` andal. Di HP dialog berada di atas form.
+- **Urutan tab:** `tabIndex` positif dari form lama dibuang, sehingga urutan mengikuti DOM. Tombol lihat sandi sekarang bisa difokus (dulu `tabIndex=-1`).
+- **Latar cadangan:** gambar diatur oleh halaman login, bukan dengan menambah prop ke `HdSceneBackdrop`, sehingga komponen B1/B2 dan lab tidak berubah.
+- **Tidak perlu concept art baru untuk judul:** Cinzel dengan pendar emas sudah cukup, jadi tidak ada usulan Higgsfield.
+
+### Butir terbuka
+
+- **Pesan galat server masih berbahasa Inggris** ("These credentials do not match our records."), karena `lang/id/auth.php` belum ada; ini berlaku juga untuk pesan batas percobaan. Menerjemahkannya adalah perubahan sisi server, jadi perlu izin.
+- **Dua lab admin naik 0,15–0,5 KB gzip** karena pemecahan potongan bersama (lihat Bundle).
+- **Saat gerak dikurangi, adegan statis tetapi tetap digambar ±27 FPS.** Bisa dibekukan (`setFrozen`) untuk menghemat baterai bila disetujui.
+- **Di HP, potongan adegan sempit:** zombie dan lapak terlihat, tetapi Greepy (di kiri) keluar bingkai.
+- **Bilah kemajuan Inertia masih abu-abu** (`app.tsx`, berlaku global; tidak disentuh).
+- **FPS di perangkat pemilik belum diukur** (angka di atas dari Intel UHD lewat Playwright).
+
+### Saran untuk tahap berikutnya
+
+- B4 (kasir utama HD-2D, termasuk transisi dari login ke kasir): Sonnet atau Opus, upaya tinggi.
+
+---
+
 ## Tahap Z: Penyeragaman zona waktu ke WITA (2 Des 2026)
 
 Status: **selesai, di-commit, dan di-push** ke `origin/feature/hd2d-ui`. Ini bukan tahap desain: tampilan tidak berubah, hanya perilaku waktu. Logika bisnis lain, aturan harga, dan struktur database tidak disentuh. Tidak ada paket baru, migration, atau pemanggilan Higgsfield.
