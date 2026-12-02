@@ -6,13 +6,16 @@ import { ZOMBIE, focusPoint, projectNdc } from '../../hd2d/scene/layout';
 import {
     FALLBACK_ICON,
     HD_ICON_KEYS,
+    KASIR_EFFECTS,
     KASIR_LINES,
     KASIR_PANEL,
     KASIR_XP,
     STALL_NDC,
     catalogRows,
+    coinArc,
     cursorIndex,
     decideEnter,
+    effectEndMs,
     formatTanggalPendek,
     hdIconKey,
     kasirPanelSpan,
@@ -498,5 +501,48 @@ describe('struk setelah bayar', () => {
 
         expect(pos).toContain('className="hd-kertas-cetak"');
         expect(css).toMatch(/\.hd-kertas-cetak \{\s+display: none;/);
+    });
+});
+
+describe('efek adegan', () => {
+    const effects = read('./kasir/effects.tsx');
+
+    it('singkat: semua efek selesai dalam 1,3 detik', () => {
+        expect(effectEndMs()).toBeLessThanOrEqual(1300);
+        expect(KASIR_EFFECTS.maxNodes).toBeGreaterThanOrEqual(
+            KASIR_EFFECTS.coins + 3,
+        );
+    });
+
+    it('lengkung koin tetap dan menyebar ke dua sisi', () => {
+        const arcs = Array.from({ length: KASIR_EFFECTS.coins }, (_, i) =>
+            coinArc(i),
+        );
+
+        expect(arcs).toEqual(
+            Array.from({ length: KASIR_EFFECTS.coins }, (_, i) => coinArc(i)),
+        );
+        expect(arcs[0].dx).toBe(-60);
+        expect(arcs.at(-1)!.dx).toBe(60);
+        expect(Math.min(...arcs.map((a) => a.lift))).toBeGreaterThanOrEqual(70);
+        expect(coinArc(0, 1)).toEqual({ dx: 0, lift: 70 });
+    });
+
+    it('lapisan efek tidak menangkap klik dan mati saat gerak dikurangi', () => {
+        expect(css).toMatch(
+            /\.hd-kasir__efek \{[^}]*pointer-events: none;[^}]*\}/,
+        );
+        expect(css).toMatch(
+            /@media \(prefers-reduced-motion: reduce\) \{\s+\.hd-kasir__efek \{\s+display: none;/,
+        );
+        expect(effects).toContain('if (reducedMotion || document.hidden)');
+    });
+
+    it('hanya transform dan opacity yang dianimasikan, adegan lewat API B4', () => {
+        expect(effects).not.toMatch(/\{\s*(left|top|width|height|margin):/);
+        expect(effects).toContain('scene?.flash()');
+        expect(effects).toContain('scene?.reactToCheckout()');
+        expect(effects).toContain("onStoreEvent('item.scanned'");
+        expect(effects).toContain("onStoreEvent('sale.completed'");
     });
 });

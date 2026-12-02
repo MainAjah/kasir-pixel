@@ -5,6 +5,7 @@ import PosController from '@/actions/App/Http/Controllers/Api/Pos/PosController'
 import HdButton from '@/components/hd2d/button';
 import { KASIR_LINES, shiftStatus } from '@/components/hd2d/kasir-logic';
 import type { KasirLine } from '@/components/hd2d/kasir-logic';
+import KasirEffects from '@/components/hd2d/kasir/effects';
 import KasirOpenShift from '@/components/hd2d/kasir/open-shift';
 import KasirTopBar from '@/components/hd2d/kasir/top-bar';
 import { HdCorners } from '@/components/hd2d/panel';
@@ -13,6 +14,7 @@ import type { BackdropStatus } from '@/components/hd2d/scene-backdrop';
 import HdShopkeeperDialog from '@/components/hd2d/shopkeeper-dialog';
 import type { CatalogProduct, PosShift } from '@/components/pos/catalog';
 import PosScreen from '@/components/pos/pos-screen';
+import type { HD2DScene } from '@/hd2d/scene/hd2d-scene';
 import { useApi } from '@/hooks/use-api';
 import '../../../css/hd2d-kasir.css';
 
@@ -40,7 +42,9 @@ export default function KasirIndex() {
     const pos = data?.data ?? null;
     const [sceneStatus, setSceneStatus] = useState<BackdropStatus>('memuat');
     const [line, setLine] = useState<KasirLine | null>(null);
+    const [scene, setScene] = useState<HD2DScene | null>(null);
     const xpRef = useRef<HTMLDivElement>(null);
+    const stageRef = useRef<HTMLDivElement>(null);
     const sceneFailed = sceneStatus !== 'memuat' && sceneStatus !== 'siap';
     const status = shiftStatus(pos !== null, pos?.shift ?? null);
 
@@ -58,8 +62,8 @@ export default function KasirIndex() {
         <div className="hd-akar hd-kasir">
             <Head title="Kasir" />
 
-            <div className="hd-kasir__adegan" aria-hidden="true">
-                <HdSceneBackdrop onStatus={setSceneStatus} />
+            <div className="hd-kasir__adegan" aria-hidden="true" ref={stageRef}>
+                <HdSceneBackdrop onScene={setScene} onStatus={setSceneStatus} />
                 {sceneFailed && (
                     <img
                         src={LATAR_CADANGAN}
@@ -126,6 +130,8 @@ export default function KasirIndex() {
                     </div>
                 )}
             </main>
+
+            <KasirEffects scene={scene} stageRef={stageRef} xpRef={xpRef} />
         </div>
     );
 }

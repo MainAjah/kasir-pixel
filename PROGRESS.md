@@ -2,13 +2,11 @@
 
 ## Keadaan terakhir dan langkah berikutnya
 
-- **Terakhir:** B4c (bayar di halaman yang sama, panel struk, dialog batal JRPG, F8/Esc) di-commit, belum di-push. Sebelumnya B4a (kerangka, bilah atas, buka shift) dan B4b (daftar barang dan keranjang).
-  - Kerangka: `pages/kasir/index.tsx` (adegan latar, bilah atas `kasir/top-bar.tsx`, dialog penjaga kiri bawah, panel kanan `main.hd-kasir__panel`).
-  - Isi panel: `components/pos/pos-screen.tsx` (logika jual lama tetap) memakai `kasir/product-list.tsx`, `kasir/cart.tsx`, `kasir/member-field.tsx`, `kasir/receipt.tsx`, `kasir/confirm-dialog.tsx`.
-  - Bayar berhasil: tetap di halaman, panel struk menggantikan bagian bayar, `sale.completed` dipancarkan langsung, data kasir dimuat ulang, kertas `#struk` (dari `components/pos/receipt-paper.tsx`, dipakai juga halaman struk) siap dicetak lewat portal.
-  - Pintasan baru: F8 ke uang diterima, Esc di uang kembali ke pindai. Enter di uang dengan keranjang kosong atau uang kurang dijawab penjaga.
+- **Terakhir:** B4d (efek adegan) di-commit, belum di-push. Sebelumnya B4a (kerangka, bilah atas, buka shift), B4b (daftar barang dan keranjang), B4c (bayar di halaman, panel struk, dialog batal JRPG, F8/Esc).
+  - Kerangka `pages/kasir/index.tsx`; isi panel `components/pos/pos-screen.tsx` (logika jual lama tetap) dengan komponen di `components/hd2d/kasir/`; logika tampilan `components/hd2d/kasir-logic.ts` (dites `kasir.test.ts`); CSS `resources/css/hd2d-kasir.css`.
+  - Efek: `kasir/effects.tsx` mendengar `item.scanned` (kilau di lapak, ikon terbang ke keranjang) dan `sale.completed` (`scene.flash()`, `scene.reactToCheckout()`, 8 koin ke kotak XP, "+10 XP"). DOM + WAAPI, transform/opacity saja, `pointer-events: none`, mati saat gerak dikurangi, selesai < 1,3 detik.
   - Uji bayar di Playwright memakai respons palsu lewat `page.route` (tidak menulis penjualan ke database).
-- **Berikutnya:** B4d (efek adegan: kilau di lapak saat tambah, koin dan XP saat bayar, tanpa menghalangi input), B4e (layar kecil), lalu Playwright tiga ukuran, pengukuran, PROGRESS/CREDITS, push.
+- **Berikutnya:** B4e (layar kecil: adegan pendek, panel penuh, keranjang dan total menempel di bawah sebagai bilah yang bisa dibuka), lalu Playwright tiga ukuran, pengukuran, PROGRESS/CREDITS, push.
 - Bagian ini diperbarui setelah tiap commit kecil (lihat aturan di bawah).
 
 ## Aturan pemilik untuk B4 dan sesudahnya (2 Des 2026)

@@ -208,6 +208,7 @@ export default function KasirCart({
                 <h2
                     id="keranjang-judul"
                     className="hd-judul hd-kasir__keranjang-judul"
+                    data-efek-keranjang=""
                 >
                     Keranjang{' '}
                     <span className="hd-kasir__lencana hd-angka">

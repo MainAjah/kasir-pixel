@@ -793,6 +793,108 @@
     }
 }
 
+/* ---- Efek adegan (hiasan, tidak menangkap klik) ------------------------- */
+
+.hd-kasir__efek {
+    position: fixed;
+    inset: 0;
+    z-index: 4;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.hd-efek {
+    position: absolute;
+    top: 0;
+    left: 0;
+    pointer-events: none;
+    will-change: transform, opacity;
+}
+
+/* Kilau empat sudut: titik terang dan dua sinar silang. */
+.hd-efek-kilau {
+    width: 40px;
+    height: 40px;
+    margin: -20px 0 0 -20px;
+    background: radial-gradient(
+        circle,
+        #fff8e8 0 2px,
+        rgb(243 220 166 / 0.9) 3px,
+        transparent 8px
+    );
+}
+
+.hd-efek-kilau::before,
+.hd-efek-kilau::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 40px;
+    height: 2px;
+    margin: -1px 0 0 -20px;
+    background: linear-gradient(
+        90deg,
+        transparent,
+        #fff3c4 40%,
+        #fff3c4 60%,
+        transparent
+    );
+}
+
+.hd-efek-kilau::after {
+    transform: rotate(90deg);
+}
+
+.hd-efek-barang {
+    width: 32px;
+    height: 32px;
+    margin: -16px 0 0 -16px;
+    filter: drop-shadow(0 0 6px rgb(227 194 122 / 0.8));
+}
+
+.hd-efek-barang img {
+    width: 32px;
+    height: 32px;
+    image-rendering: pixelated;
+}
+
+.hd-efek-koin {
+    width: 18px;
+    height: 18px;
+    margin: -9px 0 0 -9px;
+    background: radial-gradient(
+        circle at 35% 30%,
+        #fff3c4 0 2px,
+        #f3dca6 4px,
+        var(--hd-emas) 6px,
+        var(--hd-emas-tua) 9px
+    );
+    border-radius: 50%;
+    box-shadow:
+        0 0 0 1px #5e4720,
+        0 0 8px rgb(227 194 122 / 0.7);
+}
+
+.hd-efek-xp {
+    width: 64px;
+    margin: -10px 0 0 -32px;
+    font-family: var(--hd-font-judul);
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--hd-emas);
+    text-align: center;
+    text-shadow:
+        0 1px 0 rgb(0 0 0 / 0.8),
+        0 0 8px rgb(227 194 122 / 0.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .hd-kasir__efek {
+        display: none;
+    }
+}
+
 /* ---- Dialog konfirmasi bergaya JRPG (di portal, di luar .hd-kasir) ------ */
 
 .hd-tanya.hd-modal {

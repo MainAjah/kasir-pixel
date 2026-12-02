@@ -461,3 +461,52 @@ export function receiptFromSale(
         })),
     };
 }
+
+// ---- Efek adegan -------------------------------------------------------------
+
+/**
+ * Efek hiasan halaman kasir (Tahap B4): kilau di lapak dan ikon terbang ke
+ * keranjang saat barang masuk, koin ke kotak XP dan "+XP" saat bayar. Hanya
+ * transform dan opacity (WAAPI), lapisan tidak menangkap klik, semuanya selesai
+ * dalam ±1,2 detik, dan mati saat gerak dikurangi. Hasil transaksi tidak pernah
+ * bergantung pada efek ini (panel dan dialog penjaga tetap yang utama).
+ */
+export const KASIR_EFFECTS = {
+    sparkleMs: 600,
+    flyMs: 520,
+    coins: 8,
+    coinMs: 720,
+    coinStaggerMs: 40,
+    xpDelayMs: 420,
+    xpMs: 800,
+    /** Batas elemen efek sekaligus; lebih dari ini efek baru dilewati. */
+    maxNodes: 40,
+} as const;
+
+/** Waktu sampai efek terpanjang selesai (ms). */
+export function effectEndMs(): number {
+    const e = KASIR_EFFECTS;
+
+    return Math.max(
+        e.sparkleMs,
+        e.flyMs,
+        e.coinMs + e.coinStaggerMs * (e.coins - 1),
+        e.xpDelayMs + e.xpMs,
+    );
+}
+
+/**
+ * Lengkung koin ke-i: geser samping (px) dan tinggi puncak (px) di atas garis
+ * lurus asal–tujuan. Tetap (bukan acak) supaya tangkapan layar bisa diulang.
+ */
+export function coinArc(
+    index: number,
+    count: number = KASIR_EFFECTS.coins,
+): { dx: number; lift: number } {
+    const t = count <= 1 ? 0.5 : index / (count - 1);
+
+    return {
+        dx: Math.round((t - 0.5) * 120),
+        lift: 70 + ((index * 37) % 60),
+    };
+}
