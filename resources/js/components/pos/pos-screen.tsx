@@ -1,17 +1,46 @@
-import { router } from '@inertiajs/react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { usePage } from '@inertiajs/react';
+import {
+    useCallback,
+    useEffect,
+    useEffectEvent,
+    useRef,
+    useState,
+} from 'react';
+import { createPortal } from 'react-dom';
 import LookupController from '@/actions/App/Http/Controllers/Api/Pos/LookupController';
+import ApiSaleController from '@/actions/App/Http/Controllers/Api/SaleController';
 import KasirCart from '@/components/hd2d/kasir/cart';
+import KasirConfirmDialog from '@/components/hd2d/kasir/confirm-dialog';
 import KasirProductList from '@/components/hd2d/kasir/product-list';
-import { KASIR_LINES, decideEnter } from '@/components/hd2d/kasir-logic';
+import KasirReceipt from '@/components/hd2d/kasir/receipt';
+import {
+    KASIR_LINES,
+    decideEnter,
+    receiptFromSale,
+} from '@/components/hd2d/kasir-logic';
 import type { KasirLine, KasirRow } from '@/components/hd2d/kasir-logic';
+import { apiGet } from '@/lib/api';
 import { checkout } from '@/lib/checkout';
+import { formatRupiah, formatWaktu } from '@/lib/format';
 import { emitStoreEvent } from '@/lib/store-events';
 import type { MemberHit } from '@/types';
 import { cartCount, filterCatalog } from './catalog';
 import type { CartLine, CatalogProduct, UnitHit } from './catalog';
+import ReceiptPaper, { PRINT_CSS } from './receipt-paper';
+import type { Receipt } from './receipt-paper';
 
 export type { PosShift } from './catalog';
+
+/** Nota lengkap dari `GET /api/v1/penjualan/{id}` (hanya yang dipakai struk). */
+type ApiSale = {
+    created_at: string;
+    cashier: string | null;
+    member: { number: string; name: string } | null;
+    method_label: string | null;
+};
+
+/** Transaksi terakhir yang berhasil: panel struk dan kertas cetak. */
+type LastSale = { id: number; receipt: Receipt; url: string };
 
 async function getJson<T>(url: string): Promise<{ ok: boolean; data: T }> {
     const res = await fetch(url, {
@@ -29,18 +58,23 @@ async function getJson<T>(url: string): Promise<{ ok: boolean; data: T }> {
  * harga dihitung ulang server. Tahap 10: bayar lewat REST API
  * (POST /api/v1/penjualan); bila satu barang gagal, seluruh transaksi
  * dibatalkan dan baris barang itu ditandai. Kabar untuk kasir (tambah, habis,
- * tidak ditemukan) lewat dialog penjaga toko (`say`), yang juga diumumkan ke
- * pembaca layar.
+ * tidak ditemukan, bayar) lewat dialog penjaga toko (`say`), yang juga
+ * diumumkan ke pembaca layar. Sejak B4 bayar berhasil tidak pindah halaman:
+ * panel struk tampil di keranjang dan struk bisa langsung dicetak.
  */
 export default function PosScreen({
     cashier,
     catalog,
     say,
+    onSaleCompleted,
 }: {
     cashier: { id: number; name: string };
     catalog: CatalogProduct[];
     say: (line: KasirLine) => void;
+    /** Penjualan tersimpan: muat ulang stok katalog dan jumlah transaksi shift. */
+    onSaleCompleted?: () => void;
 }) {
+    const storeName = usePage().props.name;
     const [cart, setCart] = useState<CartLine[]>([]);
     const [query, setQuery] = useState('');
     const [tab, setTab] = useState('Semua');
@@ -50,8 +84,11 @@ export default function PosScreen({
     const [member, setMember] = useState<MemberHit | null>(null);
     // Produk yang membuat checkout terakhir gagal (409), untuk menandai barisnya.
     const [failedProductId, setFailedProductId] = useState<number | null>(null);
+    const [lastSale, setLastSale] = useState<LastSale | null>(null);
+    const [confirmCancel, setConfirmCancel] = useState(false);
 
     const scanRef = useRef<HTMLInputElement>(null);
+    const tenderedRef = useRef<HTMLInputElement>(null);
     const cartEmptyRef = useRef(true);
 
     const total = cart.reduce((sum, l) => sum + l.qty * l.price, 0);
@@ -70,6 +107,28 @@ export default function PosScreen({
         [],
     );
 
+    /**
+     * F8: langsung ke "Uang diterima" (isinya terpilih, tinggal ketik). Bila
+     * keranjang kosong, penjaga toko yang menjawab.
+     */
+    const goToPayment = useEffectEvent(() => {
+        if (confirmCancel) {
+            return;
+        }
+
+        const field = tenderedRef.current;
+
+        if (cart.length === 0 || !field) {
+            say(KASIR_LINES.keranjangKosong());
+            focusScan();
+
+            return;
+        }
+
+        field.focus();
+        field.select();
+    });
+
     // Kolom cari/scan selalu fokus: saat dibuka, setelah klik di area kosong
     // atau tab kategori, dan saat scanner mulai mengetik ketika fokus sedang
     // tidak di kolom isian mana pun.
@@ -80,6 +139,13 @@ export default function PosScreen({
             !!el && /^(INPUT|SELECT|TEXTAREA|BUTTON|A)$/.test(el.tagName);
 
         const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'F8') {
+                e.preventDefault();
+                goToPayment();
+
+                return;
+            }
+
             if (
                 !isField(document.activeElement) &&
                 e.key.length === 1 &&
@@ -262,12 +328,23 @@ export default function PosScreen({
         setTendered('');
         setError(null);
         setFailedProductId(null);
+        setLastSale(null);
         say(KASIR_LINES.batal());
         focusScan();
     }
 
     async function pay() {
         if (!canPay) {
+            if (paying) {
+                return;
+            }
+
+            if (cart.length === 0) {
+                say(KASIR_LINES.keranjangKosong());
+            } else if (change < 0) {
+                say(KASIR_LINES.uangKurang(-change));
+            }
+
             return;
         }
 
@@ -288,23 +365,58 @@ export default function PosScreen({
         if (result.ok) {
             const { sale } = result;
 
-            // Struk lalu kartu "Transaksi Berhasil" dan diorama, lewat flash yang
-            // sama dengan alur lama (StoreEventBridge dan halaman struk).
-            router.visit(sale.receipt_url, {
-                onSuccess: () =>
-                    router.flash('store_event', {
-                        name: 'sale.completed',
-                        detail: {
-                            number: sale.number,
-                            total: sale.total,
-                            items: sale.items.map((i) => ({
-                                name: i.name,
-                                unit: i.unit,
-                                qty: i.qty,
-                            })),
-                        },
-                    }),
+            // Tetap di layar kasir (Tahap B4): panel struk menggantikan bagian
+            // bayar, keranjang kosong dan siap untuk pembeli berikutnya.
+            setLastSale({
+                id: sale.id,
+                url: sale.receipt_url,
+                receipt: receiptFromSale(sale, {
+                    cashier: cashier.name,
+                    member,
+                    time: formatWaktu(new Date().toISOString()),
+                }),
             });
+            setCart([]);
+            setTendered('');
+            setMember(null);
+            setPaying(false);
+            say(KASIR_LINES.bayarBerhasil(sale));
+            // Sama dengan flash halaman struk dulu: diorama dan efek adegan.
+            emitStoreEvent('sale.completed', {
+                number: sale.number,
+                total: sale.total,
+                items: sale.items.map((i) => ({
+                    name: i.name,
+                    unit: i.unit,
+                    qty: i.qty,
+                })),
+            });
+            onSaleCompleted?.();
+            focusScan();
+
+            // Waktu, kasir, anggota, dan cara bayar persis dari nota server.
+            apiGet<{ data: ApiSale }>(ApiSaleController.show.url(sale.id))
+                .then(({ data }) =>
+                    setLastSale((prev) =>
+                        prev?.id === sale.id
+                            ? {
+                                  ...prev,
+                                  receipt: {
+                                      ...prev.receipt,
+                                      time: formatWaktu(data.created_at),
+                                      cashier: data.cashier,
+                                      member: data.member,
+                                      method:
+                                          data.method_label ??
+                                          prev.receipt.method,
+                                  },
+                              }
+                            : prev,
+                    ),
+                )
+                .catch(() => {
+                    // Struk dari jawaban checkout tetap bisa dicetak.
+                });
 
             return;
         }
@@ -316,6 +428,15 @@ export default function PosScreen({
         setPaying(false);
         focusScan();
     }
+
+    const receipt = lastSale ? (
+        <KasirReceipt
+            sale={lastSale.receipt}
+            receiptUrl={lastSale.url}
+            onPrint={() => window.print()}
+            compact={cart.length > 0}
+        />
+    ) : null;
 
     return (
         <>
@@ -337,17 +458,48 @@ export default function PosScreen({
                 total={total}
                 onQty={setQty}
                 onRemove={removeLine}
-                onCancel={clearCart}
+                onCancel={() => setConfirmCancel(true)}
                 member={member}
                 onMemberChange={setMember}
                 tendered={tendered}
                 onTenderedChange={setTendered}
+                tenderedRef={tenderedRef}
+                onTenderedEscape={focusScan}
                 error={error}
                 failedProductId={failedProductId}
                 canPay={canPay}
                 paying={paying}
                 onPay={() => void pay()}
+                receipt={receipt}
             />
+
+            <KasirConfirmDialog
+                open={confirmCancel}
+                onOpenChange={setConfirmCancel}
+                title="Batalkan transaksi ini?"
+                message={`Keranjang berisi ${count} barang, total ${formatRupiah(total)}. Semua barang dikeluarkan dan tidak ada yang tersimpan.`}
+                cancelLabel="Tidak, lanjutkan"
+                confirmLabel="Ya, batalkan"
+                onConfirm={() => {
+                    setConfirmCancel(false);
+                    clearCart();
+                }}
+                onClosed={focusScan}
+            />
+
+            {/* Kertas struk transaksi terakhir: tersembunyi di layar, hanya dicetak. */}
+            {lastSale &&
+                createPortal(
+                    <>
+                        <style>{PRINT_CSS}</style>
+                        <ReceiptPaper
+                            store={storeName}
+                            sale={lastSale.receipt}
+                            className="hd-kertas-cetak"
+                        />
+                    </>,
+                    document.body,
+                )}
         </>
     );
 }

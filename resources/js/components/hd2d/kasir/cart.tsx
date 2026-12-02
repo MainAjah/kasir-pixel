@@ -1,4 +1,4 @@
-import type { Ref } from 'react';
+import type { ReactNode, Ref } from 'react';
 import type { CartLine } from '@/components/pos/catalog';
 import { formatNumber, formatRupiah } from '@/lib/format';
 import type { MemberHit } from '@/types';
@@ -161,6 +161,11 @@ type Props = {
     canPay: boolean;
     paying: boolean;
     onPay: () => void;
+    /**
+     * Panel struk transaksi terakhir. Saat keranjang kosong ia menggantikan
+     * bagian bayar; begitu barang baru masuk, ia tampil ringkas di atas.
+     */
+    receipt?: ReactNode;
 };
 
 /**
@@ -187,9 +192,12 @@ export default function KasirCart({
     canPay,
     paying,
     onPay,
+    receipt = null,
 }: Props) {
     const change = (Number(tendered) || 0) - total;
     const short = change < 0 && tendered !== '';
+    // Sehabis bayar dan belum ada barang baru: panel struk menggantikan bayar.
+    const resting = cart.length === 0 && receipt !== null;
 
     return (
         <section
@@ -218,11 +226,17 @@ export default function KasirCart({
                 </button>
             </header>
 
-            {cart.length === 0 ? (
+            {resting && receipt}
+
+            {!resting && cart.length === 0 && (
                 <p className="hd-kasir__kosong-keranjang">
                     Keranjang kosong. Pindai barcode atau pilih barang.
                 </p>
-            ) : (
+            )}
+
+            {cart.length > 0 && receipt}
+
+            {cart.length > 0 && (
                 <ul className="hd-kasir__isi-keranjang">
                     {cart.map((l) => (
                         <CartRow
@@ -236,113 +250,131 @@ export default function KasirCart({
                 </ul>
             )}
 
-            <div className="hd-kasir__baris-anggota">
-                <KasirMemberField member={member} onChange={onMemberChange} />
-                <fieldset className="hd-kasir__cara">
-                    <legend className="sr-only">Cara bayar</legend>
-                    <button
-                        type="button"
-                        aria-pressed="true"
-                        className="hd-tombol hd-tombol--sekunder hd-tombol--kecil hd-kasir__pilihan"
-                    >
-                        Tunai
-                    </button>
-                    <button
-                        type="button"
-                        disabled
-                        title="Bayar dengan simpanan anggota segera hadir"
-                        className="hd-tombol hd-tombol--sekunder hd-tombol--kecil hd-kasir__pilihan"
-                    >
-                        Simpanan
-                        <span className="hd-kasir__segera">segera hadir</span>
-                    </button>
-                </fieldset>
-            </div>
+            {!resting && (
+                <>
+                    <div className="hd-kasir__baris-anggota">
+                        <KasirMemberField
+                            member={member}
+                            onChange={onMemberChange}
+                        />
+                        <fieldset className="hd-kasir__cara">
+                            <legend className="sr-only">Cara bayar</legend>
+                            <button
+                                type="button"
+                                aria-pressed="true"
+                                className="hd-tombol hd-tombol--sekunder hd-tombol--kecil hd-kasir__pilihan"
+                            >
+                                Tunai
+                            </button>
+                            <button
+                                type="button"
+                                disabled
+                                title="Bayar dengan simpanan anggota segera hadir"
+                                className="hd-tombol hd-tombol--sekunder hd-tombol--kecil hd-kasir__pilihan"
+                            >
+                                Simpanan
+                                <span className="hd-kasir__segera">
+                                    segera hadir
+                                </span>
+                            </button>
+                        </fieldset>
+                    </div>
 
-            <div className="hd-kasir__total">
-                <span className="hd-judul hd-kasir__total-label">Total</span>
-                <span className="hd-kasir__total-angka hd-angka">
-                    {formatRupiah(total)}
-                </span>
-            </div>
+                    <div className="hd-kasir__total">
+                        <span className="hd-judul hd-kasir__total-label">
+                            Total
+                        </span>
+                        <span className="hd-kasir__total-angka hd-angka">
+                            {formatRupiah(total)}
+                        </span>
+                    </div>
 
-            <div className="hd-kasir__uang">
-                <HdInput
-                    id="tendered"
-                    ref={tenderedRef}
-                    label="Uang diterima (Rp)"
-                    hideLabel
-                    leading="Uang diterima"
-                    numeric
-                    type="number"
-                    min={0}
-                    placeholder="0"
-                    value={tendered}
-                    onChange={(e) => onTenderedChange(e.target.value)}
-                    onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                            e.preventDefault();
-                            onPay();
-                        } else if (e.key === 'Escape' && onTenderedEscape) {
-                            e.preventDefault();
-                            onTenderedEscape();
-                        }
-                    }}
-                    className="hd-kasir__uang-isian"
-                />
-                <div
-                    role="group"
-                    aria-label="Nominal cepat"
-                    className="hd-kasir__cepat"
-                >
-                    <button
-                        type="button"
-                        className="hd-tombol hd-tombol--sekunder hd-tombol--kecil"
-                        disabled={total === 0}
-                        onClick={() => onTenderedChange(String(total))}
-                        aria-label="Uang pas"
-                    >
-                        Pas
-                    </button>
-                    {QUICK_AMOUNTS.map((amount) => (
-                        <button
-                            key={amount}
-                            type="button"
-                            className="hd-tombol hd-tombol--sekunder hd-tombol--kecil"
-                            onClick={() => onTenderedChange(String(amount))}
-                            aria-label={`Uang ${formatRupiah(amount)}`}
+                    <div className="hd-kasir__uang">
+                        <HdInput
+                            id="tendered"
+                            ref={tenderedRef}
+                            label="Uang diterima (Rp)"
+                            hideLabel
+                            leading="Uang diterima"
+                            numeric
+                            type="number"
+                            min={0}
+                            placeholder="0"
+                            value={tendered}
+                            onChange={(e) => onTenderedChange(e.target.value)}
+                            onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    onPay();
+                                } else if (
+                                    e.key === 'Escape' &&
+                                    onTenderedEscape
+                                ) {
+                                    e.preventDefault();
+                                    onTenderedEscape();
+                                }
+                            }}
+                            className="hd-kasir__uang-isian"
+                        />
+                        <div
+                            role="group"
+                            aria-label="Nominal cepat"
+                            className="hd-kasir__cepat"
                         >
-                            {formatNumber(amount / 1000)}rb
-                        </button>
-                    ))}
-                </div>
-            </div>
+                            <button
+                                type="button"
+                                className="hd-tombol hd-tombol--sekunder hd-tombol--kecil"
+                                disabled={total === 0}
+                                onClick={() => onTenderedChange(String(total))}
+                                aria-label="Uang pas"
+                            >
+                                Pas
+                            </button>
+                            {QUICK_AMOUNTS.map((amount) => (
+                                <button
+                                    key={amount}
+                                    type="button"
+                                    className="hd-tombol hd-tombol--sekunder hd-tombol--kecil"
+                                    onClick={() =>
+                                        onTenderedChange(String(amount))
+                                    }
+                                    aria-label={`Uang ${formatRupiah(amount)}`}
+                                >
+                                    {formatNumber(amount / 1000)}rb
+                                </button>
+                            ))}
+                        </div>
+                    </div>
 
-            {/* Diumumkan lewat dialog penjaga toko, di sini cukup terlihat. */}
-            {error && <p className="hd-pesan hd-pesan--galat">{error}</p>}
+                    {/* Diumumkan lewat dialog penjaga toko, di sini cukup terlihat. */}
+                    {error && (
+                        <p className="hd-pesan hd-pesan--galat">{error}</p>
+                    )}
 
-            <div className="hd-kasir__bayar">
-                <div
-                    className="hd-kasir__kembalian"
-                    data-kurang={short ? '' : undefined}
-                >
-                    <span className="hd-kasir__label-kecil">
-                        {change < 0 ? 'Kurang' : 'Kembalian'}
-                    </span>
-                    <span className="hd-kasir__kembalian-angka hd-angka">
-                        {formatRupiah(Math.abs(change))}
-                    </span>
-                </div>
-                <HdButton
-                    size="besar"
-                    disabled={!canPay}
-                    aria-busy={paying || undefined}
-                    onClick={onPay}
-                    className="hd-kasir__proses"
-                >
-                    {paying ? 'Memproses…' : 'Proses Pembayaran'}
-                </HdButton>
-            </div>
+                    <div className="hd-kasir__bayar">
+                        <div
+                            className="hd-kasir__kembalian"
+                            data-kurang={short ? '' : undefined}
+                        >
+                            <span className="hd-kasir__label-kecil">
+                                {change < 0 ? 'Kurang' : 'Kembalian'}
+                            </span>
+                            <span className="hd-kasir__kembalian-angka hd-angka">
+                                {formatRupiah(Math.abs(change))}
+                            </span>
+                        </div>
+                        <HdButton
+                            size="besar"
+                            disabled={!canPay}
+                            aria-busy={paying || undefined}
+                            onClick={onPay}
+                            className="hd-kasir__proses"
+                        >
+                            {paying ? 'Memproses…' : 'Proses Pembayaran'}
+                        </HdButton>
+                    </div>
+                </>
+            )}
         </section>
     );
 }

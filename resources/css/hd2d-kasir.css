@@ -627,6 +627,7 @@
 
 .hd-kasir__uang-isian {
     flex: 1 1 190px;
+    grid-template-columns: minmax(0, 1fr);
     min-width: 0;
 }
 
@@ -680,6 +681,197 @@
     flex: 1 1 auto;
     min-width: 0;
     padding: 0 14px;
+}
+
+/* ---- Panel struk setelah bayar ----------------------------------------- */
+
+.hd-kasir__struk {
+    display: grid;
+    flex: none;
+    gap: 10px;
+    padding: 12px 14px;
+    background: linear-gradient(
+        180deg,
+        rgb(159 211 154 / 0.1),
+        rgb(159 211 154 / 0.02)
+    );
+    border: 1px solid rgb(159 211 154 / 0.55);
+    box-shadow: inset 0 0 0 3px rgb(12 13 28 / 0.6);
+}
+
+.hd-kasir__struk-judul {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 1.25rem;
+    color: var(--hd-hijau);
+}
+
+.hd-kasir__struk-centang {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    color: var(--hd-tinta);
+    background: var(--hd-hijau);
+}
+
+.hd-kasir__struk-nota {
+    font-size: 0.875rem;
+    color: var(--hd-krem-redup);
+}
+
+.hd-kasir__struk-rincian {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1.3fr;
+    gap: 8px;
+    padding: 8px 0;
+    border-block: 1px dashed rgb(184 149 79 / 0.4);
+}
+
+.hd-kasir__struk-rincian dt {
+    font-size: 0.75rem;
+    letter-spacing: 0.06em;
+    color: var(--hd-krem-redup);
+    text-transform: uppercase;
+}
+
+.hd-kasir__struk-rincian dd {
+    font-size: 1.0625rem;
+    font-weight: 600;
+}
+
+.hd-kasir__struk-kembali dd {
+    font-family: var(--hd-font-judul);
+    font-size: 1.375rem;
+    font-weight: 700;
+    line-height: 1.1;
+    color: var(--hd-hijau);
+}
+
+.hd-kasir__struk-aksi {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.hd-kasir__struk-aksi .hd-tombol {
+    flex: 1 1 140px;
+}
+
+.hd-kasir__struk-ringkas {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 4px 4px 8px;
+    font-size: 0.8125rem;
+    color: var(--hd-krem);
+    background: rgb(159 211 154 / 0.08);
+    border-left: 2px solid var(--hd-hijau);
+}
+
+.hd-kasir__struk-ringkas .hd-kasir__struk-centang {
+    width: 18px;
+    height: 18px;
+}
+
+.hd-kasir__struk-ringkas svg {
+    width: 12px;
+    height: 12px;
+}
+
+/* Kertas cetak transaksi terakhir: hanya untuk printer (PRINT_CSS). */
+.hd-kertas-cetak {
+    display: none;
+}
+
+@media print {
+    .hd-kertas-cetak {
+        display: block;
+    }
+}
+
+/* ---- Dialog konfirmasi bergaya JRPG (di portal, di luar .hd-kasir) ------ */
+
+.hd-tanya.hd-modal {
+    display: grid;
+    gap: 16px;
+    width: min(560px, calc(100vw - 32px));
+}
+
+.hd-tanya__judul {
+    margin-bottom: 4px;
+    font-size: 1.125rem;
+}
+
+.hd-tanya__pilihan {
+    display: grid;
+    gap: 2px;
+    justify-self: end;
+    min-width: 220px;
+    padding: 8px;
+    background: rgb(5 6 16 / 0.6);
+    border: 1px solid var(--hd-emas-tua);
+    box-shadow: inset 0 0 0 2px rgb(12 13 28 / 0.9);
+}
+
+.hd-tanya__opsi {
+    position: relative;
+    padding: 8px 14px 8px 30px;
+    font-family: var(--hd-font-judul);
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--hd-krem);
+    text-align: left;
+    cursor: pointer;
+    border: 1px solid transparent;
+}
+
+.hd-tanya__opsi:hover,
+.hd-tanya__opsi:focus-visible,
+.hd-tanya__opsi:focus {
+    color: #fff8e8;
+    background: linear-gradient(
+        90deg,
+        rgb(227 194 122 / 0.22),
+        rgb(227 194 122 / 0.04) 80%,
+        transparent
+    );
+    border-color: rgb(227 194 122 / 0.4);
+    outline: none;
+}
+
+/* Kursor berlian emas di pilihan yang sedang fokus. */
+.hd-tanya__opsi:focus::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 11px;
+    width: 8px;
+    height: 8px;
+    margin-top: -4px;
+    background: var(--hd-emas);
+    box-shadow: 0 0 6px rgb(227 194 122 / 0.6);
+    transform: rotate(45deg);
+    animation: hd-kedip 1s steps(2, jump-none) infinite;
+}
+
+.hd-tanya__opsi[data-bahaya] {
+    color: var(--hd-merah);
+}
+
+.hd-tanya__opsi[data-bahaya]:focus,
+.hd-tanya__opsi[data-bahaya]:hover {
+    color: #f3a294;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .hd-tanya__opsi:focus::before {
+        animation: none;
+    }
 }
 
 /* ---- Mulai 768 px: adegan latar penuh, panel kerja di kanan ------------ */

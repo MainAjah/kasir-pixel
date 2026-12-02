@@ -16,6 +16,8 @@ import type {
     PosShift,
     UnitHit,
 } from '@/components/pos/catalog';
+import type { Receipt } from '@/components/pos/receipt-paper';
+import type { CheckoutSale } from '@/lib/checkout';
 import { formatNumber, formatRupiah, STORE_TIMEZONE } from '@/lib/format';
 import type { HdTone } from './shopkeeper-dialog';
 
@@ -183,10 +185,11 @@ export function catalogRows(
  * Keputusan tombol Enter di kolom pindai. Urutannya sama dengan layar kasir
  * lama, ditambah baris yang dipilih dengan panah:
  *
- * 1. kosong: diam;
- * 2. barcode persis di katalog: tambah (stok habis di katalog: tanya server
+ * 1. baris yang dipilih dengan panah: tambah, atau jelaskan bila habis
+ *    (pilihan hilang begitu isi kolom berubah, jadi scanner tidak terganggu);
+ * 2. kosong: diam;
+ * 3. barcode persis di katalog: tambah (stok habis di katalog: tanya server
  *    dulu, karena katalog bisa basi);
- * 3. baris yang dipilih dengan panah: tambah, atau jelaskan bila habis;
  * 4. satu-satunya barang yang cocok: tambah satuan dasarnya, atau jelaskan
  *    bila habis;
  * 5. beberapa barang cocok: diam, kasir memilih sendiri;
@@ -398,6 +401,10 @@ export const KASIR_LINES = {
         message: 'Keranjang masih kosong. Tambahkan barang dulu.',
         tone: 'normal',
     }),
+    uangKurang: (short: number): KasirLine => ({
+        message: `Uangnya kurang ${formatRupiah(short)}. Periksa lagi uang yang diterima.`,
+        tone: 'galat',
+    }),
     bayarGagal: (message: string): KasirLine => ({ message, tone: 'galat' }),
     bayarBerhasil: (sale: {
         number: string;
@@ -417,3 +424,40 @@ export const KASIR_LINES = {
 /** Teks bantuan papan ketik di bawah kolom pindai. */
 export const KASIR_KEYS_HINT =
     'Enter menambah · ↑↓ memilih · Esc menghapus · F8 ke pembayaran';
+
+// ---- Struk -------------------------------------------------------------------
+
+/**
+ * Isi kertas struk langsung dari jawaban `POST /api/v1/penjualan`, supaya
+ * struk bisa dicetak seketika tanpa pindah halaman. Angka dan barang dari
+ * server; waktu dari jam browser sampai nota lengkap
+ * (`GET /api/v1/penjualan/{id}`) termuat dan menggantinya.
+ */
+export function receiptFromSale(
+    sale: CheckoutSale,
+    context: {
+        cashier: string;
+        member: { number: string; name: string } | null;
+        time: string;
+    },
+): Receipt {
+    return {
+        number: sale.number,
+        time: context.time,
+        cashier: context.cashier,
+        member: context.member,
+        total: sale.total,
+        tendered: sale.tendered,
+        change: sale.change,
+        method: 'Tunai',
+        is_voided: false,
+        void_reason: null,
+        items: sale.items.map((i) => ({
+            name: i.name,
+            unit: i.unit,
+            qty: i.qty,
+            unit_price: i.unit_price,
+            line_total: i.line_total,
+        })),
+    };
+}

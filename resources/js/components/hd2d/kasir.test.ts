@@ -18,6 +18,7 @@ import {
     kasirPanelSpan,
     kasirPanelWidth,
     productIcon,
+    receiptFromSale,
     shiftStatus,
     slugify,
     stallScreenPoint,
@@ -426,5 +427,76 @@ describe('kalimat penjaga toko', () => {
             }).tone,
         ).toBe('sukses');
         expect(KASIR_LINES.batal().tone).toBe('normal');
+    });
+});
+
+describe('struk setelah bayar', () => {
+    const sale = {
+        id: 7,
+        number: 'PJ-20261202-0007',
+        total: 16000,
+        tendered: 20000,
+        change: 4000,
+        receipt_url: '/kasir/penjualan/7',
+        items: [
+            {
+                product_id: 2,
+                product_unit_id: 3,
+                name: 'Biskuit kelapa',
+                unit: 'bungkus',
+                qty: 1,
+                unit_price: 9000,
+                line_total: 9000,
+            },
+        ],
+    };
+
+    it('isi kertas dari jawaban checkout, tanpa pindah halaman', () => {
+        const receipt = receiptFromSale(sale, {
+            cashier: 'Kasir Satu',
+            member: null,
+            time: '02/12/2026 22:50',
+        });
+
+        expect(receipt).toEqual({
+            number: 'PJ-20261202-0007',
+            time: '02/12/2026 22:50',
+            cashier: 'Kasir Satu',
+            member: null,
+            total: 16000,
+            tendered: 20000,
+            change: 4000,
+            method: 'Tunai',
+            is_voided: false,
+            void_reason: null,
+            items: [
+                {
+                    name: 'Biskuit kelapa',
+                    unit: 'bungkus',
+                    qty: 1,
+                    unit_price: 9000,
+                    line_total: 9000,
+                },
+            ],
+        });
+    });
+
+    it('uang kurang diumumkan merah dengan selisihnya', () => {
+        const line = KASIR_LINES.uangKurang(1000);
+
+        expect(line.tone).toBe('galat');
+        expect(line.message).toContain(formatRupiah(1000));
+    });
+
+    it('halaman struk dan layar kasir memakai kertas cetak yang sama', () => {
+        const struk = read('../../pages/kasir/struk.tsx');
+        const pos = read('../pos/pos-screen.tsx');
+
+        for (const source of [struk, pos]) {
+            expect(source).toMatch(/import ReceiptPaper, \{ PRINT_CSS \}/);
+        }
+
+        expect(pos).toContain('className="hd-kertas-cetak"');
+        expect(css).toMatch(/\.hd-kertas-cetak \{\s+display: none;/);
     });
 });

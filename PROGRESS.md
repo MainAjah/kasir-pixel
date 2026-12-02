@@ -2,14 +2,13 @@
 
 ## Keadaan terakhir dan langkah berikutnya
 
-- **Terakhir:** B4b (daftar barang dan keranjang HD-2D) di-commit, belum di-push. B4a sebelumnya: kerangka halaman, bilah atas, buka shift.
+- **Terakhir:** B4c (bayar di halaman yang sama, panel struk, dialog batal JRPG, F8/Esc) di-commit, belum di-push. Sebelumnya B4a (kerangka, bilah atas, buka shift) dan B4b (daftar barang dan keranjang).
   - Kerangka: `pages/kasir/index.tsx` (adegan latar, bilah atas `kasir/top-bar.tsx`, dialog penjaga kiri bawah, panel kanan `main.hd-kasir__panel`).
-  - Isi panel: `components/pos/pos-screen.tsx` (logika jual lama tetap) memakai `kasir/product-list.tsx` (kolom `#scan` combobox, tab kategori, satu baris per satuan) dan `kasir/cart.tsx` (baris, anggota `kasir/member-field.tsx`, total, `#tendered`, nominal cepat, Proses Pembayaran).
-  - Kabar kasir (tambah, habis, tidak ditemukan, gagal bayar) lewat dialog penjaga (`say`), bukan toast. Barcode yang habis di katalog ditanyakan ke server dulu dan tidak ditambah bila tetap habis.
-  - `HdListRow` mendapat prop opsional `detail` (dengan `.hd-baris__detail` di `hd2d.css`).
-  - Logika tampilan di `components/hd2d/kasir-logic.ts` (dites `kasir.test.ts`), CSS di `resources/css/hd2d-kasir.css`.
-  - Bayar berhasil masih pindah ke halaman struk seperti dulu sampai B4c.
-- **Berikutnya:** B4c (panel struk di halaman yang sama, kertas cetak tersembunyi, dialog konfirmasi batal bergaya JRPG, F8 ke pembayaran, Esc dari uang ke pindai), lalu B4d (efek adegan), B4e (layar kecil), pengukuran, dan laporan.
+  - Isi panel: `components/pos/pos-screen.tsx` (logika jual lama tetap) memakai `kasir/product-list.tsx`, `kasir/cart.tsx`, `kasir/member-field.tsx`, `kasir/receipt.tsx`, `kasir/confirm-dialog.tsx`.
+  - Bayar berhasil: tetap di halaman, panel struk menggantikan bagian bayar, `sale.completed` dipancarkan langsung, data kasir dimuat ulang, kertas `#struk` (dari `components/pos/receipt-paper.tsx`, dipakai juga halaman struk) siap dicetak lewat portal.
+  - Pintasan baru: F8 ke uang diterima, Esc di uang kembali ke pindai. Enter di uang dengan keranjang kosong atau uang kurang dijawab penjaga.
+  - Uji bayar di Playwright memakai respons palsu lewat `page.route` (tidak menulis penjualan ke database).
+- **Berikutnya:** B4d (efek adegan: kilau di lapak saat tambah, koin dan XP saat bayar, tanpa menghalangi input), B4e (layar kecil), lalu Playwright tiga ukuran, pengukuran, PROGRESS/CREDITS, push.
 - Bagian ini diperbarui setelah tiap commit kecil (lihat aturan di bawah).
 
 ## Aturan pemilik untuk B4 dan sesudahnya (2 Des 2026)

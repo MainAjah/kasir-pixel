@@ -5,31 +5,11 @@ import PosController from '@/actions/App/Http/Controllers/Pos/PosController';
 import SaleController from '@/actions/App/Http/Controllers/Pos/SaleController';
 import { ApiErrorPanel, ApiLoading } from '@/components/api-status';
 import BigPortrait from '@/components/beranda/big-portrait';
+import ReceiptPaper, { PRINT_CSS } from '@/components/pos/receipt-paper';
+import type { Receipt, ReceiptItem } from '@/components/pos/receipt-paper';
 import { useApi } from '@/hooks/use-api';
-import { formatNumber, formatRupiah, formatWaktu } from '@/lib/format';
+import { formatRupiah, formatWaktu } from '@/lib/format';
 import { cn } from '@/lib/utils';
-
-type Item = {
-    name: string;
-    unit: string;
-    qty: number;
-    unit_price: number;
-    line_total: number;
-};
-
-type Receipt = {
-    number: string;
-    time: string;
-    cashier: string | null;
-    member: { number: string; name: string } | null;
-    total: number;
-    tendered: number | null;
-    change: number | null;
-    method: string | null;
-    is_voided: boolean;
-    void_reason: string | null;
-    items: Item[];
-};
 
 /** Nota dari `GET /api/v1/penjualan/{id}` (Tahap 10, ditambah di Tahap 11C). */
 type ApiSale = {
@@ -43,7 +23,7 @@ type ApiSale = {
     method_label: string | null;
     is_voided: boolean;
     void_reason: string | null;
-    items: Item[];
+    items: ReceiptItem[];
 };
 
 type StoreEventFlash = {
@@ -65,18 +45,6 @@ const CHECK = [
 
 const BUTTON =
     'flex h-12 w-full items-center justify-center border-2 border-px-tinta font-pixel text-lg text-px-tinta shadow-[3px_3px_0_var(--color-px-tinta)] focus-visible:ring-2 focus-visible:ring-px-biru-tua focus-visible:outline-none active:translate-x-[2px] active:translate-y-[2px] active:shadow-[1px_1px_0_var(--color-px-tinta)]';
-
-/*
- * Ukuran kertas termal 80 mm. Saat mencetak, hanya kertas struk yang tampil
- * (kerangka aplikasi dan kartu berhasil disembunyikan).
- */
-const PRINT_CSS = `
-@page { size: 80mm auto; margin: 4mm; }
-@media print {
-    body * { visibility: hidden !important; }
-    #struk, #struk * { visibility: visible !important; }
-    #struk { position: absolute; inset: 0 auto auto 0; width: 100%; max-width: none; box-shadow: none; border: 0; padding: 0; }
-}`;
 
 function CheckBadge() {
     return (
@@ -107,70 +75,6 @@ function CheckBadge() {
                 )}
             </svg>
         </span>
-    );
-}
-
-/** Kertas struk: tampil di layar dengan warna palet, dicetak hitam di atas putih. */
-function Paper({ store, sale }: { store: string; sale: Receipt }) {
-    return (
-        <div
-            id="struk"
-            className="w-full max-w-[80mm] border-2 border-px-lantai bg-px-sorotan p-4 font-mono text-xs leading-5 text-px-tinta shadow-[3px_3px_0_var(--color-px-lantai)] print:bg-white print:text-black"
-        >
-            <div className="text-center">
-                <div className="text-sm font-bold">{store}</div>
-                <div>{sale.number}</div>
-                <div>{sale.time}</div>
-                <div>Kasir: {sale.cashier ?? '-'}</div>
-                {sale.member && (
-                    <div>
-                        Anggota: {sale.member.name} ({sale.member.number})
-                    </div>
-                )}
-            </div>
-
-            {sale.is_voided && (
-                <div className="my-2 border border-current p-1 text-center font-bold">
-                    DIBATALKAN
-                    {sale.void_reason && (
-                        <div className="font-normal">{sale.void_reason}</div>
-                    )}
-                </div>
-            )}
-
-            <hr className="my-2 border-dashed border-current" />
-
-            {sale.items.map((item, i) => (
-                <div key={i} className="mb-1">
-                    <div>{item.name}</div>
-                    <div className="flex justify-between">
-                        <span>
-                            {formatNumber(item.qty)} {item.unit} ×{' '}
-                            {formatNumber(item.unit_price)}
-                        </span>
-                        <span>{formatRupiah(item.line_total)}</span>
-                    </div>
-                </div>
-            ))}
-
-            <hr className="my-2 border-dashed border-current" />
-
-            <div className="flex justify-between font-bold">
-                <span>TOTAL</span>
-                <span>{formatRupiah(sale.total)}</span>
-            </div>
-            <div className="flex justify-between">
-                <span>{sale.method ?? 'Bayar'}</span>
-                <span>{formatRupiah(sale.tendered)}</span>
-            </div>
-            <div className="flex justify-between">
-                <span>Kembali</span>
-                <span>{formatRupiah(sale.change)}</span>
-            </div>
-
-            <hr className="my-2 border-dashed border-current" />
-            <div className="text-center">Terima kasih</div>
-        </div>
     );
 }
 
@@ -329,7 +233,7 @@ function StrukBody({
                         </div>
                     </section>
 
-                    <Paper store={store_name} sale={sale} />
+                    <ReceiptPaper store={store_name} sale={sale} />
                 </div>
             ) : (
                 <div className="space-y-4 p-4">
@@ -354,7 +258,7 @@ function StrukBody({
                             Kembali ke riwayat
                         </Link>
                     </div>
-                    <Paper store={store_name} sale={sale} />
+                    <ReceiptPaper store={store_name} sale={sale} />
                 </div>
             )}
         </>

@@ -90,6 +90,7 @@ export default function KasirIndex() {
                         cashier={pos.cashier}
                         catalog={pos.catalog}
                         say={setLine}
+                        onSaleCompleted={reload}
                     />
                 ) : pos ? (
                     <div className="hd-kasir__isi">
