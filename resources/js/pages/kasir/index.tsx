@@ -1,9 +1,13 @@
 import { Head, usePage } from '@inertiajs/react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import PosController from '@/actions/App/Http/Controllers/Api/Pos/PosController';
 import HdButton from '@/components/hd2d/button';
-import { KASIR_LINES, shiftStatus } from '@/components/hd2d/kasir-logic';
+import {
+    KASIR_LINES,
+    kasirSceneShift,
+    shiftStatus,
+} from '@/components/hd2d/kasir-logic';
 import type { KasirLine } from '@/components/hd2d/kasir-logic';
 import KasirEffects from '@/components/hd2d/kasir/effects';
 import KasirOpenShift from '@/components/hd2d/kasir/open-shift';
@@ -47,6 +51,26 @@ export default function KasirIndex() {
     const stageRef = useRef<HTMLDivElement>(null);
     const sceneFailed = sceneStatus !== 'memuat' && sceneStatus !== 'siap';
     const status = shiftStatus(pos !== null, pos?.shift ?? null);
+
+    // Tahap B5: adegan digeser ke kiri bila panel kerja menutupi lapak
+    // (layar 768–1023 px). Geseran dihitung dari ukuran kotak adegan.
+    useEffect(() => {
+        const stage = stageRef.current;
+
+        if (!scene || !stage) {
+            return;
+        }
+
+        const apply = () =>
+            scene.setViewShift(
+                kasirSceneShift(stage.clientWidth, stage.clientHeight),
+            );
+        apply();
+        const observer = new ResizeObserver(apply);
+        observer.observe(stage);
+
+        return () => observer.disconnect();
+    }, [scene]);
 
     // Kalimat bawaan menurut keadaan; aksi kasir menggantinya.
     const shown: KasirLine =

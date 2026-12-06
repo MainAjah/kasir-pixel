@@ -71,7 +71,45 @@ export function kasirPanelSpan(
  */
 export const STALL_NDC = { xTimesAspect: -0.12698, y: -0.4511 } as const;
 
-/** Titik lapak di layar untuk kotak adegan (px halaman). */
+/**
+ * Tepi kiri dan kanan sprite meja lapak (termasuk kanopi) dalam NDC kamera
+ * dasar, x dikali rasio aspek. Zombie berdiri di dalam rentang ini. Dihitung
+ * dari `projectNdc` dan dicek tes.
+ */
+export const STALL_SPAN_NDC = { left: -0.47813, right: 0.23047 } as const;
+
+/** Jarak minimum tepi lapak dari tepi kiri panel kerja (px). */
+export const STALL_PANEL_MARGIN = 24;
+
+/**
+ * Geseran adegan ke kiri (px) agar lapak dan zombie tidak tertutup panel
+ * kerja (Tahap B5). Di layar 768–1023 px panel menutupi separuh kanan lapak.
+ *
+ * Bila lapak muat di sisi kiri panel, geseran sekecil mungkin sampai tepi
+ * kanannya `STALL_PANEL_MARGIN` dari panel. Bila tidak muat, lapak diletakkan
+ * di tengah ruang kiri. Tanpa panel di samping (< 768 px) atau bila lapak
+ * sudah terlihat (mis. 1366×768, 1920×1080), geserannya 0.
+ *
+ * Proyeksi x layar: lebar/2 + (x·aspek)·tinggi/2, jadi cukup tepi lapak dalam
+ * NDC kali aspek.
+ */
+export function kasirSceneShift(width: number, height: number): number {
+    const panel = kasirPanelSpan(width);
+
+    if (!panel || height <= 0) {
+        return 0;
+    }
+
+    const room = panel.left - STALL_PANEL_MARGIN;
+    const left = width / 2 + (STALL_SPAN_NDC.left * height) / 2;
+    const right = width / 2 + (STALL_SPAN_NDC.right * height) / 2;
+    const toClear = right - room;
+    const toCenter = (left + right) / 2 - room / 2;
+
+    return Math.max(0, Math.round(Math.min(toClear, toCenter)));
+}
+
+/** Titik lapak di layar untuk kotak adegan (px halaman), termasuk geseran adegan. */
 export function stallScreenPoint(box: {
     left: number;
     top: number;
@@ -82,7 +120,10 @@ export function stallScreenPoint(box: {
     const ndcX = STALL_NDC.xTimesAspect / aspect;
 
     return {
-        x: box.left + ((ndcX + 1) / 2) * box.width,
+        x:
+            box.left +
+            ((ndcX + 1) / 2) * box.width -
+            kasirSceneShift(box.width, box.height),
         y: box.top + ((1 - STALL_NDC.y) / 2) * box.height,
     };
 }

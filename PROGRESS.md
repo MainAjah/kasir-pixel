@@ -2,9 +2,12 @@
 
 ## Keadaan terakhir dan langkah berikutnya
 
-- **Terakhir:** Tahap B4 selesai dan di-push ke `origin/feature/hd2d-ui`: B4a–B4e, perbaikan efek (`d237be0`), lalu dokumen ini dan `CREDITS.md`. Rincian di bagian "Tahap HD-2D B4" di bawah.
-  - Penjualan uji #9 `INV-20261202-0001` di database dev sudah di-void atas persetujuan pemilik (3 Des 2026). Void lewat `VoidSale` sebagai admin: pembatalan #2, mutasi pembalik #39 dan #40, log aktivitas #75.
-- **Berikutnya:** menunggu tinjauan pemilik atas B4 (tangkapan layar di `.playwright-mcp/b4/`). Tahap berikutnya belum ditentukan.
+- **Terakhir:** B5 bagian 1 (pembersihan B4) di-commit dan di-push. Rinciannya di bagian "Tahap HD-2D B5" di bawah.
+  - Adegan kasir bergeser ke kiri lewat view offset bila panel menutupi lapak (768–1023 px).
+  - Empat komponen kasir lama dihapus.
+  - Kenaikan heap B4 ternyata artefak alat ukur dan pemanasan terbatas, bukan kebocoran.
+  - Penjualan uji #9 `INV-20261202-0001` sudah di-void sejak 3 Des 2026 lewat `VoidSale`.
+- **Berikutnya:** B5 bagian 2, struk perkamen: tampilan layar di panel kasir dan halaman struk dari Riwayat, gaya cetak terpisah hitam putih, animasi buka ≤ 0,6 detik. Lalu uji Playwright, void penjualan uji, dan commit kedua.
 - Bagian ini diperbarui setelah tiap commit kecil (lihat aturan di bawah).
 
 ## Aturan pemilik untuk B4 dan sesudahnya (2 Des 2026)
@@ -15,6 +18,83 @@
   - Efek adegan hanya hiasan tambahan.
 - **Setelah tiap commit kecil (B4a sampai B4e)**, catat keadaan terakhir dan langkah berikutnya di bagian atas berkas ini, agar sesi bisa dilanjutkan bila percakapan dipadatkan.
 - **Pesan batas percobaan login tetap halaman 429.** Jangan diubah ke dialog penjaga toko.
+
+---
+
+## Tahap HD-2D B5: Pembersihan B4 dan struk perkamen (7 Des 2026)
+
+### Bagian 1: pembersihan B4
+
+Hanya tampilan dan alat ukur. Logika jual, Action, database, dan API tidak berubah.
+
+**1. Lapak tertutup panel di layar 768–1023 px**
+
+- **Masalah:** panel kerja (lebar `clamp(400px, 24vw + 220px, 640px)`) menutupi separuh kanan meja lapak, dan zombie berada tepat di tepi panel. Tangkapan sebelum: `.playwright-mcp/b5/sebelum-{768x1024,900x700,1023x768}.png`.
+- **Perbaikan lewat posisi kamera, bukan geometri panel.** Panel tidak menyempit, jadi ruang kerja kasir tetap.
+  - `HD2DScene.setViewShift(px)` (baru) menggeser gambar ke kiri lewat `camera.setViewOffset`. Hanya proyeksinya yang bergeser; perspektif, cahaya, dan bayangan tetap.
+  - Kamera cermin genangan (`puddles.ts`) menyalin view offset yang sama, agar pantulan tetap pas.
+- **Dihubungkan ke logika panel yang ada:**
+  - `kasirSceneShift(lebar, tinggi)` di `kasir-logic.ts` memakai `kasirPanelSpan` dan tepi meja lapak dalam NDC (`STALL_SPAN_NDC`, dicek tes terhadap `projectNdc`).
+  - Bila lapak muat, geseran sekecil mungkin sampai tepi kanannya 24 px dari panel. Bila tidak muat, lapak diletakkan di tengah ruang kiri.
+  - Halaman kasir memanggilnya saat adegan siap dan saat ukuran berubah (`ResizeObserver`).
+  - `stallScreenPoint` (asal efek kilau dan koin) ikut dikurangi geseran.
+- **Besar geseran:**
+
+| Ukuran | Geseran |
+| --- | --- |
+| 768×1024 | 159 px |
+| 900×700 | 107 px |
+| 1023×768 | 83 px |
+| 1024×768 | 82 px |
+| 1280×800 | 19 px |
+| 1366×768, 1920×1080, HP | **0** (tidak berubah) |
+
+- **Tes Vitest baru (+10):**
+  - `STALL_SPAN_NDC` sama dengan proyeksi sudut meja;
+  - 768×1024, 768×600, 900×700, 900×1200, 1023×768, 1023×600: zombie utuh di kiri panel dengan jarak 24 px, lapak tidak tertutup panel, paling banyak 6% lapak keluar tepi kiri (hanya 768×1024, karena lapaknya lebih lebar dari ruang kiri);
+  - geseran 0 di 1366, 1920, 2560, dan di bawah 768;
+  - titik asal efek ikut geseran;
+  - adegan, cermin, dan halaman memakai API geser.
+- Tangkapan sesudah: `.playwright-mcp/b5/sesudah-{768x1024,900x700,1023x768,1366x768}.png`.
+
+**2. Komponen kasir lama dihapus** (izin pemilik di tugas B5)
+
+- Diperiksa lebih dulu dengan pencarian impor (path dan nama komponen) di `resources`, `tests`, `app`, `routes`, dan `docs`. Hasilnya: tidak ada yang memakai, kecuali `member-picker` yang hanya diimpor `cart-panel` (ikut dihapus).
+- **Dihapus (768 baris):**
+  - `resources/js/components/pos/product-grid.tsx` (263);
+  - `resources/js/components/pos/cart-panel.tsx` (360);
+  - `resources/js/components/pos/cashier-balloon.tsx` (68);
+  - `resources/js/components/pos/member-picker.tsx` (77).
+- Sesudahnya tsc bersih, Vitest dan Pest lulus, dan build berhasil.
+- `catalog.ts`, `pos-screen.tsx`, dan `receipt-paper.tsx` tetap, karena masih dipakai halaman kasir, struk, dan inventaris.
+
+**3. Heap naik 2,7 MB setelah 20× keluar-masuk (temuan B4)**
+
+- **Diselidiki** dengan `.playwright-mcp/b5-memori.js` (heap sesudah GC, pendengar window/document per jenis, elemen DOM terlepas, kanvas) dan `b5-penahan.js` (heap snapshot, jalur penahan dari akar GC).
+- **Penyebab utama: alat ukur B4 sendiri.**
+  - `page.waitForSelector('#scan')` mengembalikan ElementHandle yang tidak pernah dilepas. Navigasi Inertia tidak mengganti konteks halaman, jadi handle itu terus hidup.
+  - Snapshot menunjukkan jalurnya: akar GC → global handle "DevTools console" → `<input id="scan">` lama → seluruh pohon halaman kasir lama, termasuk kanvas potret zombie 27×41.
+  - Akibatnya, tiap putaran menahan sekitar 150 elemen dan 1 kanvas.
+- **Diukur ulang dengan `locator('#scan').waitFor()`** (tanpa handle), di 1366×768:
+
+| Putaran | Heap sesudah GC | Elemen terlepas | Kanvas tertahan |
+| --- | --- | --- | --- |
+| 1 | 8,09 MB | tidak bertambah | 0 |
+| 5 | 9,23 MB | tidak bertambah | 0 |
+| 10 | 9,99 MB | tidak bertambah | 0 |
+| 20 | 10,23 MB | tidak bertambah | 0 |
+| 30 | 10,25 MB | tidak bertambah | 0 |
+
+  - Pendengar window (17) dan document (11) tetap sama di setiap putaran.
+  - Kanvas WebGL tetap dilepas semua (B4: 42/42).
+- **Kesimpulan:** tidak ada kebocoran di aplikasi.
+  - Kenaikan sekitar 2,1 MB berhenti di sekitar putaran 20 (20 → 30: +0,02 MB). Itu pemanasan terbatas, kemungkinan kode JIT dan cache modul, bukan objek yang bertambah per kunjungan.
+  - Tidak ada perubahan kode aplikasi untuk butir ini.
+  - Skrip ukur berikutnya memakai `locator().waitFor()`.
+
+**Pemeriksaan bagian 1**
+
+- Pest 627 lulus, Vitest 488 lulus (478 + 10 baru), Pint lulus, tsc bersih, build berhasil, lint `resources/js` bersih, dan semua berkas LF.
 
 ---
 

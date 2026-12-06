@@ -2,7 +2,15 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vite-plus/test';
 import { formatRupiah } from '../../lib/format';
 import type { CatalogProduct, UnitHit } from '../pos/catalog';
-import { ZOMBIE, focusPoint, projectNdc } from '../../hd2d/scene/layout';
+import {
+    STALL,
+    TEXELS_PER_UNIT,
+    ZOMBIE,
+    focusPoint,
+    projectNdc,
+    spriteWorldSize,
+} from '../../hd2d/scene/layout';
+import type { Vec3 } from '../../hd2d/scene/layout';
 import {
     FALLBACK_ICON,
     HD_ICON_KEYS,
@@ -11,6 +19,8 @@ import {
     KASIR_PANEL,
     KASIR_XP,
     STALL_NDC,
+    STALL_PANEL_MARGIN,
+    STALL_SPAN_NDC,
     catalogRows,
     coinArc,
     cursorIndex,
@@ -20,6 +30,7 @@ import {
     hdIconKey,
     kasirPanelSpan,
     kasirPanelWidth,
+    kasirSceneShift,
     productIcon,
     receiptFromSale,
     shiftStatus,
@@ -186,6 +197,125 @@ describe('tata letak', () => {
         // Titik lapak di separuh bawah layar, di atas tepi bawah.
         expect(stall.y).toBeGreaterThan(h / 2);
         expect(stall.y).toBeLessThan(h);
+    });
+
+    // ---- Tahap B5: layar 768–1023 px -----------------------------------------
+
+    const [stallW, stallH] = spriteWorldSize(STALL.key, STALL.scale);
+    const stallCorners: Vec3[] = [-1, 1].flatMap((side) =>
+        [0, stallH].map((y): Vec3 => [
+            STALL.x + (side * stallW) / 2,
+            y,
+            STALL.z,
+        ]),
+    );
+    // Lebar bingkai zombie dari gambar pemilik (kepala PNG: lebar di bait 16).
+    const zombiePng = readFileSync(
+        new URL(
+            '../../diorama/sprites/referensi/8-zombie.png',
+            import.meta.url,
+        ),
+    );
+    const zombieHalf =
+        (zombiePng.readUInt32BE(16) * ZOMBIE.scale) / TEXELS_PER_UNIT / 2;
+
+    /** Rentang x layar (px) titik-titik dunia sesudah geseran adegan. */
+    const screenSpan = (points: Vec3[], w: number, h: number) => {
+        const shift = kasirSceneShift(w, h);
+        const xs = points.map(
+            (p) => ((projectNdc(p, w / h)[0] + 1) / 2) * w - shift,
+        );
+
+        return { left: Math.min(...xs), right: Math.max(...xs) };
+    };
+
+    it('STALL_SPAN_NDC sama dengan proyeksi tepi meja lapak', () => {
+        for (const aspect of [16 / 9, 4 / 3, 3 / 4, 21 / 9]) {
+            const xs = stallCorners.map(
+                (p) => projectNdc(p, aspect)[0] * aspect,
+            );
+            expect(Math.min(...xs)).toBeCloseTo(STALL_SPAN_NDC.left, 4);
+            expect(Math.max(...xs)).toBeCloseTo(STALL_SPAN_NDC.right, 4);
+        }
+    });
+
+    it.each([
+        [768, 1024],
+        [768, 600],
+        [900, 700],
+        [900, 1200],
+        [1023, 768],
+        [1023, 600],
+    ])(
+        'lebar 768–1023: lapak dan zombie terlihat di kiri panel (%i×%i)',
+        (w, h) => {
+            const panel = kasirPanelSpan(w)!;
+            const room = panel.left - STALL_PANEL_MARGIN;
+            const stall = screenSpan(stallCorners, w, h);
+            const zombie = screenSpan(
+                [-1, 1].flatMap((side) =>
+                    [ZOMBIE.lift, 2].map((y): Vec3 => [
+                        ZOMBIE.x + side * zombieHalf,
+                        y,
+                        ZOMBIE.z,
+                    ]),
+                ),
+                w,
+                h,
+            );
+
+            // Tanpa geseran panel menutupi lapak di semua ukuran ini.
+            expect(kasirSceneShift(w, h)).toBeGreaterThan(0);
+            // Zombie utuh di ruang kiri, berjarak dari panel.
+            expect(zombie.left).toBeGreaterThanOrEqual(0);
+            expect(zombie.right).toBeLessThanOrEqual(room);
+            // Lapak tidak tertutup panel. Bila lapak muat di ruang kiri, tepi
+            // kanannya berjarak STALL_PANEL_MARGIN dari panel; bila lebih lebar
+            // (768×1024), lapak di tengah dan paling banyak 6% lebarnya keluar
+            // tepi kiri layar.
+            const width = stall.right - stall.left;
+            expect(stall.right).toBeLessThanOrEqual(panel.left);
+
+            if (width <= room) {
+                expect(stall.right).toBeLessThanOrEqual(room + 0.5);
+                expect(stall.left).toBeGreaterThanOrEqual(0);
+            } else {
+                expect(Math.max(0, -stall.left)).toBeLessThanOrEqual(
+                    width * 0.06,
+                );
+            }
+        },
+    );
+
+    it('geseran adegan 0 bila lapak sudah terlihat atau panel di bawah', () => {
+        expect(kasirSceneShift(1366, 768)).toBe(0);
+        expect(kasirSceneShift(1920, 1080)).toBe(0);
+        expect(kasirSceneShift(2560, 1440)).toBe(0);
+        expect(kasirSceneShift(390, 844)).toBe(0);
+        expect(kasirSceneShift(767, 1024)).toBe(0);
+    });
+
+    it('titik asal efek lapak ikut geseran adegan', () => {
+        const box = { left: 0, top: 0, width: 900, height: 700 };
+        const [ndcX] = projectNdc(focusPoint(), 900 / 700);
+
+        expect(stallScreenPoint(box).x).toBeCloseTo(
+            ((ndcX + 1) / 2) * 900 - kasirSceneShift(900, 700),
+            1,
+        );
+    });
+
+    it('adegan memakai geseran lewat view offset, termasuk cermin genangan', () => {
+        const scene = read('../../hd2d/scene/hd2d-scene.ts');
+        const puddles = read('../../hd2d/scene/puddles.ts');
+
+        expect(scene).toContain('setViewShift(px: number): void');
+        expect(scene).toContain('this.camera.setViewOffset(');
+        expect(puddles).toContain('this.mirror.setViewOffset(');
+        expect(page).toContain(
+            'kasirSceneShift(stage.clientWidth, stage.clientHeight)',
+        );
+        expect(page).toContain('scene.setViewShift(');
     });
 
     it('halaman memuat adegan hanya lewat HdSceneBackdrop (import dinamis)', () => {

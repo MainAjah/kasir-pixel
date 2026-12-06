@@ -270,6 +270,8 @@ export class HD2DScene {
     private width = 1;
     private height = 1;
     private pixelRatio = 1;
+    /** Geser gambar ke kiri (px CSS) tanpa mengubah perspektif (Tahap B5). */
+    private viewShift = 0;
 
     private constructor(
         renderer: WebGLRenderer,
@@ -780,7 +782,7 @@ export class HD2DScene {
         this.renderer.setPixelRatio(this.pixelRatio);
         this.renderer.setSize(width, height, false);
         this.camera.aspect = width / height;
-        this.camera.updateProjectionMatrix();
+        this.applyViewShift();
         this.post.setSize(width, height, this.pixelRatio);
         this.puddles?.setSize(width, height, this.pixelRatio);
         this.weather?.setPixelRatio(this.pixelRatio);
@@ -1079,6 +1081,42 @@ export class HD2DScene {
         this.switches = { ...switches };
         this.post.setSwitches(this.switches);
         this.loop.invalidate();
+    }
+
+    /**
+     * Geser gambar adegan `px` piksel CSS ke kiri (Tahap B5), misalnya agar
+     * lapak dan zombie tidak tertutup panel kasir di layar 768–1023 px.
+     * Proyeksinya hanya bergeser (view offset), jadi perspektif, cahaya, dan
+     * pantulan tidak berubah. 0 = tanpa geseran (bawaan).
+     */
+    setViewShift(px: number): void {
+        const shift = Number.isFinite(px) ? Math.max(0, Math.round(px)) : 0;
+
+        if (this.disposed || shift === this.viewShift) {
+            return;
+        }
+
+        this.viewShift = shift;
+        this.applyViewShift();
+        this.puddles?.invalidate();
+        this.loop.invalidate();
+    }
+
+    private applyViewShift(): void {
+        if (this.viewShift > 0) {
+            this.camera.setViewOffset(
+                this.width,
+                this.height,
+                this.viewShift,
+                0,
+                this.width,
+                this.height,
+            );
+        } else {
+            this.camera.clearViewOffset();
+        }
+
+        this.camera.updateProjectionMatrix();
     }
 
     /** Hentikan waktu adegan (untuk tangkapan layar dan pembanding). */
