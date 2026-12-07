@@ -49,6 +49,10 @@ Tidak ada aset baru dan tidak ada pemanggilan Higgsfield. Halaman kasir memakai 
 
 Koin, kilau, dan "+XP" digambar dengan CSS. Potret penjaga adalah karakter zombie milik pemilik (lihat di bawah).
 
+### Struk perkamen (Tahap B5, 7 Desember 2026)
+
+Tidak ada aset baru dan tidak ada pemanggilan Higgsfield. Gulungan perkamen (kertas, rol kayu, ujung kuningan, cap DIBATALKAN) digambar seluruhnya dengan CSS dari warna token HD-2D (`resources/css/hd2d-struk.css`).
+
 ## Tahap A (27 November 2026): diganti oleh A+
 
 Versi pertama (resolusi 1k, quality high, diperkecil 4× dengan piksel tengah) memakai nama berkas yang sama. Berkasnya disimpan di luar repo (`tmp/hd2d_lama/`) sampai pemilik menyetujui versi A+. Job: concept v2 `68dd4edb-…`, tekstur `90a28ba0-…`, `d607aa5b-…`, `15c6bf09-…`, `c2616cfd-…`, properti `2d00815b-…`, `e621cd39-…`, ikon `21140b76-…` (lengkap di `docs/hd2d-prompts.txt`).

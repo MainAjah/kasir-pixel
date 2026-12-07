@@ -2,12 +2,11 @@
 
 ## Keadaan terakhir dan langkah berikutnya
 
-- **Terakhir:** B5 bagian 1 (pembersihan B4) di-commit dan di-push. Rinciannya di bagian "Tahap HD-2D B5" di bawah.
-  - Adegan kasir bergeser ke kiri lewat view offset bila panel menutupi lapak (768–1023 px).
-  - Empat komponen kasir lama dihapus.
-  - Kenaikan heap B4 ternyata artefak alat ukur dan pemanasan terbatas, bukan kebocoran.
-  - Penjualan uji #9 `INV-20261202-0001` sudah di-void sejak 3 Des 2026 lewat `VoidSale`.
-- **Berikutnya:** B5 bagian 2, struk perkamen: tampilan layar di panel kasir dan halaman struk dari Riwayat, gaya cetak terpisah hitam putih, animasi buka ≤ 0,6 detik. Lalu uji Playwright, void penjualan uji, dan commit kedua.
+- **Terakhir:** B5 bagian 2 (struk perkamen) di-commit dan di-push, menyusul bagian 1. Tahap B5 selesai. Rinciannya di bagian "Tahap HD-2D B5" di bawah.
+  - Struk di layar tampil sebagai gulungan perkamen (`HdScroll`) di panel kasir, modal "Lihat struk", dan halaman struk dari Riwayat.
+  - Cetak memakai lembar gaya terpisah `struk-cetak.css`; hasil cetak sama persis dengan sebelumnya.
+  - Tidak ada penjualan uji baru. #9 tetap void; stok air mineral 57, biskuit kelapa 22.
+- **Berikutnya:** menunggu tugas berikutnya dari pemilik. Butir terbuka B5: `@page size` cetak 80 mm, dan halaman struk/Riwayat yang belum HD-2D.
 - Bagian ini diperbarui setelah tiap commit kecil (lihat aturan di bawah).
 
 ## Aturan pemilik untuk B4 dan sesudahnya (2 Des 2026)
@@ -95,6 +94,110 @@ Hanya tampilan dan alat ukur. Logika jual, Action, database, dan API tidak berub
 **Pemeriksaan bagian 1**
 
 - Pest 627 lulus, Vitest 488 lulus (478 + 10 baru), Pint lulus, tsc bersih, build berhasil, lint `resources/js` bersih, dan semua berkas LF.
+
+### Bagian 2: struk perkamen
+
+Hanya tampilan. Isi struk, nomor nota, perhitungan, format uang, dan jam (WITA lewat `formatWaktu` yang sama) tidak berubah. Logika jual, Action, database, dan API tidak disentuh.
+
+**1. Isi struk satu sumber, dua tampilan**
+
+- `receipt-paper.tsx` sekarang mengekspor `ReceiptLines({ store, sale, look })`: struktur baris yang sama persis dengan struk lama (kepala, cap DIBATALKAN dan alasan, barang, TOTAL, cara bayar, kembali, "Terima kasih").
+  - `look="kertas"`: kelas Tailwind lama, dipakai `ReceiptPaper` (`div#struk`) untuk cetak.
+  - `look="gulungan"`: kelas `hd-struk__*` untuk layar.
+- Tes membandingkan teks kedua tampilan untuk enam kasus (biasa, anggota, batal, batal tanpa alasan, tanpa kasir dan cara bayar, panjang): teks dan urutannya sama.
+
+**2. Gaya cetak terpisah** (`resources/css/struk-cetak.css`, baru)
+
+- Hitam putih, tanpa latar, bayangan, gradien, atau animasi. Hanya `#struk` yang tampil; `.struk-layar` (gulungan) disembunyikan.
+- Dipasang lewat `<ReceiptPrintStyle />` (`<style media="print">`) di halaman struk dan halaman kasir, menggantikan konstanta `PRINT_CSS` lama. Aturannya sama dengan yang lama, jadi hasil cetak tidak berubah.
+- `@page { size: 80mm auto; margin: 4mm }` dibiarkan seperti dulu (lihat butir terbuka).
+
+**3. Gulungan perkamen** (`HdScroll`, `resources/js/components/hd2d/scroll.tsx`, baru)
+
+- Kertas krem di antara dua rol kayu berujung kuningan, tinta gelap. Semua warna dari token HD-2D atau campurannya (`color-mix`); tidak ada gambar.
+  - Teks redup memakai `--hd-tinta-redup` (tinta 78% + emas tua), cap batal `--hd-segel` (merah 45% + tinta), kembalian `--hd-daun` (hijau 35% + tinta).
+  - Angka memakai `lining-nums tabular-nums`; angka TOTAL tetap Spectral, bukan Cinzel, agar mudah dibaca.
+- **Buka gulungan:** WAAPI, kertas terbuka dari atas (`clip-path`) dan rol bawah turun, 480 ms (batas 600 ms dicek tes).
+  - Dilewati dengan klik gulungan, tombol keyboard apa pun, atau mulai mencetak (`beforeprint`).
+  - Saat `prefers-reduced-motion`, tidak ada animasi; gulungan langsung terbuka. CSS tidak punya animasi atau transisi sama sekali.
+  - Isi struk ada di DOM sejak awal, dan tombol Cetak/Tutup berada di luar gulungan, jadi bisa dipakai kapan saja.
+- **Aksesibilitas:** rol `aria-hidden`; kertas `role="group"` berlabel, atau `role="region"` + `tabIndex=0` bila bergulir (modal) agar bisa digulir dengan keyboard, dengan garis fokus emas.
+
+**4. Dipasang di dua tempat**
+
+- **Panel kasir (B4):** ringkasan "Transaksi berhasil" (nota, total, dibayar, kembalian) tampil di gulungan ringkas. "Lihat struk" sekarang membuka struk lengkap sebagai gulungan di modal (Radix Dialog dengan kelas modal HD-2D): judul, keterangan total dan kembalian, Tutup, dan Cetak Struk. Esc menutup, fokus terkunci di modal dan kembali ke "Lihat struk".
+- **Halaman struk dari Riwayat** (termasuk cetak ulang): struk tampil di gulungan; tombol piksel Cetak Struk dan Kembali ke riwayat tetap. Wilayah `role="status"` baru mengumumkan "Struk … siap dicetak." dan "Penjualan ini dibatalkan." untuk struk void.
+
+**Pengukuran (Playwright, build akhir)**
+
+- **Cetak** (emulasi media cetak, sebelum dan sesudah, `.playwright-mcp/b5-cetak.js`):
+
+| Struk | Halaman Letter | Halaman 80 mm | Panjang teks |
+| --- | --- | --- | --- |
+| Normal (#8) | 1 → 1 | 1 → 1 | 261 → 261 |
+| Void (#9) | 1 → 1 | 1 → 1 | 318 → 318 |
+| Panjang (30 barang) | 2 → 2 | 2 → 2 | 1543 → 1543 |
+| Dari panel kasir | 1 → 1 | 1 → 1 | 265 → 265 |
+
+  - Semua hitam di atas putih, 12 px, tidak ada elemen lain yang tampil. Tangkapan cetak sebelum dan sesudah identik (md5 sama).
+- **Matriks 1920×1080, 1366×768, 390×844** (`.playwright-mcp/b5-matriks.js`):
+  - buka gulungan 485–494 ms;
+  - dilewati dengan tombol keyboard (selesai 6–45 ms kemudian) dan dengan klik;
+  - Cetak bisa diklik saat gulungan masih membuka dan hanya mencetak sekali;
+  - gerak dikurangi: langsung `terbuka`, 0 animasi;
+  - media cetak: gulungan `display: none`, `#struk` tampil; di layar sebaliknya;
+  - modal: struk 30 barang bisa digulir sampai bawah dengan End, modal muat di layar, fokus kembali ke "Lihat struk";
+  - pengumuman status untuk struk normal dan void.
+- **Klik ke cetak:** dari Riwayat 2 (buka struk, Cetak), sama dengan sebelumnya. Dari panel kasir 1 (Cetak Struk), sama dengan B4.
+- **Kontras dari piksel nyata** (`.playwright-mcp/b5-kontras.js`; teks dibuat transparan, layar difoto, piksel latar terburuk per kotak teks): 0 gagal dari 97, 97, dan 98 teks.
+
+| Teks | Kontras terendah |
+| --- | --- |
+| Kembalian di panel (`--hd-daun`) | 5,93 |
+| DIBATALKAN dan alasan (`--hd-segel`) | 6,62 |
+| Tanggal, rincian, label (`--hd-tinta-redup`) | 10,46 |
+| Teks utama dan angka (`--hd-tinta`) | 14,94 |
+
+- **Bundel** (manifest Vite, penutupan impor per halaman, gzip; nama hash disamakan):
+  - 36 halaman lain: mentah +0 byte, gzip +0 byte;
+  - `kasir/index`: +13.022 byte mentah, +4.083 byte gzip (+1,8%);
+  - `kasir/struk`: +12.465 byte mentah, +4.143 byte gzip (+2,1%).
+  - Sebagian besar dari teks CSS gulungan (7.407 byte mentah) yang disisipkan ke chunk JS.
+
+**Tangkapan layar** (tidak di-commit)
+
+- `.playwright-mcp/b5/cetak/{sebelum,sesudah}-{struk-normal,struk-void,struk-panjang,kasir}.png`: emulasi cetak.
+- `.playwright-mcp/b5/matriks/{1920x1080,1366x768,390x844}-…png` (29 berkas):
+  - `struk-normal`, `struk-panjang`, `struk-void`, `struk-membuka`, `struk-gerak-dikurangi`, `struk-cetak`;
+  - `kasir-panel`, `kasir-modal`, `kasir-modal-bawah`;
+  - `1366x768-kasir-panel-gerak-dikurangi`, `390x844-kasir-ringkas`.
+
+**Data uji**
+
+- Tidak ada penjualan uji baru: semua pembayaran di uji kasir dipalsukan dengan `page.route` (respons palsu `INV-20261207-0099`, id 999001), jadi tidak ada permintaan yang sampai ke server.
+- Penjualan #9 `INV-20261202-0001` sudah di-void sejak 3 Des 2026 lewat `VoidSale` dan tampil DIBATALKAN.
+- Stok akhir produk yang tersentuh (dibaca lewat `/api/v1/kasir`): Air mineral 600 ml (id 9) **57**, Biskuit kelapa (id 15) **22**. Tidak berubah selama bagian 2.
+
+**Keputusan yang saya ambil sendiri**
+
+- **Dua salinan struk:** gulungan hanya di layar, `#struk` kertas biasa hanya saat cetak. Dengan begitu hasil cetak sama persis dengan sebelumnya.
+- **CSS gulungan disisipkan** lewat `?raw` dan `<style href precedence>` React, bukan berkas CSS baru. Berkas CSS baru menambah peta muat di chunk utama, sehingga semua halaman membesar sekitar 29 byte. Akibatnya:
+  - token HD-2D ditulis ulang di `.hd-gulungan`, dengan tes yang memastikan nilainya sama dengan `tokens.ts` dan `hd2d.css`;
+  - urutan lapisan Tailwind dinyatakan di awal berkas, karena `<style>` React dipasang sebelum `app.css`.
+- **Modal kasir memakai Radix Dialog langsung**, bukan `HdModal`. Memakai `HdModal` membuat rolldown memecah ulang chunk `hd2d-lab` (+32/88 byte).
+- **"Lihat struk" di panel kasir membuka modal**, tidak lagi pindah ke halaman struk. Kasir tetap di halaman kasir, dan transaksi berikutnya bisa langsung dipindai.
+- **Halaman struk dari Riwayat** tetap di kerangka piksel terang dengan tombol pikselnya; hanya struknya yang menjadi gulungan.
+- Di HP, gulungan ringkas di lembar keranjang sudah terbuka saat lembar dibuka (animasinya berjalan saat lembar masih tertutup).
+
+**Butir terbuka**
+
+- `@page { size: 80mm auto }` tidak sah dan diabaikan Chrome; ukuran kertas mengikuti printer. Dibiarkan agar hasil cetak tidak berubah. Perlu diputuskan bila printer thermal sungguhan dipakai.
+- Halaman struk dan Riwayat masih memakai kerangka piksel terang, belum HD-2D.
+- Di 900×700, daftar barang kasir hanya memperlihatkan sekitar 2 baris (dari bagian 1).
+
+**Pemeriksaan bagian 2**
+
+- Pest 627 lulus, Vitest 520 lulus (488 + 32 baru di `struk.test.ts`), Pint lulus, tsc bersih, lint `resources/js` bersih, format `vp fmt --check` bersih, build berhasil, dan semua berkas LF.
 
 ---
 

@@ -26,7 +26,7 @@ import { emitStoreEvent } from '@/lib/store-events';
 import type { MemberHit } from '@/types';
 import { cartCount, filterCatalog } from './catalog';
 import type { CartLine, CatalogProduct, UnitHit } from './catalog';
-import ReceiptPaper, { PRINT_CSS } from './receipt-paper';
+import ReceiptPaper, { ReceiptPrintStyle } from './receipt-paper';
 import type { Receipt } from './receipt-paper';
 
 export type { PosShift } from './catalog';
@@ -40,7 +40,7 @@ type ApiSale = {
 };
 
 /** Transaksi terakhir yang berhasil: panel struk dan kertas cetak. */
-type LastSale = { id: number; receipt: Receipt; url: string };
+type LastSale = { id: number; receipt: Receipt };
 
 async function getJson<T>(url: string): Promise<{ ok: boolean; data: T }> {
     const res = await fetch(url, {
@@ -387,7 +387,6 @@ export default function PosScreen({
             // bayar, keranjang kosong dan siap untuk pembeli berikutnya.
             setLastSale({
                 id: sale.id,
-                url: sale.receipt_url,
                 receipt: receiptFromSale(sale, {
                     cashier: cashier.name,
                     member,
@@ -451,8 +450,8 @@ export default function PosScreen({
     const receipt = lastSale
         ? (compact: boolean) => (
               <KasirReceipt
+                  store={storeName}
                   sale={lastSale.receipt}
-                  receiptUrl={lastSale.url}
                   onPrint={() => window.print()}
                   compact={compact}
               />
@@ -517,7 +516,7 @@ export default function PosScreen({
             {lastSale &&
                 createPortal(
                     <>
-                        <style>{PRINT_CSS}</style>
+                        <ReceiptPrintStyle />
                         <ReceiptPaper
                             store={storeName}
                             sale={lastSale.receipt}

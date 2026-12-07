@@ -821,37 +821,40 @@
     background: var(--hd-hijau);
 }
 
+/* Ringkasan di gulungan perkamen (Tahap B5): tinta di atas kertas krem. */
 .hd-kasir__struk-nota {
     font-size: 0.875rem;
-    color: var(--hd-krem-redup);
+    color: var(--hd-tinta-redup);
 }
 
 .hd-kasir__struk-rincian {
     display: grid;
     grid-template-columns: 1fr 1fr 1.3fr;
     gap: 8px;
-    padding: 8px 0;
-    border-block: 1px dashed rgb(184 149 79 / 0.4);
+    padding: 8px 0 0;
+    margin-top: 6px;
+    border-top: 1px solid rgb(26 20 8 / 0.28);
 }
 
 .hd-kasir__struk-rincian dt {
     font-size: 0.75rem;
     letter-spacing: 0.06em;
-    color: var(--hd-krem-redup);
+    color: var(--hd-tinta-redup);
     text-transform: uppercase;
 }
 
 .hd-kasir__struk-rincian dd {
     font-size: 1.0625rem;
     font-weight: 600;
+    font-variant-numeric: lining-nums tabular-nums;
+    color: var(--hd-tinta);
 }
 
 .hd-kasir__struk-kembali dd {
-    font-family: var(--hd-font-judul);
     font-size: 1.375rem;
     font-weight: 700;
     line-height: 1.1;
-    color: var(--hd-hijau);
+    color: var(--hd-daun);
 }
 
 .hd-kasir__struk-aksi {
@@ -886,7 +889,7 @@
     height: 12px;
 }
 
-/* Kertas cetak transaksi terakhir: hanya untuk printer (PRINT_CSS). */
+/* Kertas cetak transaksi terakhir: hanya untuk printer (struk-cetak.css). */
 .hd-kertas-cetak {
     display: none;
 }

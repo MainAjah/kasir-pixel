@@ -626,7 +626,9 @@ describe('struk setelah bayar', () => {
         const pos = read('../pos/pos-screen.tsx');
 
         for (const source of [struk, pos]) {
-            expect(source).toMatch(/import ReceiptPaper, \{ PRINT_CSS \}/);
+            expect(source).toMatch(
+                /import ReceiptPaper, \{[\s\S]*ReceiptPrintStyle,?[\s\S]*\} from/,
+            );
         }
 
         expect(pos).toContain('className="hd-kertas-cetak"');

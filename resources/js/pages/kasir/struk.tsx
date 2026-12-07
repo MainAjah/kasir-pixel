@@ -5,7 +5,11 @@ import PosController from '@/actions/App/Http/Controllers/Pos/PosController';
 import SaleController from '@/actions/App/Http/Controllers/Pos/SaleController';
 import { ApiErrorPanel, ApiLoading } from '@/components/api-status';
 import BigPortrait from '@/components/beranda/big-portrait';
-import ReceiptPaper, { PRINT_CSS } from '@/components/pos/receipt-paper';
+import HdScroll from '@/components/hd2d/scroll';
+import ReceiptPaper, {
+    ReceiptLines,
+    ReceiptPrintStyle,
+} from '@/components/pos/receipt-paper';
 import type { Receipt, ReceiptItem } from '@/components/pos/receipt-paper';
 import { useApi } from '@/hooks/use-api';
 import { formatRupiah, formatWaktu } from '@/lib/format';
@@ -83,45 +87,77 @@ function CheckBadge() {
  * nota ini) tampil kartu "Transaksi Berhasil" dengan Cetak Struk dan Transaksi
  * Baru; bila dibuka dari riwayat, hanya struk dengan tombol cetak. Sejak Tahap
  * 11C halaman ini kerangka: nota dibaca dari `GET /api/v1/penjualan/{id}`.
+ * Sejak Tahap B5 struk di layar berupa gulungan perkamen; yang tercetak tetap
+ * kertas struk biasa.
  */
 export default function Struk({ saleId }: { saleId: number }) {
     const storeName = usePage().props.name;
     const { data, error, reload } = useApi<{ data: ApiSale }>(
         ApiSaleController.show.url(saleId),
     );
-
-    if (!data) {
-        return (
-            <div className="p-4">
-                <Head title="Struk" />
-                {error ? (
-                    <ApiErrorPanel error={error} onRetry={reload} />
-                ) : (
-                    <ApiLoading label="Memuat struk" />
-                )}
-            </div>
-        );
-    }
-
-    const sale = data.data;
+    const sale = data?.data;
 
     return (
-        <StrukBody
-            store_name={storeName}
-            sale={{
-                number: sale.number,
-                time: formatWaktu(sale.created_at),
-                cashier: sale.cashier,
-                member: sale.member,
-                total: sale.total,
-                tendered: sale.tendered,
-                change: sale.change,
-                method: sale.method_label,
-                is_voided: sale.is_voided,
-                void_reason: sale.void_reason,
-                items: sale.items,
-            }}
-        />
+        <>
+            {/* Tetap terpasang sejak memuat, supaya struk yang tiba diumumkan. */}
+            <p role="status" className="sr-only">
+                {sale
+                    ? `Struk ${sale.number} siap dicetak.${sale.is_voided ? ' Penjualan ini dibatalkan.' : ''}`
+                    : ''}
+            </p>
+
+            {sale ? (
+                <StrukBody
+                    store_name={storeName}
+                    sale={{
+                        number: sale.number,
+                        time: formatWaktu(sale.created_at),
+                        cashier: sale.cashier,
+                        member: sale.member,
+                        total: sale.total,
+                        tendered: sale.tendered,
+                        change: sale.change,
+                        method: sale.method_label,
+                        is_voided: sale.is_voided,
+                        void_reason: sale.void_reason,
+                        items: sale.items,
+                    }}
+                />
+            ) : (
+                <div className="p-4">
+                    <Head title="Struk" />
+                    {error ? (
+                        <ApiErrorPanel error={error} onRetry={reload} />
+                    ) : (
+                        <ApiLoading label="Memuat struk" />
+                    )}
+                </div>
+            )}
+        </>
+    );
+}
+
+/**
+ * Struk di layar sebagai gulungan perkamen (Tahap B5), dan kertas struk biasa
+ * yang hanya tampil saat dicetak. Isi keduanya dari ReceiptLines yang sama.
+ */
+function StrukGulungan({ store, sale }: { store: string; sale: Receipt }) {
+    return (
+        <>
+            <HdScroll
+                label={`Isi struk ${sale.number}`}
+                className="w-full max-w-[26rem]"
+            >
+                <div className="hd-struk">
+                    <ReceiptLines store={store} sale={sale} look="gulungan" />
+                </div>
+            </HdScroll>
+            <ReceiptPaper
+                store={store}
+                sale={sale}
+                className="hidden print:block"
+            />
+        </>
     );
 }
 
@@ -150,7 +186,7 @@ function StrukBody({
             <Head
                 title={justPaid ? 'Transaksi berhasil' : `Struk ${sale.number}`}
             />
-            <style>{PRINT_CSS}</style>
+            <ReceiptPrintStyle />
 
             {justPaid ? (
                 <div className="flex flex-wrap items-start justify-center gap-8 p-4 lg:p-8">
@@ -233,7 +269,7 @@ function StrukBody({
                         </div>
                     </section>
 
-                    <ReceiptPaper store={store_name} sale={sale} />
+                    <StrukGulungan store={store_name} sale={sale} />
                 </div>
             ) : (
                 <div className="space-y-4 p-4">
@@ -258,7 +294,7 @@ function StrukBody({
                             Kembali ke riwayat
                         </Link>
                     </div>
-                    <ReceiptPaper store={store_name} sale={sale} />
+                    <StrukGulungan store={store_name} sale={sale} />
                 </div>
             )}
         </>

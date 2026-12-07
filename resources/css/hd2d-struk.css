@@ -1,0 +1,262 @@
+/*
+ * Struk perkamen HD-2D (Tahap B5): gulungan perkamen JRPG, hanya untuk layar.
+ *
+ * Kertas krem di antara dua rol kayu berujung kuningan, tinta gelap. Semua
+ * warna dari token HD-2D (krem, tinta, emas, emas tua, merah, hijau) atau
+ * campurannya; kontras teks di atas kertas dicek tes (minimal 4,5:1).
+ * Cetak memakai lembar gaya terpisah (struk-cetak.css) yang menyembunyikan
+ * `.struk-layar`; gulungan tidak pernah tercetak. Gerak buka gulungan diatur
+ * komponen (resources/js/components/hd2d/scroll.tsx), bukan CSS.
+ *
+ * Dimuat mentah (?raw) oleh scroll.tsx sebagai <style> React, bukan berkas
+ * CSS terpisah, supaya peta muat-dulu di chunk utama (dipakai semua halaman)
+ * tidak bertambah. Karena halaman struk tidak memuat hd2d.css, token yang
+ * dipakai ditulis ulang di .hd-gulungan dengan nilai yang sama persis
+ * (dicek struk.test.ts terhadap tokens.ts).
+ */
+
+/*
+ * React memasang <style> ini paling awal di <head>, sebelum app.css. Urutan
+ * lapisan Tailwind dinyatakan dulu di sini; tanpa ini "components" menjadi
+ * lapisan pertama (terlemah) dan kalah oleh preflight di "base".
+ */
+@layer properties, theme, base, components, utilities;
+
+@layer components {
+    .hd-gulungan {
+        /* Token HD-2D (sama dengan hd2d.css dan tokens.ts). */
+        --hd-emas: #e3c27a;
+        --hd-emas-tua: #b8954f;
+        --hd-krem: #f1e8d6;
+        --hd-merah: #e57a6a;
+        --hd-hijau: #9fd39a;
+        --hd-tinta: #1a1408;
+        --hd-font-judul: var(--font-cinzel, 'Cinzel'), 'Times New Roman', serif;
+        --hd-font-isi: var(--font-spectral, 'Spectral'), Georgia, serif;
+
+        /* Campuran token; nilainya dicek struk.test.ts. */
+        --hd-perkamen-tepi: color-mix(
+            in srgb,
+            var(--hd-emas) 40%,
+            var(--hd-krem)
+        );
+        --hd-tinta-redup: color-mix(
+            in srgb,
+            var(--hd-tinta) 78%,
+            var(--hd-emas-tua)
+        );
+        --hd-kayu: color-mix(in srgb, var(--hd-emas-tua) 55%, var(--hd-tinta));
+        --hd-segel: color-mix(in srgb, var(--hd-merah) 45%, var(--hd-tinta));
+        --hd-daun: color-mix(in srgb, var(--hd-hijau) 35%, var(--hd-tinta));
+
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        color: var(--hd-tinta);
+        font-family: var(--hd-font-isi);
+    }
+
+    /* ---- Rol kayu ------------------------------------------------------- */
+
+    .hd-gulungan__rol {
+        position: relative;
+        z-index: 1;
+        display: block;
+        flex: none;
+        height: 14px;
+        margin-inline: 4px;
+        background: linear-gradient(
+            180deg,
+            var(--hd-emas) 0%,
+            var(--hd-emas-tua) 38%,
+            var(--hd-kayu) 100%
+        );
+        border: 1px solid var(--hd-tinta);
+        border-radius: 7px;
+        box-shadow: 0 2px 0 rgb(0 0 0 / 0.3);
+    }
+
+    /* Ujung kuningan di kedua sisi rol. */
+    .hd-gulungan__rol::before,
+    .hd-gulungan__rol::after {
+        position: absolute;
+        top: -5px;
+        width: 9px;
+        height: 22px;
+        content: '';
+        background: linear-gradient(
+            90deg,
+            var(--hd-kayu),
+            var(--hd-emas) 45%,
+            var(--hd-emas-tua)
+        );
+        border: 1px solid var(--hd-tinta);
+        border-radius: 3px;
+    }
+
+    .hd-gulungan__rol::before {
+        left: -5px;
+    }
+
+    .hd-gulungan__rol::after {
+        right: -5px;
+    }
+
+    /* ---- Kertas --------------------------------------------------------- */
+
+    .hd-gulungan__kertas {
+        position: relative;
+        min-width: 0;
+        margin: -5px 14px;
+        padding: 22px 20px 20px;
+        color: var(--hd-tinta);
+        background:
+            linear-gradient(
+                180deg,
+                rgb(26 20 8 / 0.14),
+                transparent 14px,
+                transparent calc(100% - 14px),
+                rgb(26 20 8 / 0.14)
+            ),
+            linear-gradient(
+                90deg,
+                var(--hd-perkamen-tepi),
+                var(--hd-krem) 16px,
+                var(--hd-krem) calc(100% - 16px),
+                var(--hd-perkamen-tepi)
+            );
+        box-shadow:
+            inset 0 0 0 1px rgb(184 149 79 / 0.5),
+            0 8px 20px rgb(0 0 0 / 0.35);
+    }
+
+    .hd-gulungan__kertas:focus-visible {
+        outline: 2px solid var(--hd-emas);
+        outline-offset: 2px;
+    }
+
+    /* Isi panjang (modal): kertas dibatasi lalu digulir di dalam. */
+    .hd-gulungan--gulir .hd-gulungan__kertas {
+        max-height: var(--hd-gulungan-tinggi, min(60vh, 560px));
+        overflow: auto;
+        overscroll-behavior: contain;
+        scrollbar-color: var(--hd-emas-tua) transparent;
+        scrollbar-width: thin;
+    }
+
+    .hd-gulungan--ringkas .hd-gulungan__kertas {
+        padding: 14px 16px 12px;
+    }
+
+    /* ---- Isi struk (ReceiptLines look="gulungan") ----------------------- */
+
+    .hd-struk {
+        font-size: 0.9375rem;
+        line-height: 1.45;
+        font-variant-numeric: lining-nums tabular-nums;
+    }
+
+    .hd-struk__kepala {
+        display: grid;
+        gap: 1px;
+        text-align: center;
+    }
+
+    .hd-struk__toko {
+        margin-bottom: 2px;
+        font-family: var(--hd-font-judul);
+        font-size: 1.125rem;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+    }
+
+    .hd-struk__nomor {
+        font-weight: 600;
+        letter-spacing: 0.02em;
+    }
+
+    .hd-struk__meta {
+        font-size: 0.875rem;
+        color: var(--hd-tinta-redup);
+    }
+
+    /* Cap pembatalan: bingkai ganda merah tua, tetap terbaca (bukan miring). */
+    .hd-struk__batal {
+        margin: 12px 0 2px;
+        padding: 6px 10px;
+        font-family: var(--hd-font-judul);
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        text-align: center;
+        color: var(--hd-segel);
+        border: 4px double var(--hd-segel);
+    }
+
+    .hd-struk__alasan {
+        font-family: var(--hd-font-isi);
+        font-size: 0.875rem;
+        font-weight: 400;
+        letter-spacing: 0;
+    }
+
+    /* Garis pemisah ganda tipis warna kayu. */
+    .hd-struk__garis {
+        height: 4px;
+        margin: 12px 0;
+        border: 0;
+        border-block: 1px solid var(--hd-kayu);
+        opacity: 0.55;
+    }
+
+    .hd-struk__barang {
+        margin-bottom: 6px;
+    }
+
+    .hd-struk__nama {
+        font-weight: 600;
+    }
+
+    .hd-struk__baris {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+    }
+
+    .hd-struk__rincian {
+        min-width: 0;
+        font-size: 0.875rem;
+        color: var(--hd-tinta-redup);
+    }
+
+    .hd-struk__angka {
+        flex: none;
+        font-weight: 600;
+        font-variant-numeric: lining-nums tabular-nums;
+        white-space: nowrap;
+    }
+
+    .hd-struk__total {
+        margin-bottom: 4px;
+        font-family: var(--hd-font-judul);
+        font-size: 1.125rem;
+        font-weight: 700;
+    }
+
+    /* Angka total tetap Spectral: angka Cinzel lebih sulit dibaca. */
+    .hd-struk__total .hd-struk__angka {
+        font-family: var(--hd-font-isi);
+        font-size: 1.1875rem;
+    }
+
+    .hd-struk__penutup {
+        font-style: italic;
+        text-align: center;
+    }
+
+    /* Modal struk di layar kasir: selebar kertas struk, bukan selebar form. */
+    .hd-modal.hd-modal--struk {
+        width: min(440px, calc(100vw - 32px));
+    }
+}
