@@ -1,16 +1,16 @@
 import { Form, Head } from '@inertiajs/react';
 import { useRef } from 'react';
 import SecurityController from '@/actions/App/Http/Controllers/Settings/SecurityController';
-import Heading from '@/components/heading';
-import InputError from '@/components/input-error';
-import PasswordInput from '@/components/password-input';
-import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
+import HdButton from '@/components/hd2d/button';
+import { HdFormErrors } from '@/components/hd2d/halaman/form';
+import HdPasswordInput from '@/components/hd2d/halaman/password-input';
+import HdPanel from '@/components/hd2d/panel';
+import type { Props as ManageTwoFactorProps } from '@/components/hd2d/pengaturan/dua-langkah';
+import HdManageTwoFactor from '@/components/hd2d/pengaturan/dua-langkah';
+import type { Props as ManagePasskeysProps } from '@/components/hd2d/pengaturan/passkey';
+import HdManagePasskeys from '@/components/hd2d/pengaturan/passkey';
+import { hdSettingsLayout } from '@/layouts/hd2d/settings-layout';
 import { edit } from '@/routes/security';
-import type { Props as ManagePasskeysProps } from '@/components/manage-passkeys';
-import ManagePasskeys from '@/components/manage-passkeys';
-import type { Props as ManageTwoFactorProps } from '@/components/manage-two-factor';
-import ManageTwoFactor from '@/components/manage-two-factor';
 
 // oxfmt-ignore
 type Props = {
@@ -18,23 +18,22 @@ type Props = {
 } & ManagePasskeysProps &
     ManageTwoFactorProps;
 
+/**
+ * Pengaturan keamanan (Tahap B6: HD-2D): ubah kata sandi, verifikasi dua
+ * langkah, dan passkey. Rute, aturan, dan alur Fortify tetap.
+ */
 export default function Security(props: Props) {
     const passwordInput = useRef<HTMLInputElement>(null);
     const currentPasswordInput = useRef<HTMLInputElement>(null);
 
     return (
         <>
-            <Head title="Security settings" />
+            <Head title="Pengaturan keamanan" />
 
-            <h1 className="sr-only">Security settings</h1>
-
-            <div className="space-y-6">
-                <Heading
-                    variant="small"
-                    title="Update password"
-                    description="Ensure your account is using a long, random password to stay secure"
-                />
-
+            <HdPanel
+                title="Ubah kata sandi"
+                description="Pakai kata sandi yang panjang dan acak agar akun tetap aman."
+            >
                 <Form
                     {...SecurityController.update.form()}
                     options={{
@@ -55,82 +54,61 @@ export default function Security(props: Props) {
                             currentPasswordInput.current?.focus();
                         }
                     }}
-                    className="space-y-6"
+                    className="hd-formulir"
                 >
                     {({ errors, processing }) => (
                         <>
-                            <div className="grid gap-2">
-                                <Label htmlFor="current_password">
-                                    Current password
-                                </Label>
+                            <HdPasswordInput
+                                id="current_password"
+                                ref={currentPasswordInput}
+                                name="current_password"
+                                label="Kata sandi sekarang"
+                                autoComplete="current-password"
+                                error={errors.current_password}
+                            />
 
-                                <PasswordInput
-                                    id="current_password"
-                                    ref={currentPasswordInput}
-                                    name="current_password"
-                                    className="mt-1 block w-full"
-                                    autoComplete="current-password"
-                                    placeholder="Current password"
-                                />
+                            <HdPasswordInput
+                                id="password"
+                                ref={passwordInput}
+                                name="password"
+                                label="Kata sandi baru"
+                                autoComplete="new-password"
+                                passwordrules={props.passwordRules}
+                                error={errors.password}
+                            />
 
-                                <InputError message={errors.current_password} />
-                            </div>
+                            <HdPasswordInput
+                                id="password_confirmation"
+                                name="password_confirmation"
+                                label="Ulangi kata sandi baru"
+                                autoComplete="new-password"
+                                passwordrules={props.passwordRules}
+                                error={errors.password_confirmation}
+                            />
 
-                            <div className="grid gap-2">
-                                <Label htmlFor="password">New password</Label>
+                            <HdFormErrors errors={errors} />
 
-                                <PasswordInput
-                                    id="password"
-                                    ref={passwordInput}
-                                    name="password"
-                                    className="mt-1 block w-full"
-                                    autoComplete="new-password"
-                                    placeholder="New password"
-                                    passwordrules={props.passwordRules}
-                                />
-
-                                <InputError message={errors.password} />
-                            </div>
-
-                            <div className="grid gap-2">
-                                <Label htmlFor="password_confirmation">
-                                    Confirm password
-                                </Label>
-
-                                <PasswordInput
-                                    id="password_confirmation"
-                                    name="password_confirmation"
-                                    className="mt-1 block w-full"
-                                    autoComplete="new-password"
-                                    placeholder="Confirm password"
-                                    passwordrules={props.passwordRules}
-                                />
-
-                                <InputError
-                                    message={errors.password_confirmation}
-                                />
-                            </div>
-
-                            <div className="flex items-center gap-4">
-                                <Button
+                            <div className="hd-formulir__kaki">
+                                <HdButton
+                                    submit
                                     disabled={processing}
                                     data-test="update-password-button"
                                 >
-                                    Save
-                                </Button>
+                                    Simpan
+                                </HdButton>
                             </div>
                         </>
                     )}
                 </Form>
-            </div>
+            </HdPanel>
 
-            <ManageTwoFactor
+            <HdManageTwoFactor
                 canManageTwoFactor={props.canManageTwoFactor}
                 requiresConfirmation={props.requiresConfirmation}
                 twoFactorEnabled={props.twoFactorEnabled}
             />
 
-            <ManagePasskeys
+            <HdManagePasskeys
                 canManagePasskeys={props.canManagePasskeys}
                 passkeys={props.passkeys}
             />
@@ -138,11 +116,4 @@ export default function Security(props: Props) {
     );
 }
 
-Security.layout = {
-    breadcrumbs: [
-        {
-            title: 'Security settings',
-            href: edit(),
-        },
-    ],
-};
+Security.layout = hdSettingsLayout('Keamanan', edit());

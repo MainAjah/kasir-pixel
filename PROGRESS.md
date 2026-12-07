@@ -2,11 +2,10 @@
 
 ## Keadaan terakhir dan langkah berikutnya
 
-- **Terakhir:** B6 langkah 4 di-commit dan di-push: laporan penjualan dan inventaris, pengguna (daftar dan formulir), dan hak akses bertema HD-2D. Rinciannya di bagian "Tahap HD-2D B6" di bawah.
-  - Sebelumnya: langkah 3 (halaman inventaris lain) dan, di commit terpisah, penghapusan diorama lama dan kedua lab.
-  - Tidak ada data uji baru: form diuji dengan isian kosong yang ditolak server (422). #9 tetap void; stok air mineral 57, biskuit kelapa 22.
-- **Berikutnya** (dikerjakan berurutan tanpa jeda, satu commit per langkah, push tiap commit):
-  - **Langkah 5:** pengaturan.
+- **Terakhir:** B6 langkah 5 di-commit dan di-push: pengaturan profil, keamanan (kata sandi, 2FA, passkey), dan tampilan bertema HD-2D. Rinciannya di bagian "Tahap HD-2D B6" di bawah.
+  - Sebelumnya: langkah 4 (laporan, pengguna, hak akses), langkah 3 (halaman inventaris lain), dan, di commit terpisah, penghapusan diorama lama dan kedua lab.
+  - Tidak ada data uji baru: galat diuji dengan isian yang ditolak server, dan keadaan 2FA serta passkey ditiru di browser dengan permintaan tulis diblokir. #9 tetap void; stok air mineral 57, biskuit kelapa 22.
+- **Berikutnya** (dikerjakan tanpa jeda, satu commit, lalu push):
   - **Langkah 6:** kasir 900×700, ukur akhir, dan laporan.
 - Bagian ini diperbarui setelah tiap commit (lihat aturan di bawah).
 
@@ -300,6 +299,73 @@ Lima halaman memakai kerangka HD-2D: laporan penjualan, laporan inventaris, daft
   - Menu samping bendahara (Beranda dan Anggota): Beranda, Anggota.
   - Tidak ada tautan laporan, pengguna, atau hak akses untuk keduanya.
 - **Tes:** Vitest 258, Pest 619, tsc, lint, dan build lulus. Tidak ada tes yang diubah.
+
+### Langkah 5: pengaturan
+
+Tiga halaman pengaturan (profil, keamanan, tampilan) memakai kerangka HD-2D. Rute, controller, nama field, `data-test`, middleware konfirmasi kata sandi, alur Fortify 2FA, dan alur passkey `@laravel/passkeys` sama dengan sebelumnya.
+
+**Kerangka dan komponen baru**
+
+- `layouts/hd2d/settings-layout.tsx` (`hdSettingsLayout`): pengganti `layouts/settings/layout.tsx`.
+  - Kerangka halaman HD-2D dengan judul bagian (Profil, Keamanan, Tampilan) dan anak judul "Pengaturan".
+  - Tab bagian berupa tautan biasa di `nav aria-label="Bagian pengaturan"`, yang aktif `aria-current="page"`.
+  - `app.tsx` tidak lagi memasang kerangka lama untuk `settings/`.
+- `components/hd2d/halaman/password-input.tsx` (`HdPasswordInput`): isian kata sandi dengan tombol mata di dalam kolom.
+  - Tombolnya berlabel "Tampilkan (nama isian)", memakai `aria-pressed` dan `aria-controls`.
+  - `HdInput` mendapat prop `trailing` untuk tombol kecil di kanan dalam kolom.
+- `components/hd2d/pengaturan/dua-langkah.tsx` (`HdManageTwoFactor`): pengganti `manage-two-factor`, `two-factor-setup-modal`, dan `two-factor-recovery-codes`.
+  - Modal penyiapan memakai `HdModal`: kode QR, kunci penyiapan yang bisa disalin (diumumkan "Kunci penyiapan tersalin."), lalu langkah kode verifikasi.
+  - Isian kode 6 digit tetap `input-otp`, tetapi kotaknya digambar sendiri agar gaya HD-2D tidak tertimpa utilitas Tailwind. Isiannya berlabel "Kode verifikasi 6 digit", dan galatnya `role="alert"` yang ditunjuk `aria-describedby`.
+  - Kode pemulihan: tombol Lihat/Sembunyikan dengan `aria-expanded` dan `aria-controls`, tombol Buat ulang kode, dan daftar kode berhuruf mono.
+- `components/hd2d/pengaturan/passkey.tsx` (`HdManagePasskeys`): pengganti `manage-passkeys`, `passkey-item`, dan `passkey-register`.
+  - Daftar passkey dengan lencana jenis autentikator, waktu ditambahkan, dan terakhir dipakai.
+  - Hapus lewat `HdModal` konfirmasi; fokus kembali ke tombol hapus saat dibatalkan.
+  - Form tambah passkey dengan nama bawaan dari browser dan sistem operasi.
+
+**Perubahan tampilan yang perlu diketahui**
+
+- **Teks pengaturan kini berbahasa Indonesia**, termasuk judul, label, tombol, dan pesan galat muat 2FA di `hooks/use-two-factor-auth.ts`. Hanya teks tampilan; pesan validasi server tidak berubah.
+- **Kode QR selalu hitam di atas putih.** Dulu QR dibalik warnanya (`invert`) bila pilihan tampilan Gelap, yang bisa menyulitkan pemindaian.
+- **Halaman tampilan** tetap menyimpan pilihan Terang, Gelap, atau Ikuti sistem. Tombolnya kini memakai `aria-pressed`, dan ada catatan bahwa pilihan ini belum mengubah warna aplikasi (sejak 5E-1 kelas `.dark` selalu dilepas).
+- **Galat form** (profil dan ubah kata sandi) tampil di bawah isian dan di ringkasan `role="alert"`, dan isiannya bertanda `aria-invalid`. Fokus tetap pindah ke isian kata sandi yang salah, seperti sebelumnya.
+- **Label tombol yang panjang** (mis. "Sembunyikan kode pemulihan") boleh turun baris di 390 px agar tidak keluar dari panel.
+
+**Dihapus:**
+
+- `layouts/settings/layout.tsx`
+- `components/manage-two-factor.tsx`, `components/two-factor-setup-modal.tsx`, `components/two-factor-recovery-codes.tsx`
+- `components/manage-passkeys.tsx`, `components/passkey-item.tsx`, `components/passkey-register.tsx`
+- `components/appearance-tabs.tsx`, `components/alert-error.tsx`
+
+**Tetap untuk B6b:**
+
+- `components/password-input.tsx`: dipakai halaman auth konfirmasi kata sandi dan atur ulang kata sandi.
+- `components/heading.tsx`: dipakai anggota dan shift kasir.
+- `components/input-error.tsx`: dipakai anggota, auth, dan Riwayat atau Tutup shift kasir.
+- `components/ui/input-otp.tsx`: dipakai tantangan 2FA saat masuk.
+
+**Hasil ukur langkah 5** (Chrome headless, admin; keamanan dibuka setelah konfirmasi kata sandi lewat halaman aplikasi)
+
+- **Cara menguji tanpa menulis data:**
+  - Galat dibuat dengan isian yang ditolak server: email milik pengguna lain di profil, dan kata sandi sekarang yang salah.
+  - Keadaan 2FA dan passkey ditiru di browser: respons aktifkan 2FA, kode QR, kunci, dan kode pemulihan diganti tiruan, dan properti halaman diubah menjadi "2FA aktif" dengan satu passkey contoh.
+  - Semua permintaan tulis lain diblokir penjaga; tidak ada yang lolos. Tombol Konfirmasi, Matikan 2FA, Buat ulang kode, dan Hapus passkey tidak pernah dikirim.
+  - Pilihan tampilan dikembalikan ke nilai semula ("system").
+- **Kontras dari piksel nyata:**
+  - Tiga halaman di 1366×768, 1920×1080, dan 390×844: 0 gagal, nilai terendah 7,75.
+  - Modal 2FA (penyiapan dan kode verifikasi) di 1366 dan 390: terendah 8,09.
+  - Keadaan 2FA aktif dengan kode pemulihan dan passkey, modal hapus passkey, dan form tambah passkey: 0 gagal, terendah 7,79.
+  - Keadaan galat: terendah 6,6.
+  - Temuan yang diperbaiki: lencana jenis passkey dan teks di bawahnya terukur 3,9:1 karena bingkai lencana menempel ke kotak teks. Jarak lencana dan baris nama ditambah; kini lulus.
+- **Struktur:** semua isian berlabel, tidak ada tombol tanpa nama, dan tidak ada luapan mendatar di 390 px.
+- **Galat:**
+  - Profil: "Email sudah dipakai." di bawah isian dan di ringkasan `role="alert"`. Isian email `aria-invalid` menunjuk pesannya.
+  - Kata sandi: dua pesan, dua isian `aria-invalid`, dan fokus ke "Kata sandi sekarang".
+- **Modal 2FA:** fokus awal di Lanjut, Tab tetap di dalam modal (8 kali), kode 6 digit mengaktifkan Konfirmasi, dan Escape menutup modal.
+- **Fokus:** 28 tab di halaman keamanan, semuanya dengan cincin terlihat. Tombol mata mengubah isian menjadi teks dan `aria-pressed="true"`.
+- **Three.js:** tidak dimuat. Tidak ada galat konsol.
+- **Peran:** kasir dan bendahara bisa membuka profil dan tampilan (200). Menu samping mereka tetap hanya grupnya: kasir (Beranda, Transaksi, Riwayat, Produk), bendahara (Beranda, Anggota).
+- **Tes:** Vitest 258, tsc, lint, dan build lulus. Tidak ada tes yang diubah.
 
 ---
 

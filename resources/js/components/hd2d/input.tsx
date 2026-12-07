@@ -13,6 +13,8 @@ type Props = Omit<ComponentPropsWithRef<'input'>, 'prefix'> & {
     leading?: ReactNode;
     /** Angka uang: rata kanan, tabular, papan ketik angka di HP. */
     numeric?: boolean;
+    /** Tombol kecil di kanan dalam kolom, mis. tampilkan kata sandi (Tahap B6). */
+    trailing?: ReactNode;
 };
 
 /**
@@ -26,6 +28,7 @@ export default function HdInput({
     error,
     leading,
     numeric = false,
+    trailing,
     className,
     id,
     disabled,
@@ -63,6 +66,7 @@ export default function HdInput({
                     inputMode={numeric ? 'numeric' : undefined}
                     {...rest}
                 />
+                {trailing}
             </div>
             {hint && (
                 <p id={hintId} className="hd-pesan">
