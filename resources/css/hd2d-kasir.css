@@ -1170,6 +1170,86 @@
     }
 }
 
+/*
+ * Panel sempit (768–1099 px, mis. 900 × 700; Tahap B6): tab kategori, baris
+ * anggota dan cara bayar, serta baris uang diterima dan nominal cepat masing-
+ * masing muat satu baris, supaya daftar barang mendapat lebih banyak baris.
+ * Lebar panel, keranjang, total, dan tombol bayar tidak berubah.
+ */
+@media (min-width: 768px) and (max-width: 1099.98px) {
+    .hd-kasir .hd-tab {
+        gap: 6px;
+        padding: 0 8px 0 20px;
+    }
+
+    .hd-kasir .hd-tab::before {
+        left: 7px;
+    }
+
+    .hd-kasir__anggota {
+        flex-basis: 200px;
+    }
+
+    .hd-kasir__anggota input {
+        text-overflow: ellipsis;
+    }
+
+    .hd-kasir__anggota input::placeholder {
+        font-size: 0.8125rem;
+    }
+
+    .hd-kasir__pilihan.hd-tombol {
+        padding: 0 6px;
+    }
+
+    /* "segera hadir" di bawah "Simpanan"; setinggi isian anggota (36 px). */
+    .hd-kasir__pilihan:has(.hd-kasir__segera) {
+        flex-direction: column;
+        gap: 2px;
+        height: 36px;
+        line-height: 1.1;
+    }
+
+    .hd-kasir__uang-isian {
+        flex-basis: 170px;
+    }
+
+    /* Label "Uang diterima" dua baris agar angka tetap lega. */
+    .hd-kasir__uang .hd-kolom__awalan {
+        max-width: 5.5em;
+        line-height: 1.1;
+        white-space: normal;
+    }
+
+    .hd-kasir__cepat .hd-tombol {
+        padding: 0 6px;
+    }
+}
+
+/* Panel sempit dan pendek (mis. 900 × 700): jarak antarbagian dirapatkan. */
+@media (min-width: 768px) and (max-width: 1099.98px) and (max-height: 799px) {
+    .hd-kasir__panel.hd-panel {
+        padding-block: 12px;
+    }
+
+    .hd-kasir__barang {
+        gap: 4px;
+    }
+
+    .hd-kasir__cari .hd-kolom {
+        height: 42px;
+    }
+
+    .hd-kasir .hd-tab {
+        height: 34px;
+    }
+
+    .hd-kasir__keranjang {
+        margin-top: 8px;
+        padding-top: 8px;
+    }
+}
+
 @media (min-width: 1100px) {
     .hd-kasir__stat--level {
         display: grid;

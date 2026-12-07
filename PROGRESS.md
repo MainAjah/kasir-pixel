@@ -2,11 +2,10 @@
 
 ## Keadaan terakhir dan langkah berikutnya
 
-- **Terakhir:** B6 langkah 5 di-commit dan di-push: pengaturan profil, keamanan (kata sandi, 2FA, passkey), dan tampilan bertema HD-2D. Rinciannya di bagian "Tahap HD-2D B6" di bawah.
-  - Sebelumnya: langkah 4 (laporan, pengguna, hak akses), langkah 3 (halaman inventaris lain), dan, di commit terpisah, penghapusan diorama lama dan kedua lab.
-  - Tidak ada data uji baru: galat diuji dengan isian yang ditolak server, dan keadaan 2FA serta passkey ditiru di browser dengan permintaan tulis diblokir. #9 tetap void; stok air mineral 57, biskuit kelapa 22.
-- **Berikutnya** (dikerjakan tanpa jeda, satu commit, lalu push):
-  - **Langkah 6:** kasir 900×700, ukur akhir, dan laporan.
+- **Terakhir:** Tahap B6 selesai. Langkah 6 di-commit dan di-push: kasir 900×700 (daftar barang 4 baris penuh, dulu 1), ukur akhir kelompok A, perbandingan bundel, dan ringkasan B6. Rinciannya di bagian "Tahap HD-2D B6" di bawah, termasuk daftar yang dihapus dan sisa tampilan lama untuk B6b.
+  - Sebelumnya: langkah 5 (pengaturan), 4 (laporan, pengguna, hak akses), 3 (halaman inventaris lain), dan, di commit terpisah, penghapusan diorama lama dan kedua lab.
+  - Tidak ada data uji baru di B6: galat diuji dengan isian yang ditolak server, keadaan 2FA dan passkey ditiru di browser, dan keranjang kasir hanya diisi di browser; permintaan tulis diblokir. #9 tetap void; stok air mineral 57, biskuit kelapa 22.
+- **Berikutnya:** menunggu penilaian pemilik atas B6. Usulan tahap berikut: B6b (kelompok B: Anggota, kasir Riwayat/Struk/Shift/Tutup shift, halaman auth selain login), lalu hapus sisa tampilan lama yang tercatat di "Ringkasan B6".
 - Bagian ini diperbarui setelah tiap commit (lihat aturan di bawah).
 
 ## Aturan pemilik untuk B4 dan sesudahnya (2 Des 2026)
@@ -20,7 +19,7 @@
 
 ---
 
-## Tahap HD-2D B6: halaman lain bertema HD-2D (7 Des 2026, berjalan)
+## Tahap HD-2D B6: halaman lain bertema HD-2D (7 Des 2026, selesai)
 
 Hanya tampilan. Logika bisnis, Action, database, API, rute, nama field, dan hak akses tidak berubah. Pengurutan tabel di browser disetujui pemilik karena API tetap.
 
@@ -365,7 +364,77 @@ Tiga halaman pengaturan (profil, keamanan, tampilan) memakai kerangka HD-2D. Rut
 - **Fokus:** 28 tab di halaman keamanan, semuanya dengan cincin terlihat. Tombol mata mengubah isian menjadi teks dan `aria-pressed="true"`.
 - **Three.js:** tidak dimuat. Tidak ada galat konsol.
 - **Peran:** kasir dan bendahara bisa membuka profil dan tampilan (200). Menu samping mereka tetap hanya grupnya: kasir (Beranda, Transaksi, Riwayat, Produk), bendahara (Beranda, Anggota).
-- **Tes:** Vitest 258, tsc, lint, dan build lulus. Tidak ada tes yang diubah.
+- **Tes:** Vitest 258, Pest 619, tsc, lint, dan build lulus. Tidak ada tes yang diubah.
+
+### Langkah 6: kasir 900×700, ukur akhir, dan penutup B6
+
+**Kasir di 900×700**
+
+- **Masalah:** panel kerja di lebar ini 436 px, jadi tab kategori turun ke baris kedua, dan baris "Anggota + cara bayar" serta "Uang diterima + nominal cepat" masing-masing terpecah dua. Daftar barang hanya mendapat 77 px: 1 baris penuh dan potongan baris kedua.
+- **Perbaikan (hanya `hd2d-kasir.css`, berlaku di lebar 768–1099 px):**
+  - Jarak dalam tab kategori dirapatkan, jadi ketiga tab muat satu baris. Bila kategori bertambah, tab tetap turun baris seperti dulu (tidak ada yang tersembunyi).
+  - "segera hadir" ditaruh di bawah "Simpanan" di tombolnya (setinggi isian Anggota, 36 px). Isian Anggota, Tunai, dan Simpanan muat satu baris; placeholder Anggota sedikit lebih kecil agar tidak terpotong.
+  - Label "Uang diterima" dua baris di dalam kolomnya dan jarak tombol nominal cepat dirapatkan, jadi kolom uang dan tombol Pas/20rb/50rb/100rb muat satu baris. Angka uang tetap lega.
+  - Di layar yang juga pendek (tinggi ≤ 799 px): jarak atas-bawah panel, jarak antarbagian daftar, garis atas keranjang, tinggi tab (34 px), dan kolom pindai (42 px) dirapatkan beberapa piksel.
+- **Yang tidak berubah:** lebar panel dan rumusnya (`KASIR_PANEL`, dites bersama geseran adegan), keranjang, baris barang di keranjang, total, kembalian, dan tombol Proses Pembayaran (tinggi sama: kepala 32, keranjang kosong 41, total 31, uang 42, bayar 52 px). Di 1366×768 ke atas tidak ada yang berubah.
+- **Hasil:**
+  - 900×700, keranjang kosong: daftar 77 → 215 px, **4 baris penuh** (dulu 1).
+  - 900×700 dengan 3 barang: ketiga baris keranjang tampil utuh tanpa gulir, daftar tetap punya ruang minimum seperti dulu.
+  - 1023×768: 5 baris (semua barang). 1366×768: tetap 4 baris, ukuran sama dengan sebelumnya.
+  - Kontras kasir (keranjang berisi) di 900×700 dan 1366×768: 0 gagal, terendah 5,34. Tombol Simpanan bertumpuk sempat terukur 3,39 karena kotak teksnya menempel bingkai; tingginya dinaikkan ke 36 px dan kini lulus.
+  - Diuji tanpa menulis data: barang hanya masuk keranjang di browser, dan semua permintaan tulis (termasuk peristiwa adegan) diblokir.
+- 768×600 masih sempit (panel 404 px): baris-barisnya tetap terpecah seperti dulu. Tidak diubah karena di luar permintaan.
+
+**Sisa tampilan pembayaran lama di kelompok A:** tidak ada. Layar kasir (`kasir/index` → `pos/pos-screen` → `hd2d/kasir/*`) tidak mengimpor komponen `ui/`, `pixel/`, `admin/`, atau komponen lama lain. Pembayaran simpanan ada di halaman Anggota (kelompok B).
+
+**Ukur akhir semua halaman kelompok A** (Chrome headless, admin, seluruh tinggi halaman, permintaan tulis diblokir)
+
+- **22 alamat × 3 ukuran** (1366×768, 1920×1080, 390×844): Beranda, Produk (daftar, tambah, ubah, kartu stok), stok keluar, barang masuk (daftar, detail, catat), penyesuaian stok, supplier (daftar, tambah, ubah), kategori, laporan penjualan dan inventaris, pengguna (daftar, tambah), hak akses, dan ketiga pengaturan.
+- **Kontras dari piksel nyata:** 4.777 kotak teks, **0 gagal**, nilai terendah **5,5**. Tiga kotak teks yang tepinya tertutup header lengket dihitung "sebagian" (seperti langkah 4).
+  - Beranda di sapuan ini diukur di atas gambar cadangan (tanpa GPU). Ukuran di atas adegan sungguhan ada di langkah 2 (terendah 5,96).
+  - Kasir diukur terpisah di atas (terendah 5,34).
+- **Struktur:** semua alamat 200, satu h1, semua isian berlabel, semua judul kolom `th scope="col"`, tidak ada luapan mendatar di 390 px, dan tidak ada kelas tema lama (`.sidebar-kopi`, `.pixel-form`, `.pixel-frame`, `kopi-*`).
+- **Three.js:** berkas adegan hanya dimuat di Beranda (dan kasir serta login, di luar sapuan ini). 21 alamat lain tidak memuatnya.
+- **Galat konsol:** tidak ada.
+
+**Bundel dibanding HEAD sebelum B6 (c38b957), nama berkas tanpa hash**
+
+| Bagian | Sebelum | Sesudah |
+| --- | --- | --- |
+| Semua JS (gzip) | 579,7 KB, 100 berkas | 520,2 KB, 107 berkas |
+| Semua CSS (gzip) | 27,7 KB, 5 berkas | 32,8 KB, 7 berkas |
+| Seluruh `build/assets` (gzip) | 943,8 KB | 889,4 KB (−54,4 KB) |
+| Muatan awal `app.tsx` beserta impornya (gzip) | 183,3 KB, 10 berkas | 182,5 KB, 14 berkas |
+| Tambahan adegan WebGL di Beranda (gzip) | 156,9 KB | 156,2 KB |
+| Tambahan adegan WebGL di kasir (gzip) | 157,2 KB | 156,2 KB |
+
+- Berkas yang hilang: kedua lab diorama, mesin dan sprite diorama lama (`world`, `webgl-view`, `use-diorama`, `sprite-cache`, dan lain-lain), `pixel-panel`, dan `shopkeeper-dialog.css` lama.
+- Berkas baru: kerangka halaman HD-2D (`page-layout` JS 3,6 KB dan CSS 5,1 KB gzip), `settings-layout`, `table`, `modal`, `panel`, `menu`, dan komponen kecil lain.
+- Isi three.js kini dipecah berbeda (`three.core` dan `perf` lama menyatu ke `hd2d-scene` dan `post`), tetapi jumlah yang diunduh halaman ber-WebGL hampir sama.
+
+**Tangkapan layar Beranda baru** (adegan siap, admin; di folder catatan sesi induk `b6-beranda/`, tidak di-commit): `beranda-1920x1080.png`, `beranda-1366x768.png`, `beranda-390x844.png`.
+
+**Tes langkah 6:** Vitest 258, Pest 619, tsc, lint, dan build lulus. Tidak ada tes yang diubah.
+
+### Ringkasan B6
+
+**Dihapus di B6** (semua setelah cari impor dan tes)
+
+- Langkah 1–2: tidak ada berkas yang dihapus; `ROLE_LABELS` dan pembantu ikon barang dipindah.
+- Commit terpisah: kedua lab diorama, rutenya, tautan menu, dua tes Pest, `.diorama-tilt`, `components/diorama/`, sebagian besar `components/beranda/`, dan kode diorama lama yang tak terjangkau (117 berkas, rinciannya di atas).
+- Langkah 3: `components/inventory/inventory-header.tsx`, `components/inventory/product-thumb.tsx`.
+- Langkah 4: `components/reports/period-filter.tsx`, `components/pixel/pixel-panel.tsx`, `components/pixel/guard-corner.tsx`.
+- Langkah 5: `layouts/settings/layout.tsx`, `components/manage-two-factor.tsx`, `two-factor-setup-modal.tsx`, `two-factor-recovery-codes.tsx`, `manage-passkeys.tsx`, `passkey-item.tsx`, `passkey-register.tsx`, `appearance-tabs.tsx`, `alert-error.tsx`.
+
+**Sisa tampilan lama untuk B6b** (masih dipakai kelompok B, dihapus di B6b)
+
+- **Halaman kelompok B:** Anggota (daftar, formulir, buku simpanan, termasuk setor/tarik dan dialog keluar dan pembalik), kasir Riwayat, Struk, Hasil shift, dan Tutup shift, serta halaman auth selain login (konfirmasi kata sandi, lupa kata sandi, atur ulang kata sandi, tantangan 2FA).
+- **Kerangka lama:** `layouts/app-layout.tsx`, `layouts/app/*`, `layouts/auth-layout.tsx`, `layouts/auth/*`, `components/app-sidebar.tsx`, `app-sidebar-header.tsx`, `app-shell.tsx`, `app-content.tsx`, `app-header.tsx`, `breadcrumbs.tsx`, `nav-main.tsx`, `nav-footer.tsx`, `nav-user.tsx`, `user-info.tsx`, `user-menu-content.tsx`, `app-logo.tsx`, `app-logo-icon.tsx`.
+- **Komponen lama:** `components/admin/pixel-table.tsx` (Riwayat dan menu samping lama), `api-status.tsx` (beserta `pixel/styles.ts`), `pagination.tsx`, `native-select.tsx`, `input-error.tsx`, `heading.tsx`, `password-input.tsx`, `text-link.tsx`, `ui/input-otp.tsx`, `components/members/*`, dan `components/beranda/pixel-icon.tsx` (menu samping lama).
+- **CSS lama di `app.css`:** token `--color-px-*` dan `--color-kopi-*`, `--font-pixel`, `.sidebar-kopi`, dan `.pixel-form`.
+- **Tetap karena dipakai tema HD-2D (bukan konsep lama):** `components/beranda/big-portrait.tsx` (potret penjaga, gambar pemilik), `components/beranda/pixel-icons.ts` (ikon menu HD-2D), `components/pixel/pixel-glyph.tsx` (ikon kartu dan tab HD-2D), `components/passkey-verify.tsx` (login HD-2D), dan `pos/catalog`, `pos/pos-screen`, `pos/receipt-paper` (kasir dan struk).
+
+**Aset baru:** tidak ada yang dibutuhkan; tidak ada usulan Higgsfield.
 
 ---
 
