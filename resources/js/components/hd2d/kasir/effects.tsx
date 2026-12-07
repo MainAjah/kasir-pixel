@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef } from 'react';
 import type { RefObject } from 'react';
-import type { HD2DScene } from '@/hd2d/scene/hd2d-scene';
+import type { HD2DScene, ViewFrame } from '@/hd2d/scene/hd2d-scene';
 import { onStoreEvent } from '@/lib/store-events';
 import {
     KASIR_EFFECTS,
@@ -37,7 +37,9 @@ type Props = {
     scene: HD2DScene | null;
     /** Kotak adegan di halaman: asal efek di lapak. */
     stageRef: RefObject<HTMLElement | null>;
-    /** Kotak level dan XP di bilah atas: tujuan koin. */
+    /** Bingkai gambar adegan saat ini (`setViewFrame`), null = layar penuh. */
+    frameRef?: RefObject<ViewFrame | null>;
+    /** Kotak level dan XP di bilah status: tujuan koin. */
     xpRef: RefObject<HTMLElement | null>;
 };
 
@@ -49,7 +51,12 @@ type Props = {
  * dan opacity saja), supaya panel tidak ikut dirender ulang. Gerak dikurangi:
  * tidak ada efek, dan adegan tidak disentuh.
  */
-export default function KasirEffects({ scene, stageRef, xpRef }: Props) {
+export default function KasirEffects({
+    scene,
+    stageRef,
+    frameRef,
+    xpRef,
+}: Props) {
     const layerRef = useRef<HTMLDivElement>(null);
     const reducedMotion = useReducedMotion();
 
@@ -79,7 +86,7 @@ export default function KasirEffects({ scene, stageRef, xpRef }: Props) {
         const box = stageRef.current?.getBoundingClientRect();
 
         return box && box.width > 0 && box.height > 0
-            ? stallScreenPoint(box)
+            ? stallScreenPoint(box, frameRef?.current ?? null)
             : null;
     };
 

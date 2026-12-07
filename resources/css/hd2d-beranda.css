@@ -22,13 +22,11 @@
     object-fit: cover;
 }
 
-/* Sisi panel (kanan) dan atas digelapkan tipis: panel dan header tetap terbaca. */
+/* Atas digelapkan tipis supaya kepala halaman tetap terbaca. */
 .hd-beranda__tirai {
     position: absolute;
     inset: 0;
-    background:
-        linear-gradient(90deg, transparent 40%, rgb(6 7 16 / 0.55)),
-        linear-gradient(180deg, rgb(6 7 16 / 0.55), transparent 18%);
+    background: linear-gradient(180deg, rgb(6 7 16 / 0.55), transparent 18%);
 }
 
 /* ---- Susunan ----------------------------------------------------------- */

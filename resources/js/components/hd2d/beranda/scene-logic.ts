@@ -1,8 +1,8 @@
 /**
  * Geseran adegan Beranda (Tahap B6), murni supaya bisa dites. Lapak dan
  * penjaga toko ditaruh di ruang terbuka antara menu samping dan panel, lewat
- * `HD2DScene.setViewShift` yang sama dengan kasir (hanya menggeser ke kiri,
- * perspektif dan cahaya tetap).
+ * bingkai `HD2DScene.setViewFrame` (x negatif = geser ke kiri, perspektif dan
+ * cahaya tetap). `height` = tinggi bingkai pandangan dasar.
  */
 import { STALL_PANEL_MARGIN, STALL_SPAN_NDC } from '../kasir-logic';
 

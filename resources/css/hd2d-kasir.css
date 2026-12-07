@@ -1,56 +1,51 @@
 /*
- * Halaman kasir HD-2D (Tahap B4). Hanya dimuat oleh pages/kasir/index.tsx,
- * jadi CSS halaman lain tidak bertambah. Memakai token dan komponen B1
- * (hd2d.css); di sini tata letak, bilah atas, daftar barang, keranjang, dan
- * pembayaran khusus kasir.
+ * Kasir HD-2D di Beranda (Tahap B4; sejak 7 Des 2026 di Beranda, halaman
+ * /kasir dihapus). Hanya dimuat oleh components/hd2d/beranda/kasir.tsx, jadi
+ * CSS halaman lain tidak bertambah. Memakai token dan komponen B1 (hd2d.css);
+ * di sini tata letak, bilah status, daftar barang, keranjang, dan pembayaran
+ * khusus kasir.
  *
  * Sengaja di luar @layer (sama dengan hd2d-login.css): penyesuaian komponen
- * B1 di halaman ini harus menang dari @layer components.
+ * B1 di sini harus menang dari @layer components.
  *
- * Ukuran panel sama dengan KASIR_PANEL di components/hd2d/kasir-logic.ts
- * (dicek tes): mulai 768 px panel di kanan selebar
- * clamp(400px, calc(24vw + 220px), 640px), 16 px dari tepi, di bawah bilah
- * atas setinggi 56 px. Lapak dan zombie tetap terlihat di kiri panel.
+ * Ukuran kotak sama dengan KASIR_PANEL di components/hd2d/kasir-logic.ts
+ * (dicek tes): mulai 768 px satu kotak kerja (cari, daftar barang, keranjang,
+ * bayar) di kanan setinggi isi halaman, selebar
+ * clamp(400px, calc(24vw + 220px), 640px) seperti panel halaman kasir lama,
+ * dan dialog penjaga di kiri bawah. Adegan Beranda di belakang memenuhi layar
+ * dengan zoom halaman kasir lama; lapak digeser ke kiri bila tertutup kotak.
  */
 
 /* ---- Kerangka: layar kecil lebih dulu ---------------------------------- */
 
+/*
+ * Isi halaman Beranda dengan kasir mengisi sisa layar di bawah kepala halaman
+ * (tinggi kepala mengikuti isinya, jadi tidak ditulis sebagai angka): kasir
+ * satu-satunya baris kisi dan meregang setinggi baris itu.
+ */
+.hd-halaman__konten:has(> .hd-kasir) {
+    flex: 1 1 auto;
+    grid-template-rows: minmax(0, 1fr);
+    align-content: stretch;
+}
+
+/*
+ * Layar kecil: pita adegan di atas, dialog penjaga, lalu kotak kerja mengisi
+ * sisa layar (paling pendek 480 px; di bawah itu halaman bergulir).
+ */
 .hd-kasir {
     position: relative;
-    display: grid;
-    grid-template-areas:
-        'atas'
-        'adegan'
-        'penjaga'
-        'panel';
-    grid-template-rows: auto clamp(120px, 20svh, 190px) auto minmax(0, 1fr);
-    /* Teks satu baris (struk ringkas) tidak boleh melebarkan halaman. */
-    grid-template-columns: minmax(0, 1fr);
-    height: 100dvh;
-    overflow: hidden;
-    background: #121331;
-}
-
-.hd-kasir__adegan {
-    position: relative;
-    grid-area: adegan;
-    overflow: hidden;
-}
-
-.hd-kasir__cadangan {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    object-position: 38% 55%;
-    image-rendering: pixelated;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 480px;
+    padding-top: clamp(80px, 16svh, 160px);
 }
 
 .hd-kasir__penjaga.hd-panel {
     z-index: 2;
-    grid-area: penjaga;
-    margin: 8px 8px 0;
+    flex: none;
+    margin: 0;
     padding: 8px 12px;
 }
 
@@ -70,17 +65,18 @@
     line-height: 1.5;
 }
 
+/* Satu kotak kerja: bilah status, barang, lalu bilah keranjang. */
 .hd-kasir__panel.hd-panel {
     z-index: 2;
-    grid-area: panel;
     display: flex;
+    flex: 1 1 auto;
     flex-direction: column;
+    gap: 10px;
     min-height: 0;
-    margin: 8px;
     padding: 12px;
 }
 
-/* Isi panel yang bukan layar jual (buka shift, memuat, galat). */
+/* Isi kotak yang bukan layar jual (buka shift, memuat, galat). */
 .hd-kasir__isi {
     flex: 1 1 auto;
     min-height: 0;
@@ -95,57 +91,42 @@
     gap: 16px;
 }
 
-/* ---- Bilah atas -------------------------------------------------------- */
+/* ---- Bilah status ------------------------------------------------------ */
 
-.hd-kasir__atas {
-    position: relative;
-    z-index: 3;
-    grid-area: atas;
+/*
+ * Bilah status di kepala kotak (dirapikan 7 Des 2026): tiap sel sama
+ * bentuknya (label kecil di atas, nilai setinggi 20 px di bawah), dipisah
+ * garis tegak tipis. Riwayat dan Tutup shift rata kanan.
+ */
+.hd-kasir__bilah {
     display: flex;
+    flex: none;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px 16px;
-    padding: 8px 12px;
-    background: linear-gradient(
-        180deg,
-        rgb(9 10 22 / 0.95),
-        rgb(12 13 28 / 0.9)
-    );
-    border-bottom: 1px solid var(--hd-emas-tua);
-    box-shadow:
-        inset 0 -3px 0 -2px var(--hd-garis-dalam),
-        0 6px 18px rgb(0 0 0 / 0.35);
-}
-
-.hd-kasir__papan {
-    display: none;
-    flex: none;
-    font-size: 1.0625rem;
-    white-space: nowrap;
-}
-
-.hd-kasir__papan::before {
-    content: '';
-    display: inline-block;
-    width: 7px;
-    height: 7px;
-    margin: 0 10px 2px 2px;
-    background: var(--hd-emas);
-    transform: rotate(45deg);
+    gap: 6px 12px;
 }
 
 .hd-kasir__statistik {
     display: flex;
     flex: 1 1 auto;
     align-items: center;
-    gap: 14px;
     min-width: 0;
 }
 
 .hd-kasir__stat {
     display: grid;
+    gap: 3px;
     min-width: 0;
+    padding: 0 12px;
     line-height: 1.2;
+}
+
+.hd-kasir__stat:first-child {
+    padding-left: 0;
+}
+
+.hd-kasir__stat + .hd-kasir__stat {
+    border-left: 1px solid rgb(184 149 79 / 0.45);
 }
 
 .hd-kasir__stat dt {
@@ -162,44 +143,38 @@
     display: flex;
     align-items: center;
     gap: 6px;
+    height: 20px;
     min-width: 0;
     font-size: 0.875rem;
     color: var(--hd-krem);
     white-space: nowrap;
 }
 
-/* "sejak …" dipotong lebih dulu bila bilah atas sempit; jam tidak menyusut. */
+/*
+ * "sejak …" dipotong lebih dulu bila bilah sempit (sel Shift menyusut jauh
+ * lebih cepat dari sel Kasir), "Buka" dan lampunya tetap terlihat.
+ */
+.hd-kasir__stat[data-shift] {
+    flex-shrink: 8;
+    min-width: 4.5rem;
+}
+
 .hd-kasir__stat[data-shift] dd > .hd-kasir__redup {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
-.hd-kasir__stat--jam {
-    flex: none;
-}
-
 .hd-kasir__stat--kasir {
-    max-width: 9rem;
+    max-width: 10rem;
 }
 
 .hd-kasir__stat--level {
     display: none;
 }
 
-.hd-kasir__stat--jam {
-    margin-left: auto;
-}
-
 .hd-kasir__redup {
     color: var(--hd-krem-redup);
-}
-
-.hd-kasir__jam {
-    font-family: var(--hd-font-judul);
-    font-size: 1rem;
-    font-weight: 600;
-    color: var(--hd-emas);
 }
 
 /* Lampu shift: hijau buka, merah tutup. Teksnya tetap ditulis di sebelahnya. */
@@ -337,7 +312,6 @@
     flex-direction: column;
     gap: 8px;
     min-height: 0;
-    margin-top: 10px;
     padding-top: 10px;
     background: linear-gradient(
             90deg,
@@ -365,9 +339,10 @@
 }
 
 /*
- * Isi keranjang (baris, anggota, total, bayar). Di layar lebar pembungkusnya
+ * Isi keranjang (baris, anggota, total, bayar). Mulai 768 px pembungkusnya
  * "hilang" (display: contents) sehingga anak-anaknya tetap ikut kolom flex
- * keranjang. Tombol buka, total ringkas, dan struk ringkas khusus layar kecil.
+ * keranjang: keranjang dan pembayaran selalu terlihat di kotak kanan. Tombol
+ * buka, total ringkas, dan struk ringkas khusus layar kecil.
  */
 .hd-kasir__keranjang-isi {
     display: contents;
@@ -380,7 +355,7 @@
 }
 
 /*
- * Layar kecil (< 768 px): keranjang jadi bilah di dasar panel (judul, jumlah,
+ * Layar kecil (< 768 px): keranjang jadi bilah di dasar kotak (judul, jumlah,
  * total, tombol Bayar). Bayar membuka lembar bawah berisi keranjang dan
  * pembayaran; F8 membukanya juga, Esc atau Tutup menutupnya.
  */
@@ -464,6 +439,11 @@
     font-family: var(--hd-font-isi);
     font-size: 0.8125rem;
     font-weight: 600;
+    /*
+     * Baris teks jauh di dalam lencana: di letak setengah piksel (isi kotak
+     * kanan dibagi flex) angkanya tidak pernah menyentuh tepi lencana.
+     */
+    line-height: 1;
     letter-spacing: 0;
     color: var(--hd-tinta);
     text-shadow: none;
@@ -626,6 +606,12 @@
 
 .hd-kasir__anggota .hd-kolom {
     height: 36px;
+}
+
+/* Isian boleh menyempit di bawah lebar bawaan input: tidak menimpa Tunai. */
+.hd-kasir__anggota .hd-isian {
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
 }
 
 .hd-kasir__anggota .hd-kolom__awalan {
@@ -1083,61 +1069,52 @@
     }
 }
 
-/* ---- Mulai 768 px: adegan latar penuh, panel kerja di kanan ------------ */
+/* ---- Mulai 768 px: satu kotak kerja di kanan setinggi layar ----------- */
 
 @media (min-width: 768px) {
     .hd-kasir {
+        /*
+         * Lebar kotak kerja (sama dengan KASIR_PANEL): sama dengan panel
+         * halaman kasir lama, tetapi tidak pernah lebih lebar dari isi halaman
+         * (menu samping terbuka di layar sempit).
+         */
+        --hd-kotak-lebar: min(
+            round(down, clamp(400px, calc(24vw + 220px), 640px), 1px),
+            100%
+        );
+
         display: block;
+        min-height: 0;
+        padding-top: 0;
     }
 
-    .hd-kasir__adegan {
-        position: absolute;
-        inset: 0;
+    /*
+     * Jarak kotak dari kepala halaman dan dasar layar seperti halaman lama.
+     * Isi halaman jadi wadah ukuran: bila terlalu sempit untuk kotak di
+     * samping, kasir ditumpuk (lihat @container kasir-isi di bawah).
+     */
+    .hd-halaman__konten:has(> .hd-kasir) {
+        container: kasir-isi / inline-size;
+        padding-block: 12px 16px;
     }
 
-    .hd-kasir__atas {
+    /* Satu kotak di kanan, dari bawah kepala halaman sampai dasar isi. */
+    .hd-kasir__panel.hd-panel {
         position: absolute;
         top: 0;
         right: 0;
-        left: 0;
-        flex-wrap: nowrap;
-        height: 56px;
-        padding: 0 16px;
-    }
-
-    .hd-kasir__nav {
-        flex: none;
-    }
-
-    .hd-kasir__nav .hd-tombol {
-        flex: none;
-        padding: 0 12px;
-    }
-
-    .hd-kasir__stat--jam {
-        margin-left: 0;
-    }
-
-    .hd-kasir__panel.hd-panel {
-        position: absolute;
-        top: calc(56px + 12px);
-        right: 16px;
-        bottom: 16px;
-        width: clamp(400px, calc(24vw + 220px), 640px);
+        bottom: 0;
+        width: var(--hd-kotak-lebar);
         margin: 0;
-        padding: 16px 18px;
+        padding: 14px 18px 16px;
     }
 
-    /* Dialog penjaga di kiri bawah, tidak pernah menutupi panel. */
+    /* Dialog penjaga di kiri bawah, tidak pernah menutupi kotak. */
     .hd-kasir__penjaga.hd-panel {
         position: absolute;
-        bottom: 16px;
-        left: 16px;
-        width: min(
-            460px,
-            calc(100vw - clamp(400px, calc(24vw + 220px), 640px) - 48px)
-        );
-        margin: 0;
+        bottom: 0;
+        left: 0;
+        width: min(420px, calc(100% - var(--hd-kotak-lebar) - 24px));
         padding: 14px 16px;
     }
 
@@ -1152,6 +1129,59 @@
 
     .hd-kasir__penjaga .hd-penjaga__teks {
         font-size: 1rem;
+    }
+
+    /* Riwayat dan Tutup shift rata kanan; turun ke baris sendiri bila sempit. */
+    .hd-kasir__nav {
+        flex: none;
+        margin-left: auto;
+    }
+
+    .hd-kasir__nav .hd-tombol {
+        flex: none;
+        padding: 0 12px;
+    }
+}
+
+/*
+ * Ruang kiri sempit (isi halaman < 780 px, mis. 768 px, atau menu samping
+ * terbuka di 1024 px): potret penjaga disembunyikan, teks dialog tetap lega.
+ */
+@container kasir-isi (width < 780px) {
+    .hd-kasir__penjaga .hd-penjaga__potret {
+        display: none;
+    }
+}
+
+/*
+ * Isi halaman terlalu sempit untuk kotak di samping dan dialog penjaga
+ * (menu samping terbuka di layar sempit, mis. admin di 900 px): dialog
+ * penjaga di atas, kotak kerja mengisi sisa layar di bawahnya dan bergulir
+ * sendiri bila isinya lebih tinggi (halaman dan kepala halaman tetap diam).
+ * Keranjang dan pembayaran tetap terbuka di kotak. Batasnya 400 px kotak +
+ * 24 px jarak + 236 px dialog.
+ */
+@container kasir-isi (width < 660px) {
+    .hd-kasir {
+        display: flex;
+    }
+
+    .hd-kasir__panel.hd-panel,
+    .hd-kasir__penjaga.hd-panel {
+        position: relative;
+        inset: auto;
+        width: auto;
+    }
+
+    /* Dasar 0: tinggi isi kotak tidak memanjangkan halaman. */
+    .hd-kasir__panel.hd-panel {
+        flex: 1 1 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
+    .hd-kasir__penjaga.hd-panel {
+        padding: 8px 12px;
     }
 }
 
@@ -1171,10 +1201,10 @@
 }
 
 /*
- * Panel sempit (768–1099 px, mis. 900 × 700; Tahap B6): tab kategori, baris
+ * Kotak sempit (768–1099 px, mis. 900 × 700; Tahap B6): tab kategori, baris
  * anggota dan cara bayar, serta baris uang diterima dan nominal cepat masing-
  * masing muat satu baris, supaya daftar barang mendapat lebih banyak baris.
- * Lebar panel, keranjang, total, dan tombol bayar tidak berubah.
+ * Lebar kotak, keranjang, total, dan tombol bayar tidak berubah.
  */
 @media (min-width: 768px) and (max-width: 1099.98px) {
     .hd-kasir .hd-tab {
@@ -1226,9 +1256,21 @@
     }
 }
 
-/* Panel sempit dan pendek (mis. 900 × 700): jarak antarbagian dirapatkan. */
-@media (min-width: 768px) and (max-width: 1099.98px) and (max-height: 799px) {
+/*
+ * Layar pendek (mis. 1366 × 768, 900 × 700): bilah status satu baris (waktu
+ * buka shift dipotong lebih dulu) supaya daftar barang mendapat lebih banyak
+ * baris.
+ */
+@media (min-width: 768px) and (max-height: 899px) {
+    .hd-kasir__bilah {
+        flex-wrap: nowrap;
+    }
+}
+
+/* Layar pendek (mis. 900 × 700, 1366 × 768): jarak antarbagian dirapatkan. */
+@media (min-width: 768px) and (max-height: 799px) {
     .hd-kasir__panel.hd-panel {
+        gap: 8px;
         padding-block: 12px;
     }
 
@@ -1245,28 +1287,31 @@
     }
 
     .hd-kasir__keranjang {
-        margin-top: 8px;
         padding-top: 8px;
     }
 }
 
-@media (min-width: 1100px) {
+/* Kotak pendek (mis. 1246 × 674, 900 × 700): panel struk tetap muat. */
+@media (min-width: 768px) and (max-height: 739px) {
+    /* Petunjuk di panel struk hanya untuk pembaca layar. */
+    .hd-kasir__struk .hd-pesan {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+}
+
+/* Mulai 1100 px dan layar cukup tinggi: level dan XP tampil. */
+@media (min-width: 1100px) and (min-height: 900px) {
     .hd-kasir__stat--level {
         display: grid;
     }
 
     .hd-kasir__stat--kasir {
         max-width: 12rem;
-    }
-}
-
-@media (min-width: 1280px) {
-    .hd-kasir__papan {
-        display: block;
-    }
-
-    .hd-kasir__statistik {
-        gap: 22px;
     }
 }
 

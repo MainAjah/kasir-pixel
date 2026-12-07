@@ -34,16 +34,11 @@ test('bendahara tidak boleh membuka halaman kasir', function (string $url) {
     $this->actingAs($this->bendahara)->get($url)->assertForbidden();
 })->with(['/kasir', '/kasir/penjualan', '/kasir/shift/tutup']);
 
-test('kasir dan admin membuka kerangka layar kasir tanpa data', function (string $role) {
+test('kasir dan admin: /kasir mengarah ke Beranda (layar jual di sana), riwayat tetap kerangka', function (string $role) {
     $user = User::factory()->create()->assignRole($role);
     kasirDenganShift();
 
-    $this->actingAs($user)->get('/kasir')
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('kasir/index')
-            ->missing('shift')
-            ->missing('catalog'));
+    $this->actingAs($user)->get('/kasir')->assertRedirect(route('dashboard'));
 
     $this->get('/kasir/penjualan')->assertOk()->assertInertia(fn (Assert $page) => $page
         ->component('kasir/riwayat')

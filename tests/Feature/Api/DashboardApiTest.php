@@ -245,7 +245,9 @@ test('setiap pilihan aktif bisa dibuka oleh semua peran yang boleh membuka posny
                 // Pilihan khusus admin (6C): aktif untuk admin, 403 di server untuk peran lain.
                 $adminOnly = ($option['admin_only'] ?? false) && $role !== Role::Admin;
 
+                // Sejak 7 Des 2026 /kasir mengarah ke Beranda: ikuti pengalihannya.
                 $this->actingAs($user)
+                    ->followingRedirects()
                     ->get(route($option['route']))
                     ->assertStatus($adminOnly ? 403 : 200);
             }

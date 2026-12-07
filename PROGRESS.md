@@ -2,10 +2,10 @@
 
 ## Keadaan terakhir dan langkah berikutnya
 
-- **Terakhir:** Tahap B6 selesai. Langkah 6 di-commit dan di-push: kasir 900×700 (daftar barang 4 baris penuh, dulu 1), ukur akhir kelompok A, perbandingan bundel, dan ringkasan B6. Rinciannya di bagian "Tahap HD-2D B6" di bawah, termasuk daftar yang dihapus dan sisa tampilan lama untuk B6b.
-  - Sebelumnya: langkah 5 (pengaturan), 4 (laporan, pengguna, hak akses), 3 (halaman inventaris lain), dan, di commit terpisah, penghapusan diorama lama dan kedua lab.
-  - Tidak ada data uji baru di B6: galat diuji dengan isian yang ditolak server, keadaan 2FA dan passkey ditiru di browser, dan keranjang kasir hanya diisi di browser; permintaan tulis diblokir. #9 tetap void; stok air mineral 57, biskuit kelapa 22.
-- **Berikutnya:** menunggu penilaian pemilik atas B6. Usulan tahap berikut: B6b (kelompok B: Anggota, kasir Riwayat/Struk/Shift/Tutup shift, halaman auth selain login), lalu hapus sisa tampilan lama yang tercatat di "Ringkasan B6".
+- **Terakhir:** kasir pindah ke Beranda (7–8 Des 2026, di-commit, belum di-push). Halaman `/kasir` dihapus dan mengarah ke Beranda; kasir dan admin bekerja dari satu kotak di kanan Beranda dengan zoom adegan halaman kasir lama. Rinciannya di bagian "Kasir pindah ke Beranda" di bawah.
+  - Sebelumnya: Tahap B6 selesai (langkah 1–6 dan penghapusan diorama lama).
+  - Tidak ada data uji baru: keranjang hanya diisi di browser dan bayar dijawab palsu di browser; permintaan tulis diblokir. #9 tetap void; stok air mineral 57, biskuit kelapa 22.
+- **Berikutnya:** menunggu penilaian pemilik. Butir terbuka di bagian "Kasir pindah ke Beranda". Usulan tahap berikut tetap B6b (kelompok B), lalu hapus sisa tampilan lama yang tercatat di "Ringkasan B6".
 - Bagian ini diperbarui setelah tiap commit (lihat aturan di bawah).
 
 ## Aturan pemilik untuk B4 dan sesudahnya (2 Des 2026)
@@ -16,6 +16,79 @@
   - Efek adegan hanya hiasan tambahan.
 - **Setelah tiap commit kecil (B4a sampai B4e)**, catat keadaan terakhir dan langkah berikutnya di bagian atas berkas ini, agar sesi bisa dilanjutkan bila percakapan dipadatkan.
 - **Pesan batas percobaan login tetap halaman 429.** Jangan diubah ke dialog penjaga toko.
+
+---
+
+## Kasir pindah ke Beranda (7–8 Des 2026)
+
+Hanya tampilan dan alamat. Action, database, API, aturan uang dan stok, serta hak akses tidak berubah. Data kasir tetap dari `GET /api/v1/kasir`, buka shift lewat `POST /api/v1/kasir/shift`, bayar lewat `POST /api/v1/penjualan`.
+
+**Keputusan pemilik**
+
+- Halaman kasir sendiri dihapus beserta seluruh grup Kasir di menu samping. Layar jual pindah ke Beranda.
+- Versi pertama (satu kotak di tengah bawah, adegan diperkecil ke pita di atasnya) ditolak dua kali karena zoom-nya tidak pas.
+- Yang disetujui: "Kanan, seperti gambar". Satu kotak di kanan setinggi layar (cari, daftar barang, keranjang, bayar), dialog penjaga di kiri bawah, dan adegan dengan zoom halaman kasir lama.
+
+**Yang berubah**
+
+- **Alamat dan menu:**
+  - `/kasir` mengarah ke Beranda (`PosController::index` → `to_route('dashboard')`). Penjaga peran rute tetap: bendahara tetap 403.
+  - Grup Kasir (Transaksi, Riwayat transaksi) dihapus dari menu samping. Riwayat dibuka dari tombol Riwayat di kotak kasir.
+  - `pages/kasir/index.tsx` dihapus. Kotak kasir kini `components/hd2d/beranda/kasir.tsx`, dipasang di `pages/dashboard.tsx` hanya untuk admin dan kasir. Bendahara tetap melihat adegan layar penuh tanpa panggilan API.
+- **Kotak kasir (mulai 768 px):**
+  - Di kanan setinggi isi halaman (12 px di bawah kepala, 16 px dari dasar). Lebarnya sama dengan panel lama, `clamp(400px, calc(24vw + 220px), 640px)`, dibulatkan ke piksel utuh dan tidak pernah lebih lebar dari isi halaman (`KASIR_PANEL`, dicek tes).
+  - Isi dari atas: bilah status (Shift, Kasir, Level, Riwayat, Tutup shift), cari, tab kategori, daftar barang, lalu keranjang dan pembayaran yang selalu terlihat.
+  - Di layar pendek (tinggi < 900 px) bilah status satu baris; waktu buka shift dipotong lebih dulu, baru nama kasir. Level dan XP tampil di lebar ≥ 1100 px dan tinggi ≥ 900 px. Bila tersembunyi, koin efek terbang ke keranjang.
+  - Dialog penjaga di kiri bawah, paling lebar 420 px, tidak pernah menutupi kotak. Potretnya disembunyikan bila isi halaman < 780 px.
+  - Isi halaman < 660 px (menu samping terbuka di layar sempit, mis. admin di 900 px): dialog penjaga di atas, kotak di bawahnya bergulir sendiri. Halaman tidak bergulir (`@container kasir-isi`).
+- **Di bawah 768 px:** pita adegan di atas (seluruh toko diperkecil), dialog penjaga, lalu kotak dengan bilah keranjang yang membuka lembar bawah (sama dengan halaman lama).
+- **Adegan:**
+  - `HD2DScene.setViewShift` diganti `setViewFrame(frame)`. Bingkai lewat `camera.setViewOffset`; bulan, bintang, dan awan ditata menurut bingkai; pantulan genangan ikut.
+  - Mulai 768 px: pandangan dasar layar penuh, hanya digeser ke kiri bila kotak menutupi lapak (`kasirShiftFrame` + `berandaSceneShift`). Di 1366×768, 1920×1080, dan 2560×1440 tidak digeser.
+  - Di bawah 768 px: bingkai pita (`kasirViewFrame`) di atas dialog penjaga.
+  - Tirai sisi kanan di `hd2d-beranda.css` dihapus; tirai atas tetap.
+- **Lencana jumlah keranjang:** `line-height: 1`, supaya angkanya tidak menyentuh tepi lencana saat isi kotak jatuh di setengah piksel.
+- `cart.tsx` dan `pos-screen.tsx` tidak berubah (perubahan sementara untuk versi tengah bawah dikembalikan).
+
+**Hasil ukur** (Chrome headless, kasir, menu samping ciut; keranjang berisi 3 barang)
+
+| Ukuran | Kotak (atas–bawah, kiri) | Baris daftar terlihat | Baris keranjang |
+| --- | --- | --- | --- |
+| 1920×1080 | 78–1064, 1260 | 5 | 3 |
+| 1366×768 | 78–752, 799 | 2 | 3 |
+| 1246×674 | 78–658, 707 | 1 | 1 |
+| 900×700 | 78–684, 444 | 1 | 2 |
+| 768×1024 | 78–1008, 344 | 3 | 3 |
+| 390×844 | bertumpuk | 3 | lembar bawah |
+
+- Tinggi dokumen sama dengan tinggi layar di semua ukuran (halaman tidak bergulir), termasuk admin dengan menu samping terbuka di 900×700, 1024×768, dan 1100×800.
+- Kontras dari piksel nyata: yang di bawah 4,5:1 hanya baris barang "Habis" (gaya `aria-disabled` sejak B1, butir lama).
+- Papan ketik (1366×768): F8 ke Uang diterima, Shift+Tab mundur lewat keranjang ke kolom cari, Esc di Uang diterima kembali ke kolom cari, fokus ke kolom cari setelah bayar berhasil maupun gagal. Sama dengan halaman lama.
+- Tangkapan layar (tidak di-commit): folder scratchpad sesi `akhir2/`.
+
+**Tes yang diubah**
+
+- `PosHttpTest`: kasir dan admin membuka `/kasir` kini dialihkan ke Beranda (dulu kerangka `kasir/index`). Riwayat tetap dicek.
+- `DashboardApiTest`: pilihan pos mengikuti pengalihan (`followingRedirects`) karena Transaksi masih menunjuk `/kasir`.
+- `menu.test.ts`: grup Kasir tidak ada lagi di menu peran mana pun.
+- `beranda.test.ts`: `<BerandaScene` kini menerima props.
+- `kasir.test.ts`, bagian "tata letak":
+  - ukuran kotak di CSS sama dengan `KASIR_PANEL`;
+  - lebar kotak 400–640 px dan tidak melebihi isi halaman;
+  - bingkai adegan hanya digeser di layar lebar, pita di layar kecil;
+  - 12 ukuran layar: zombie utuh di kiri kotak, lapak tidak tertutup (layar tegak: paling banyak 8% lebar lapak di bawah kotak);
+  - geseran 0 di 1366, 1920, dan 2560;
+  - titik asal efek ikut geseran dan pita;
+  - cek sumber `setViewFrame`, `kasirShiftFrame`, dan tata letak bertumpuk.
+- `kasir.test.ts`, bagian "layar kecil": sama dengan sebelum perubahan ini.
+- Pest 619, Vitest 260, tsc, lint, dan format lulus.
+
+**Butir terbuka**
+
+- Daftar barang di 1366×768 kini 2 baris saat keranjang berisi 3 barang (halaman lama sekitar 3). Penyebabnya bilah status di dalam kotak dan kepala halaman Beranda.
+- Pilihan "Transaksi" di pos Kasir masih menunjuk `/kasir`, yang kini mengarah ke Beranda.
+- `resources/images/menu/kasir.png` dan komponen panel Beranda lama tidak dipakai lagi. Belum dihapus; perlu izin pemilik.
+- Baris struk ringkas di HP terpotong sehingga kembalian tidak terlihat; kalimat lengkapnya ada di dialog penjaga dan `aria-live` (butir lama).
 
 ---
 

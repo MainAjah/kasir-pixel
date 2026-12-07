@@ -17,6 +17,7 @@ import type {
     UnitHit,
 } from '@/components/pos/catalog';
 import type { Receipt } from '@/components/pos/receipt-paper';
+import type { ViewFrame } from '@/hd2d/scene/hd2d-scene';
 import type { CheckoutSale } from '@/lib/checkout';
 import { formatNumber, formatRupiah, STORE_TIMEZONE } from '@/lib/format';
 import type { HdTone } from './shopkeeper-dialog';
@@ -24,43 +25,107 @@ import type { HdTone } from './shopkeeper-dialog';
 // ---- Tata letak ------------------------------------------------------------
 
 /**
- * Mulai lebar 768 px: adegan latar penuh, bilah atas, panel kerja di kanan
- * selebar clamp(400px, 24vw + 220px, 640px) dengan jarak 16 px dari tepi.
- * Di bawahnya: adegan pendek di atas, panel selebar layar, keranjang menempel
- * di bawah. Nilainya sama dengan hd2d-kasir.css (dicek tes).
+ * Kasir di Beranda (7 Des 2026, keputusan pemilik): halaman kasir sendiri
+ * dihapus dan layar jual pindah ke Beranda sebagai satu kotak kerja (cari,
+ * daftar barang, keranjang, bayar). Revisi pemilik: zoom dan letaknya sama
+ * dengan halaman kasir lama.
+ *
+ * - Mulai 768 px: kotak di kanan setinggi isi halaman (di bawah kepala
+ *   halaman, di dalam bantalan isi), selebar
+ *   clamp(400px, calc(24vw + 220px), 640px) tetapi tidak lebih lebar dari
+ *   isi halaman. Dialog penjaga toko di kiri bawah. Adegan memenuhi layar
+ *   dengan pandangan dasar kamera; lapak digeser ke kiri bila tertutup kotak
+ *   (`berandaSceneShift`). Bila isi halaman lebih sempit dari `stackBelow`
+ *   (menu samping terbuka di layar sempit), dialog penjaga dan kotak ditumpuk.
+ * - Di bawah 768 px: pita adegan di atas (seluruh toko diperkecil, lihat
+ *   `kasirViewFrame`), dialog penjaga, lalu kotak kerja mengisi sisa layar.
+ *
+ * Nilainya sama dengan hd2d-kasir.css (dicek tes).
  */
 export const KASIR_PANEL = {
-    min: 400,
-    vw: 24,
-    base: 220,
-    max: 640,
-    gap: 16,
-    topBar: 56,
     sideLayoutMin: 768,
+    width: { min: 400, vw: 24, base: 220, max: 640 },
+    /** Jarak dialog penjaga dari kotak, dan lebar paling besarnya. */
+    penjaga: { gap: 24, maxWidth: 420 },
+    /** Layar kecil: jarak pita adegan dari dialog penjaga di bawahnya. */
+    above: 12,
+    /**
+     * Isi halaman lebih sempit dari ini (menu samping terbuka di layar
+     * sempit): dialog penjaga dan kotak ditumpuk (`@container kasir-isi`).
+     */
+    stackBelow: 660,
 } as const;
 
-/** Lebar panel kerja (px) pada lebar layar tertentu. */
-export function kasirPanelWidth(viewportWidth: number): number {
-    return Math.min(
-        KASIR_PANEL.max,
-        Math.max(
-            KASIR_PANEL.min,
-            (viewportWidth * KASIR_PANEL.vw) / 100 + KASIR_PANEL.base,
-        ),
-    );
-}
-
-/** Sisi kiri dan kanan panel (px layar), atau null bila panel di bawah adegan. */
-export function kasirPanelSpan(
+/**
+ * Lebar kotak kerja (px) untuk lebar layar dan lebar isi halaman tertentu,
+ * null di bawah 768 px. Sama dengan
+ * `min(round(down, clamp(400px, calc(24vw + 220px), 640px), 1px), 100%)` di
+ * CSS: dibulatkan ke piksel utuh supaya tepi kotak dan isinya tidak jatuh di
+ * setengah piksel.
+ */
+export function kasirPanelWidth(
     viewportWidth: number,
-): { left: number; right: number } | null {
+    contentWidth: number = Infinity,
+): number | null {
     if (viewportWidth < KASIR_PANEL.sideLayoutMin) {
         return null;
     }
 
-    const right = viewportWidth - KASIR_PANEL.gap;
+    const { min, vw, base, max } = KASIR_PANEL.width;
+    const width = Math.floor(
+        Math.min(max, Math.max(min, (viewportWidth * vw) / 100 + base)),
+    );
 
-    return { left: right - kasirPanelWidth(viewportWidth), right };
+    return Math.min(width, contentWidth);
+}
+
+/**
+ * Tepi atas (puncak kanopi) dan bawah (alas meja) sprite meja lapak dalam NDC
+ * y kamera dasar. Sudut pandang tegak tetap, jadi nilainya sama untuk semua
+ * rasio aspek. Dihitung dari `projectNdc` dan dicek tes.
+ */
+export const STALL_SPAN_NDC_Y = { top: 0.08532, bottom: -0.69858 } as const;
+
+/**
+ * Bingkai adegan untuk kasir di Beranda (px kanvas, untuk
+ * `HD2DScene.setViewFrame`).
+ *
+ * - Mulai 768 px (`kasirShiftFrame`): pandangan dasar kamera layar penuh,
+ *   hanya digeser `shiftX` px ke kiri supaya lapak tidak tertutup kotak.
+ *   Tanpa geseran: null (adegan biasa).
+ * - Layar kecil (`kasirViewFrame`): seluruh toko diperkecil ke pita selebar
+ *   layar dari tepi atas layar sampai `above` px di atas `limit` (tepi atas
+ *   dialog penjaga). Di bawah pita lantai adegan berlanjut di belakang kotak.
+ */
+export function kasirShiftFrame(
+    width: number,
+    height: number,
+    shiftX: number,
+): ViewFrame | null {
+    const shift = Math.max(0, Math.round(shiftX));
+
+    return shift === 0
+        ? null
+        : {
+              x: -shift,
+              y: 0,
+              width: Math.max(1, Math.round(width)),
+              height: Math.max(1, Math.round(height)),
+          };
+}
+
+export function kasirViewFrame(
+    width: number,
+    limit: number,
+    shiftX = 0,
+): ViewFrame {
+    return {
+        // `|| 0`: tanpa geseran x = 0, bukan -0.
+        x: -Math.max(0, Math.round(shiftX)) || 0,
+        y: 0,
+        width: Math.max(1, Math.round(width)),
+        height: Math.max(1, Math.round(limit - KASIR_PANEL.above)),
+    };
 }
 
 /**
@@ -74,57 +139,40 @@ export const STALL_NDC = { xTimesAspect: -0.12698, y: -0.4511 } as const;
 /**
  * Tepi kiri dan kanan sprite meja lapak (termasuk kanopi) dalam NDC kamera
  * dasar, x dikali rasio aspek. Zombie berdiri di dalam rentang ini. Dihitung
- * dari `projectNdc` dan dicek tes.
+ * dari `projectNdc` dan dicek tes. Proyeksi x layar: lebar/2 + (x·aspek) ·
+ * tinggi/2.
  */
 export const STALL_SPAN_NDC = { left: -0.47813, right: 0.23047 } as const;
 
-/** Jarak minimum tepi lapak dari tepi kiri panel kerja (px). */
+/** Jarak minimum tepi lapak dari panel di depan adegan (px). */
 export const STALL_PANEL_MARGIN = 24;
 
 /**
- * Geseran adegan ke kiri (px) agar lapak dan zombie tidak tertutup panel
- * kerja (Tahap B5). Di layar 768–1023 px panel menutupi separuh kanan lapak.
- *
- * Bila lapak muat di sisi kiri panel, geseran sekecil mungkin sampai tepi
- * kanannya `STALL_PANEL_MARGIN` dari panel. Bila tidak muat, lapak diletakkan
- * di tengah ruang kiri. Tanpa panel di samping (< 768 px) atau bila lapak
- * sudah terlihat (mis. 1366×768, 1920×1080), geserannya 0.
- *
- * Proyeksi x layar: lebar/2 + (x·aspek)·tinggi/2, jadi cukup tepi lapak dalam
- * NDC kali aspek.
+ * Titik lapak di layar untuk kotak adegan (px halaman). Dengan bingkai
+ * (`setViewFrame`), titiknya dihitung di dalam bingkai itu; tanpa bingkai,
+ * di seluruh kotak adegan.
  */
-export function kasirSceneShift(width: number, height: number): number {
-    const panel = kasirPanelSpan(width);
-
-    if (!panel || height <= 0) {
-        return 0;
-    }
-
-    const room = panel.left - STALL_PANEL_MARGIN;
-    const left = width / 2 + (STALL_SPAN_NDC.left * height) / 2;
-    const right = width / 2 + (STALL_SPAN_NDC.right * height) / 2;
-    const toClear = right - room;
-    const toCenter = (left + right) / 2 - room / 2;
-
-    return Math.max(0, Math.round(Math.min(toClear, toCenter)));
-}
-
-/** Titik lapak di layar untuk kotak adegan (px halaman), termasuk geseran adegan. */
-export function stallScreenPoint(box: {
-    left: number;
-    top: number;
-    width: number;
-    height: number;
-}): { x: number; y: number } {
-    const aspect = box.width / Math.max(1, box.height);
+export function stallScreenPoint(
+    box: {
+        left: number;
+        top: number;
+        width: number;
+        height: number;
+    },
+    frame: ViewFrame | null = null,
+): { x: number; y: number } {
+    const view = frame ?? {
+        x: 0,
+        y: 0,
+        width: box.width,
+        height: box.height,
+    };
+    const aspect = view.width / Math.max(1, view.height);
     const ndcX = STALL_NDC.xTimesAspect / aspect;
 
     return {
-        x:
-            box.left +
-            ((ndcX + 1) / 2) * box.width -
-            kasirSceneShift(box.width, box.height),
-        y: box.top + ((1 - STALL_NDC.y) / 2) * box.height,
+        x: box.left + view.x + ((ndcX + 1) / 2) * view.width,
+        y: box.top + view.y + ((1 - STALL_NDC.y) / 2) * view.height,
     };
 }
 
@@ -185,6 +233,22 @@ const SHORT_DATE = new Intl.DateTimeFormat('id-ID', {
 /** Tanggal pendek di bilah atas, mis. "Rab, 2 Des" (zona toko). */
 export function formatTanggalPendek(date: Date): string {
     return SHORT_DATE.format(date);
+}
+
+const SHIFT_SINCE = new Intl.DateTimeFormat('id-ID', {
+    timeZone: STORE_TIMEZONE,
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+});
+
+/** Waktu buka shift di bilah atas, mis. "23 Nov, 13.42" (zona toko). */
+export function formatShiftSejak(value: string): string {
+    const date = new Date(value);
+
+    return Number.isNaN(date.getTime()) ? '' : SHIFT_SINCE.format(date);
 }
 
 // ---- Daftar barang ---------------------------------------------------------

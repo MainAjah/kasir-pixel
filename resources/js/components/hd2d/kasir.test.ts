@@ -21,16 +21,18 @@ import {
     STALL_NDC,
     STALL_PANEL_MARGIN,
     STALL_SPAN_NDC,
+    STALL_SPAN_NDC_Y,
     catalogRows,
     coinArc,
     cursorIndex,
     decideEnter,
     effectEndMs,
+    formatShiftSejak,
     formatTanggalPendek,
     hdIconKey,
-    kasirPanelSpan,
     kasirPanelWidth,
-    kasirSceneShift,
+    kasirShiftFrame,
+    kasirViewFrame,
     productIcon,
     receiptFromSale,
     shiftStatus,
@@ -38,6 +40,7 @@ import {
     stallScreenPoint,
     xpProgress,
 } from './kasir-logic';
+import { berandaSceneShift } from './beranda/scene-logic';
 
 /*
  * Tahap B4: halaman kasir HD-2D. Hanya logika tampilan; jual, stok, dan
@@ -47,7 +50,10 @@ import {
 const read = (path: string) =>
     readFileSync(new URL(path, import.meta.url), 'utf8');
 const css = read('../../../css/hd2d-kasir.css');
-const page = read('../../pages/kasir/index.tsx');
+// Sejak 7 Des 2026 kasir ada di Beranda (halaman /kasir dihapus).
+const page = read('./beranda/kasir.tsx');
+const dashboard = read('../../pages/dashboard.tsx');
+const berandaScene = read('./beranda/scene.tsx');
 
 function unit(over: Partial<UnitHit> = {}): UnitHit {
     return {
@@ -138,31 +144,67 @@ const keripik = product({
 const catalog = [air, biskuit, keripik];
 
 describe('tata letak', () => {
-    it('ukuran panel di CSS sama dengan KASIR_PANEL', () => {
-        const { min, vw, base, max, gap, topBar, sideLayoutMin } = KASIR_PANEL;
-        const clamp = `clamp(${min}px, calc(${vw}vw + ${base}px), ${max}px)`;
+    it('ukuran kotak kerja di CSS sama dengan KASIR_PANEL', () => {
+        const { sideLayoutMin, width, penjaga } = KASIR_PANEL;
+        const flat = css.replace(/\s+/g, ' ');
 
-        expect(css).toContain(`width: ${clamp};`);
         expect(css).toContain(`@media (min-width: ${sideLayoutMin}px)`);
-        expect(css).toContain(`height: ${topBar}px;`);
-        expect(css).toContain(`top: calc(${topBar}px + 12px);`);
-        expect(css).toContain(`right: ${gap}px;`);
+        // Lebar seperti panel halaman kasir lama, dibulatkan, paling lebar isi.
+        expect(flat).toContain(
+            `--hd-kotak-lebar: min( round(down, clamp(${width.min}px, calc(${width.vw}vw + ${width.base}px), ${width.max}px), 1px), 100% );`,
+        );
+        expect(css).toContain('width: var(--hd-kotak-lebar);');
+        // Dialog penjaga di kiri bawah, tidak pernah menutupi kotak.
+        expect(flat).toContain(
+            `width: min(${penjaga.maxWidth}px, calc(100% - var(--hd-kotak-lebar) - ${penjaga.gap}px));`,
+        );
+        // Isi halaman mengisi sisa layar di bawah kepala (tanpa angka kepala).
+        expect(css).toContain('.hd-halaman__konten:has(> .hd-kasir) {');
+        expect(css).toContain('grid-template-rows: minmax(0, 1fr);');
+        expect(css).not.toContain('100svh - 64px');
+        // Isi halaman terlalu sempit (menu samping terbuka): ditumpuk.
+        expect(css).toContain('container: kasir-isi / inline-size;');
+        expect(css).toContain(
+            `@container kasir-isi (width < ${KASIR_PANEL.stackBelow}px) {`,
+        );
+        expect(KASIR_PANEL.stackBelow).toBeGreaterThanOrEqual(
+            width.min + penjaga.gap + 220,
+        );
+        expect(berandaScene).toContain(
+            "getComputedStyle(panel).position !== 'absolute'",
+        );
     });
 
-    it('lebar panel dijepit 400 sampai 640 px', () => {
-        expect(kasirPanelWidth(768)).toBeCloseTo(404.32);
-        expect(kasirPanelWidth(1366)).toBeCloseTo(547.84);
+    it('lebar kotak dijepit 400 sampai 640 px dan tidak lebih lebar dari isi', () => {
+        expect(kasirPanelWidth(390)).toBeNull();
+        expect(kasirPanelWidth(767)).toBeNull();
+        // round(down, clamp(400px, calc(24vw + 220px), 640px), 1px).
+        expect(kasirPanelWidth(768)).toBe(404);
+        expect(kasirPanelWidth(900)).toBe(436);
+        expect(kasirPanelWidth(1366)).toBe(547);
         expect(kasirPanelWidth(1920)).toBe(640);
-        expect(kasirPanelWidth(500)).toBe(400);
         expect(kasirPanelWidth(4000)).toBe(640);
+        // Menu samping terbuka di layar sempit: paling lebar isi halaman.
+        expect(kasirPanelWidth(768, 380)).toBe(380);
     });
 
-    it('di bawah 768 px panel tidak di samping', () => {
-        expect(kasirPanelSpan(390)).toBeNull();
-        expect(kasirPanelSpan(767)).toBeNull();
-        expect(kasirPanelSpan(1366)).toEqual({
-            left: 1366 - 16 - kasirPanelWidth(1366),
-            right: 1350,
+    it('bingkai adegan: layar penuh, hanya digeser; layar kecil: pita di atas dialog', () => {
+        // Tanpa geseran: adegan biasa (zoom halaman kasir lama).
+        expect(kasirShiftFrame(1366, 768, 0)).toBeNull();
+        expect(kasirShiftFrame(1366, 768, 0.4)).toBeNull();
+        // Geser ke kiri = x negatif; ukuran gambar sama dengan layar.
+        expect(kasirShiftFrame(900, 700, 40.4)).toEqual({
+            x: -40,
+            y: 0,
+            width: 900,
+            height: 700,
+        });
+        // Layar kecil: pita dari tepi atas sampai 12 px di atas dialog penjaga.
+        expect(kasirViewFrame(390, 217)).toEqual({
+            x: 0,
+            y: 0,
+            width: 390,
+            height: 217 - KASIR_PANEL.above,
         });
     });
 
@@ -174,32 +216,7 @@ describe('tata letak', () => {
         }
     });
 
-    it.each([
-        [1920, 1080],
-        [1366, 768],
-        [1440, 900],
-        [1280, 800],
-        [1024, 768],
-        [2560, 1440],
-    ])('lapak dan zombie tidak tertutup panel (%i×%i)', (w, h) => {
-        const panel = kasirPanelSpan(w)!;
-        const stall = stallScreenPoint({
-            left: 0,
-            top: 0,
-            width: w,
-            height: h,
-        });
-        const zombieX =
-            ((projectNdc([ZOMBIE.x, 2, ZOMBIE.z], w / h)[0] + 1) / 2) * w;
-
-        expect(zombieX).toBeLessThan(panel.left - 24);
-        expect(stall.x).toBeLessThan(panel.left - 24);
-        // Titik lapak di separuh bawah layar, di atas tepi bawah.
-        expect(stall.y).toBeGreaterThan(h / 2);
-        expect(stall.y).toBeLessThan(h);
-    });
-
-    // ---- Tahap B5: layar 768–1023 px -----------------------------------------
+    // ---- Lapak dan zombie di kiri kotak kerja (7 Des 2026) -------------------
 
     const [stallW, stallH] = spriteWorldSize(STALL.key, STALL.scale);
     const stallCorners: Vec3[] = [-1, 1].flatMap((side) =>
@@ -218,15 +235,35 @@ describe('tata letak', () => {
     );
     const zombieHalf =
         (zombiePng.readUInt32BE(16) * ZOMBIE.scale) / TEXELS_PER_UNIT / 2;
+    // Puncak bingkai zombie: kaki di ZOMBIE.lift, tinggi PNG (bait 20).
+    const zombieTopY =
+        ZOMBIE.lift +
+        (zombiePng.readUInt32BE(20) * ZOMBIE.scale) / TEXELS_PER_UNIT;
+    const zombieCorners: Vec3[] = [-1, 1].flatMap((side) =>
+        [ZOMBIE.lift, zombieTopY].map((y): Vec3 => [
+            ZOMBIE.x + side * zombieHalf,
+            y,
+            ZOMBIE.z,
+        ]),
+    );
 
-    /** Rentang x layar (px) titik-titik dunia sesudah geseran adegan. */
-    const screenSpan = (points: Vec3[], w: number, h: number) => {
-        const shift = kasirSceneShift(w, h);
-        const xs = points.map(
-            (p) => ((projectNdc(p, w / h)[0] + 1) / 2) * w - shift,
+    /** Kotak layar (px) titik-titik dunia dalam bingkai pandangan dasar. */
+    const screenSpan = (
+        points: Vec3[],
+        frame: { x: number; y: number; width: number; height: number },
+    ) => {
+        const ndc = points.map((p) =>
+            projectNdc(p, frame.width / frame.height),
         );
+        const xs = ndc.map(([x]) => frame.x + ((x + 1) / 2) * frame.width);
+        const ys = ndc.map(([, y]) => frame.y + ((1 - y) / 2) * frame.height);
 
-        return { left: Math.min(...xs), right: Math.max(...xs) };
+        return {
+            left: Math.min(...xs),
+            right: Math.max(...xs),
+            top: Math.min(...ys),
+            bottom: Math.max(...ys),
+        };
     };
 
     it('STALL_SPAN_NDC sama dengan proyeksi tepi meja lapak', () => {
@@ -234,93 +271,161 @@ describe('tata letak', () => {
             const xs = stallCorners.map(
                 (p) => projectNdc(p, aspect)[0] * aspect,
             );
+            const ys = stallCorners.map((p) => projectNdc(p, aspect)[1]);
             expect(Math.min(...xs)).toBeCloseTo(STALL_SPAN_NDC.left, 4);
             expect(Math.max(...xs)).toBeCloseTo(STALL_SPAN_NDC.right, 4);
+            expect(Math.max(...ys)).toBeCloseTo(STALL_SPAN_NDC_Y.top, 4);
+            expect(Math.min(...ys)).toBeCloseTo(STALL_SPAN_NDC_Y.bottom, 4);
         }
     });
 
     it.each([
-        [768, 1024],
-        [768, 600],
+        [2560, 1440],
+        [1920, 1080],
+        [1440, 900],
+        [1366, 768],
+        [1280, 800],
+        [1246, 674],
+        [1200, 700],
+        [1024, 768],
         [900, 700],
         [900, 1200],
-        [1023, 768],
-        [1023, 600],
+        [768, 1024],
+        [768, 600],
     ])(
-        'lebar 768–1023: lapak dan zombie terlihat di kiri panel (%i×%i)',
+        'zoom halaman kasir lama: lapak dan zombie di kiri kotak kerja, tidak tertutup (%i×%i)',
         (w, h) => {
-            const panel = kasirPanelSpan(w)!;
-            const room = panel.left - STALL_PANEL_MARGIN;
-            const stall = screenSpan(stallCorners, w, h);
-            const zombie = screenSpan(
-                [-1, 1].flatMap((side) =>
-                    [ZOMBIE.lift, 2].map((y): Vec3 => [
-                        ZOMBIE.x + side * zombieHalf,
-                        y,
-                        ZOMBIE.z,
-                    ]),
-                ),
-                w,
-                h,
-            );
+            // Menu samping ciut (3,75 rem = 60 px), bantalan isi 20 px; kepala
+            // halaman terukur 66 px.
+            const [sidebar, gap, header] = [60, 20, 66];
+            const panelLeft =
+                w - gap - kasirPanelWidth(w, w - sidebar - gap * 2)!;
+            const shift = berandaSceneShift({
+                width: w,
+                height: h,
+                left: sidebar,
+                right: panelLeft,
+            });
+            const frame = kasirShiftFrame(w, h, shift) ?? {
+                x: 0,
+                y: 0,
+                width: w,
+                height: h,
+            };
 
-            // Tanpa geseran panel menutupi lapak di semua ukuran ini.
-            expect(kasirSceneShift(w, h)).toBeGreaterThan(0);
-            // Zombie utuh di ruang kiri, berjarak dari panel.
-            expect(zombie.left).toBeGreaterThanOrEqual(0);
-            expect(zombie.right).toBeLessThanOrEqual(room);
-            // Lapak tidak tertutup panel. Bila lapak muat di ruang kiri, tepi
-            // kanannya berjarak STALL_PANEL_MARGIN dari panel; bila lebih lebar
-            // (768×1024), lapak di tengah dan paling banyak 6% lebarnya keluar
-            // tepi kiri layar.
+            // Pandangan dasar layar penuh (tanpa zoom keluar), hanya digeser.
+            expect(frame.width).toBe(w);
+            expect(frame.height).toBe(h);
+
+            const stall = screenSpan(stallCorners, frame);
+            const zombie = screenSpan(zombieCorners, frame);
+
+            // Zombie utuh di ruang terbuka, berjarak dari kotak kerja.
+            expect(zombie.left).toBeGreaterThanOrEqual(sidebar);
+            expect(zombie.right).toBeLessThanOrEqual(
+                panelLeft - STALL_PANEL_MARGIN + 0.5,
+            );
+            expect(zombie.top).toBeGreaterThanOrEqual(header);
+            expect(zombie.bottom).toBeLessThanOrEqual(h);
+            // Lapak tidak tertutup kotak kerja. Bila muat di ruang terbuka, ia
+            // utuh di sana dan berjarak dari kotak; bila lebih lebar (layar
+            // tegak, mis. 768 × 1024), ia di tengah ruang dan paling banyak 8%
+            // lebarnya di bawah kotak.
             const width = stall.right - stall.left;
-            expect(stall.right).toBeLessThanOrEqual(panel.left);
+            const room = panelLeft - STALL_PANEL_MARGIN - sidebar;
 
             if (width <= room) {
-                expect(stall.right).toBeLessThanOrEqual(room + 0.5);
-                expect(stall.left).toBeGreaterThanOrEqual(0);
+                expect(stall.left).toBeGreaterThanOrEqual(sidebar - 0.5);
+                expect(stall.right).toBeLessThanOrEqual(
+                    panelLeft - STALL_PANEL_MARGIN + 0.5,
+                );
             } else {
-                expect(Math.max(0, -stall.left)).toBeLessThanOrEqual(
-                    width * 0.06,
+                expect(Math.max(0, stall.right - panelLeft)).toBeLessThan(
+                    width * 0.08,
                 );
             }
         },
     );
 
-    it('geseran adegan 0 bila lapak sudah terlihat atau panel di bawah', () => {
-        expect(kasirSceneShift(1366, 768)).toBe(0);
-        expect(kasirSceneShift(1920, 1080)).toBe(0);
-        expect(kasirSceneShift(2560, 1440)).toBe(0);
-        expect(kasirSceneShift(390, 844)).toBe(0);
-        expect(kasirSceneShift(767, 1024)).toBe(0);
+    it('geseran adegan 0 bila lapak sudah terlihat di kiri kotak', () => {
+        for (const [w, h] of [
+            [1366, 768],
+            [1920, 1080],
+            [2560, 1440],
+        ]) {
+            const panelLeft = w - 20 - kasirPanelWidth(w)!;
+
+            expect(
+                berandaSceneShift({
+                    width: w,
+                    height: h,
+                    left: 60,
+                    right: panelLeft,
+                }),
+            ).toBe(0);
+        }
     });
 
-    it('titik asal efek lapak ikut geseran adegan', () => {
-        const box = { left: 0, top: 0, width: 900, height: 700 };
-        const [ndcX] = projectNdc(focusPoint(), 900 / 700);
+    it('layar kecil: seluruh lapak di pita adegan antara kepala halaman dan dialog penjaga', () => {
+        // 390 × 844 terukur: kepala halaman 66 px, dialog penjaga mulai 217 px.
+        const [w, header, limit] = [390, 66, 217];
+        const frame = kasirViewFrame(w, limit);
 
-        expect(stallScreenPoint(box).x).toBeCloseTo(
-            ((ndcX + 1) / 2) * 900 - kasirSceneShift(900, 700),
-            1,
-        );
+        for (const span of [
+            screenSpan(stallCorners, frame),
+            screenSpan(zombieCorners, frame),
+        ]) {
+            expect(span.left).toBeGreaterThanOrEqual(0);
+            expect(span.right).toBeLessThanOrEqual(w);
+            expect(span.top).toBeGreaterThanOrEqual(header);
+            expect(span.bottom).toBeLessThanOrEqual(
+                limit - KASIR_PANEL.above + 1,
+            );
+        }
     });
 
-    it('adegan memakai geseran lewat view offset, termasuk cermin genangan', () => {
+    it('titik asal efek lapak di dalam kotak adegan, ikut bingkai gambar', () => {
+        const box = { left: 0, top: 0, width: 900, height: 322 };
+        const [ndcX, ndcY] = projectNdc(focusPoint(), 900 / 322);
+
+        expect(stallScreenPoint(box).x).toBeCloseTo(((ndcX + 1) / 2) * 900, 1);
+        expect(stallScreenPoint(box).y).toBeCloseTo(((1 - ndcY) / 2) * 322, 1);
+
+        // Adegan 900 × 700 digeser 30 px ke kiri: titik ikut bergeser.
+        const screen = { left: 0, top: 0, width: 900, height: 700 };
+        const shifted = stallScreenPoint(screen, kasirShiftFrame(900, 700, 30));
+        const [fx, fy] = projectNdc(focusPoint(), 900 / 700);
+        expect(shifted.x).toBeCloseTo(-30 + ((fx + 1) / 2) * 900, 1);
+        expect(shifted.y).toBeCloseTo(((1 - fy) / 2) * 700, 1);
+
+        // Layar kecil: pita 390 × 205 di kanvas 390 × 844.
+        const phone = { left: 0, top: 0, width: 390, height: 844 };
+        const band = stallScreenPoint(phone, kasirViewFrame(390, 217));
+        const [bx, by] = projectNdc(focusPoint(), 390 / 205);
+        expect(band.x).toBeCloseTo(((bx + 1) / 2) * 390, 1);
+        expect(band.y).toBeCloseTo(((1 - by) / 2) * 205, 1);
+    });
+
+    it('bingkai lewat view offset, langit ditata menurut bingkai, pantulan genangan ikut', () => {
         const scene = read('../../hd2d/scene/hd2d-scene.ts');
         const puddles = read('../../hd2d/scene/puddles.ts');
 
-        expect(scene).toContain('setViewShift(px: number): void');
+        expect(scene).toContain('setViewFrame(frame: ViewFrame | null): void');
         expect(scene).toContain('this.camera.setViewOffset(');
-        expect(puddles).toContain('this.mirror.setViewOffset(');
-        expect(page).toContain(
-            'kasirSceneShift(stage.clientWidth, stage.clientHeight)',
+        expect(scene).toContain('this.moon?.place(this.camera);');
+        expect(puddles).toContain(
+            'view.fullHeight - view.offsetY - view.height,',
         );
-        expect(page).toContain('scene.setViewShift(');
+        expect(berandaScene).toContain('scene.setViewFrame(frame);');
+        expect(berandaScene).toContain('kasirShiftFrame(');
+        expect(page).not.toContain('setViewFrame(');
     });
 
-    it('halaman memuat adegan hanya lewat HdSceneBackdrop (import dinamis)', () => {
+    it('Beranda memuat adegan hanya lewat HdSceneBackdrop (import dinamis)', () => {
         const sources = [
             page,
+            dashboard,
+            berandaScene,
             read('./kasir-logic.ts'),
             ...readdirSync(new URL('./kasir/', import.meta.url)).map((f) =>
                 read(`./kasir/${f}`),
@@ -334,14 +439,18 @@ describe('tata letak', () => {
             );
         }
 
-        expect(page).toContain('HdSceneBackdrop');
-        expect(page).toContain("'../../../css/hd2d-kasir.css'");
+        expect(berandaScene).toContain('HdSceneBackdrop');
+        expect(page).toContain("'../../../../css/hd2d-kasir.css'");
     });
 
-    it('layar penuh tanpa layout menu samping', () => {
-        expect(page).toContain(
-            'KasirIndex.layout = (page: ReactNode) => <>{page}</>;',
-        );
+    it('halaman kasir sendiri dihapus: kasir di Beranda untuk kasir dan admin', () => {
+        expect(
+            existsSync(new URL('../../pages/kasir/index.tsx', import.meta.url)),
+        ).toBe(false);
+        expect(page).toContain("['admin', 'kasir']");
+        expect(dashboard).toContain('{kasir && (');
+        // Satu kotak kerja; di dalam layout Beranda (ada <main> sendiri).
+        expect(page).not.toContain('<main');
     });
 });
 
@@ -357,6 +466,11 @@ describe('bilah atas', () => {
                 sales_count: 3,
             }),
         ).toEqual({ state: 'buka', since: '2026-12-02T00:10:00Z', sales: 3 });
+    });
+
+    it('waktu buka shift ringkas di zona toko', () => {
+        expect(formatShiftSejak('2026-11-23T05:42:00Z')).toBe('23 Nov, 13.42');
+        expect(formatShiftSejak('bukan tanggal')).toBe('');
     });
 
     it('XP hiasan dari jumlah transaksi shift', () => {

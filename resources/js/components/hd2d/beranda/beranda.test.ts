@@ -166,7 +166,7 @@ describe('halaman Beranda', () => {
     });
 
     it('adegan dipasang lewat latar Beranda, kerangka tidak memasang gambar buram', () => {
-        expect(page).toContain('<BerandaScene />');
+        expect(page).toContain('<BerandaScene');
         expect(page).toContain("'adegan'");
     });
 });

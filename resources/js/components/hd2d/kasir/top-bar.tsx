@@ -2,14 +2,11 @@ import { Link } from '@inertiajs/react';
 import type { Ref } from 'react';
 import SaleController from '@/actions/App/Http/Controllers/Pos/SaleController';
 import ShiftController from '@/actions/App/Http/Controllers/Pos/ShiftController';
-import { useNow } from '@/hooks/use-now';
-import { formatHeaderJam, formatNumber, formatWaktu } from '@/lib/format';
-import { dashboard } from '@/routes';
-import { formatTanggalPendek, xpProgress } from '../kasir-logic';
+import { formatNumber } from '@/lib/format';
+import { formatShiftSejak, xpProgress } from '../kasir-logic';
 import type { ShiftStatus } from '../kasir-logic';
 
 type Props = {
-    storeName: string;
     cashier: string | null;
     status: ShiftStatus;
     /** Kotak level dan XP: tujuan efek koin setelah bayar. */
@@ -17,25 +14,19 @@ type Props = {
 };
 
 /**
- * Bilah atas halaman kasir HD-2D (Tahap B4): papan nama toko, status shift,
- * nama kasir, level dan XP (hiasan dari jumlah transaksi shift), jam WITA,
- * dan tautan Beranda, Riwayat, Tutup shift. Elemen XP diberi ref supaya efek
- * koin tahu tujuannya.
+ * Bilah status di kepala kotak kasir (Tahap B4; sejak 7 Des 2026 di Beranda,
+ * di dalam kotak kerja yang sama): status shift, nama kasir, dan level dan XP
+ * (hiasan dari jumlah transaksi shift) yang dipisah garis tegak tipis, lalu
+ * tautan Riwayat dan Tutup shift. Nama toko, tanggal, dan jam sudah ada di
+ * menu samping dan kepala halaman. Elemen XP diberi ref supaya efek koin tahu
+ * tujuannya.
  */
-export default function KasirTopBar({
-    storeName,
-    cashier,
-    status,
-    xpRef,
-}: Props) {
-    const now = useNow();
+export default function KasirTopBar({ cashier, status, xpRef }: Props) {
     const sales = status.state === 'buka' ? status.sales : 0;
     const xp = xpProgress(sales);
 
     return (
-        <header className="hd-kasir__atas">
-            <p className="hd-judul hd-kasir__papan">{storeName}</p>
-
+        <header className="hd-kasir__bilah">
             <dl className="hd-kasir__statistik">
                 <div className="hd-kasir__stat" data-shift={status.state}>
                     <dt>Shift</dt>
@@ -45,7 +36,7 @@ export default function KasirTopBar({
                             <>
                                 Buka{' '}
                                 <span className="hd-kasir__redup">
-                                    sejak {formatWaktu(status.since)}
+                                    sejak {formatShiftSejak(status.since)}
                                 </span>
                             </>
                         )}
@@ -85,28 +76,9 @@ export default function KasirTopBar({
                         </span>
                     </dd>
                 </div>
-
-                <div className="hd-kasir__stat hd-kasir__stat--jam">
-                    <dt>{now ? formatTanggalPendek(now) : 'Waktu'}</dt>
-                    <dd>
-                        <time
-                            className="hd-kasir__jam hd-angka"
-                            dateTime={now?.toISOString()}
-                        >
-                            {now ? formatHeaderJam(now) : '--.--'}
-                        </time>{' '}
-                        <span className="hd-kasir__redup">WITA</span>
-                    </dd>
-                </div>
             </dl>
 
             <nav aria-label="Menu kasir" className="hd-kasir__nav">
-                <Link
-                    href={dashboard()}
-                    className="hd-tombol hd-tombol--sekunder hd-tombol--kecil"
-                >
-                    Beranda
-                </Link>
                 <Link
                     href={SaleController.index()}
                     className="hd-tombol hd-tombol--sekunder hd-tombol--kecil"

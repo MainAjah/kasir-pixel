@@ -126,6 +126,12 @@ import { Weather } from './weather';
 
 export type FallbackReason = 'tidak-didukung' | 'gagal' | 'hilang' | 'lambat';
 
+/**
+ * Kotak di kanvas adegan (px CSS) tempat pandangan dasar kamera digambar.
+ * Di luar kotak adegan berlanjut (lantai, langit). Lihat `setViewFrame`.
+ */
+export type ViewFrame = { x: number; y: number; width: number; height: number };
+
 export type HD2DSceneOptions = {
     /**
      * Mutu: otomatis (bawaan untuk halaman kasir, tanpa tombol), atau dipaksa
@@ -270,8 +276,8 @@ export class HD2DScene {
     private width = 1;
     private height = 1;
     private pixelRatio = 1;
-    /** Geser gambar ke kiri (px CSS) tanpa mengubah perspektif (Tahap B5). */
-    private viewShift = 0;
+    /** Bingkai pandangan dasar di kanvas; null = seluruh kanvas. */
+    private viewFrame: ViewFrame | null = null;
 
     private constructor(
         renderer: WebGLRenderer,
@@ -781,8 +787,6 @@ export class HD2DScene {
         this.pixelRatio = cappedPixelRatio(window.devicePixelRatio);
         this.renderer.setPixelRatio(this.pixelRatio);
         this.renderer.setSize(width, height, false);
-        this.camera.aspect = width / height;
-        this.applyViewShift();
         this.post.setSize(width, height, this.pixelRatio);
         this.puddles?.setSize(width, height, this.pixelRatio);
         this.weather?.setPixelRatio(this.pixelRatio);
@@ -793,7 +797,25 @@ export class HD2DScene {
             }
         }
 
-        // Bulan dan bintang ditata menurut layar (aspek), dari posisi kamera dasar.
+        this.placeView();
+
+        // setSize mengosongkan kanvas: adegan diam digambar ulang satu bingkai.
+        this.loop.invalidate();
+    }
+
+    /**
+     * Atur proyeksi kamera menurut ukuran kanvas dan bingkai pandangan, lalu
+     * tata bulan, bintang, dan awan menurut pandangan dasar (aspek bingkai),
+     * dari posisi kamera dasar.
+     */
+    private placeView(): void {
+        const frame = this.viewFrame;
+
+        this.camera.clearViewOffset();
+        this.camera.aspect = frame
+            ? frame.width / frame.height
+            : this.width / this.height;
+        this.camera.updateProjectionMatrix();
         this.camera.position.copy(this.baseCamera);
         this.camera.lookAt(this.baseTarget);
         this.camera.updateMatrixWorld();
@@ -801,8 +823,19 @@ export class HD2DScene {
         this.stars?.place(this.camera);
         this.clouds?.place(this.camera);
 
-        // setSize mengosongkan kanvas: adegan diam digambar ulang satu bingkai.
-        this.loop.invalidate();
+        if (frame) {
+            // Kanvas lebih besar dari bingkai: view offset negatif dan lebih
+            // lebar dari "gambar penuh" = pandangan dasar diperkecil ke bingkai.
+            // setViewOffset juga mengatur aspek = lebar/tinggi bingkai.
+            this.camera.setViewOffset(
+                frame.width,
+                frame.height,
+                -frame.x,
+                -frame.y,
+                this.width,
+                this.height,
+            );
+        }
     }
 
     // ---- Bingkai ----------------------------------------------------------------
@@ -1084,39 +1117,45 @@ export class HD2DScene {
     }
 
     /**
-     * Geser gambar adegan `px` piksel CSS ke kiri (Tahap B5), misalnya agar
-     * lapak dan zombie tidak tertutup panel kasir di layar 768–1023 px.
-     * Proyeksinya hanya bergeser (view offset), jadi perspektif, cahaya, dan
-     * pantulan tidak berubah. 0 = tanpa geseran (bawaan).
+     * Gambar pandangan dasar kamera di kotak `frame` kanvas (px CSS), lewat
+     * view offset: perspektif, cahaya, dan pantulan tetap. Kotak yang lebih
+     * kecil dari kanvas memperkecil adegan (zoom keluar) dan di luarnya adegan
+     * berlanjut; x negatif menggeser gambar ke kiri (Tahap B5, misalnya agar
+     * lapak tidak tertutup panel). Kasir di Beranda (7 Des 2026): seluruh
+     * toko di pita atas, lantai berlanjut di belakang kotak kerja. null =
+     * seluruh kanvas (bawaan).
      */
-    setViewShift(px: number): void {
-        const shift = Number.isFinite(px) ? Math.max(0, Math.round(px)) : 0;
+    setViewFrame(frame: ViewFrame | null): void {
+        const values = frame && [frame.x, frame.y, frame.width, frame.height];
+        const next =
+            frame &&
+            values?.every(Number.isFinite) &&
+            frame.width >= 1 &&
+            frame.height >= 1
+                ? {
+                      x: Math.round(frame.x),
+                      y: Math.round(frame.y),
+                      width: Math.round(frame.width),
+                      height: Math.round(frame.height),
+                  }
+                : null;
+        const prev = this.viewFrame;
+        const same =
+            next === null || prev === null
+                ? next === prev
+                : next.x === prev.x &&
+                  next.y === prev.y &&
+                  next.width === prev.width &&
+                  next.height === prev.height;
 
-        if (this.disposed || shift === this.viewShift) {
+        if (this.disposed || same) {
             return;
         }
 
-        this.viewShift = shift;
-        this.applyViewShift();
+        this.viewFrame = next;
+        this.placeView();
         this.puddles?.invalidate();
         this.loop.invalidate();
-    }
-
-    private applyViewShift(): void {
-        if (this.viewShift > 0) {
-            this.camera.setViewOffset(
-                this.width,
-                this.height,
-                this.viewShift,
-                0,
-                this.width,
-                this.height,
-            );
-        } else {
-            this.camera.clearViewOffset();
-        }
-
-        this.camera.updateProjectionMatrix();
     }
 
     /** Hentikan waktu adegan (untuk tangkapan layar dan pembanding). */

@@ -1,7 +1,8 @@
 /**
- * Susunan menu samping (Tahap 5E-1, disetujui pemilik): Beranda; Kasir;
- * Inventaris; Laporan; Anggota; Admin. Tiap peran hanya melihat yang boleh
- * dibukanya; penjaga sebenarnya tetap middleware di server.
+ * Susunan menu samping (Tahap 5E-1, disetujui pemilik): Beranda; Inventaris;
+ * Laporan; Anggota; Admin. Grup Kasir dihapus 7 Des 2026: layar jual ada di
+ * Beranda, dan Riwayat dibuka dari kotak kasir. Tiap peran hanya melihat yang
+ * boleh dibukanya; penjaga sebenarnya tetap middleware di server.
  */
 import AccessController from '@/actions/App/Http/Controllers/Admin/AccessController';
 import UserController from '@/actions/App/Http/Controllers/Admin/UserController';
@@ -11,8 +12,6 @@ import StockAdjustmentController from '@/actions/App/Http/Controllers/Inventory/
 import StockReceiptController from '@/actions/App/Http/Controllers/Inventory/StockReceiptController';
 import SupplierController from '@/actions/App/Http/Controllers/Inventory/SupplierController';
 import MemberController from '@/actions/App/Http/Controllers/Members/MemberController';
-import PosController from '@/actions/App/Http/Controllers/Pos/PosController';
-import SaleController from '@/actions/App/Http/Controllers/Pos/SaleController';
 import InventoryReportController from '@/actions/App/Http/Controllers/Reports/InventoryReportController';
 import SalesReportController from '@/actions/App/Http/Controllers/Reports/SalesReportController';
 import type { PixelIconName } from '@/components/beranda/pixel-icons';
@@ -20,7 +19,6 @@ import { dashboard } from '@/routes';
 // Ikon gambar pemilik (latar dibuang, kisi paling besar 36 piksel), dipakai menu samping.
 import berandaImage from '../../../images/menu/beranda.png';
 import inventarisImage from '../../../images/menu/inventaris.png';
-import kasirImage from '../../../images/menu/kasir.png';
 import laporanImage from '../../../images/menu/laporan.png';
 
 export type Role = 'admin' | 'kasir' | 'bendahara';
@@ -63,28 +61,8 @@ export const MENU: MenuGroup[] = [
         icon: 'beranda',
         image: berandaImage,
         href: dashboard.url(),
-        subtitle: 'Ringkasan toko hari ini',
+        subtitle: 'Suasana toko hari ini',
         roles: ALL,
-    },
-    {
-        title: 'Kasir',
-        icon: 'kasir',
-        image: kasirImage,
-        roles: ['admin', 'kasir'],
-        items: [
-            {
-                title: 'Transaksi',
-                subtitle: 'Transaksi penjualan',
-                href: PosController.index.url(),
-                roles: ['admin', 'kasir'],
-            },
-            {
-                title: 'Riwayat transaksi',
-                subtitle: 'Penjualan selesai dan dibatalkan',
-                href: SaleController.index.url(),
-                roles: ['admin', 'kasir'],
-            },
-        ],
     },
     {
         title: 'Inventaris',
