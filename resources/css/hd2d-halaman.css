@@ -889,7 +889,9 @@ body:has(.hd-halaman) [data-sidebar='sidebar'][data-mobile='true'] {
         image-rendering: pixelated;
     }
 
+    /* Kolom pertama juga saat kartu tanpa ikon: angka di bawah label. */
     .hd-kartu-angka__nilai {
+        grid-column: 1;
         font-family: var(--hd-font-judul);
         font-size: 1.625rem;
         font-weight: 700;
@@ -1377,6 +1379,81 @@ body:has(.hd-halaman) [data-sidebar='sidebar'][data-mobile='true'] {
         object-fit: contain;
         image-rendering: pixelated;
     }
+
+    /* ---- Laporan: saringan periode, bagian, batang, baris jumlah ------ */
+
+    /*
+     * Pesan galat saringan selalu ada (role="alert") agar diumumkan begitu
+     * muncul; saat kosong ia tidak menambah jarak.
+     */
+    .hd-saring {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .hd-saring > * + * {
+        margin-top: 12px;
+    }
+
+    .hd-saring > .hd-pesan:empty {
+        margin-top: 0;
+    }
+
+    .hd-laporan {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 24px;
+        transition: opacity 150ms ease-out;
+    }
+
+    .hd-laporan--muat {
+        opacity: 0.6;
+    }
+
+    .hd-bagian {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        align-content: start;
+        gap: 10px;
+        min-width: 0;
+    }
+
+    .hd-bagian__judul {
+        font-family: var(--hd-font-judul);
+        font-size: 1.0625rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        color: var(--hd-emas);
+        text-shadow: 0 1px 0 rgb(0 0 0 / 0.6);
+    }
+
+    /* Batang penjualan harian: hiasan; angkanya ada di kolom Total. */
+    .hd-batang {
+        height: 10px;
+        min-width: 4px;
+        background: linear-gradient(90deg, var(--hd-emas-tua), var(--hd-emas));
+        box-shadow: 0 0 0 1px rgb(0 0 0 / 0.4);
+    }
+
+    /* Tanda "boleh" di peta hak akses; teksnya "Boleh" untuk pembaca layar. */
+    .hd-centang {
+        display: inline-grid;
+        place-items: center;
+        width: 22px;
+        height: 22px;
+        font-weight: 700;
+        line-height: 1;
+        color: var(--hd-hijau);
+        background: rgb(0 0 0 / 0.35);
+        border: 1px solid currentColor;
+    }
+
+    .hd-tabel tfoot td {
+        font-weight: 700;
+        color: var(--hd-emas);
+        background: rgb(227 194 122 / 0.08);
+        border-top: 1px solid var(--hd-emas-tua);
+    }
 }
 
 /* Toast (sonner, di portal <body>): huruf dan sudut ikut tema HD-2D. */
@@ -1393,7 +1470,8 @@ body:has(.hd-halaman) [data-sonner-toast] {
 
     .hd-menu__grup,
     .hd-menu__sub,
-    .hd-tombol-ikon {
+    .hd-tombol-ikon,
+    .hd-laporan {
         transition: none;
     }
 }

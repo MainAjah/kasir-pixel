@@ -2,11 +2,10 @@
 
 ## Keadaan terakhir dan langkah berikutnya
 
-- **Terakhir:** B6 langkah 3 di-commit dan di-push: sepuluh halaman inventaris lain bertema HD-2D. Rinciannya di bagian "Tahap HD-2D B6" di bawah.
-  - Sebelumnya (commit terpisah): diorama lama dan kedua lab dihapus.
+- **Terakhir:** B6 langkah 4 di-commit dan di-push: laporan penjualan dan inventaris, pengguna (daftar dan formulir), dan hak akses bertema HD-2D. Rinciannya di bagian "Tahap HD-2D B6" di bawah.
+  - Sebelumnya: langkah 3 (halaman inventaris lain) dan, di commit terpisah, penghapusan diorama lama dan kedua lab.
   - Tidak ada data uji baru: form diuji dengan isian kosong yang ditolak server (422). #9 tetap void; stok air mineral 57, biskuit kelapa 22.
 - **Berikutnya** (dikerjakan berurutan tanpa jeda, satu commit per langkah, push tiap commit):
-  - **Langkah 4:** laporan, pengguna, dan hak akses.
   - **Langkah 5:** pengaturan.
   - **Langkah 6:** kasir 900×700, ukur akhir, dan laporan.
 - Bagian ini diperbarui setelah tiap commit (lihat aturan di bawah).
@@ -249,6 +248,57 @@ Sepuluh halaman memakai kerangka HD-2D: formulir produk, kartu stok, stok keluar
 - **Peran:**
   - Kasir: hanya `/produk` (200); sembilan alamat lain 403.
   - Bendahara: semuanya 403, sama seperti sebelumnya.
+- **Tes:** Vitest 258, Pest 619, tsc, lint, dan build lulus. Tidak ada tes yang diubah.
+
+### Langkah 4: laporan, pengguna, dan hak akses
+
+Lima halaman memakai kerangka HD-2D: laporan penjualan, laporan inventaris, daftar pengguna, formulir pengguna (tambah dan ubah), dan hak akses. Data, API, filter, ekspor CSV, aturan form, konfirmasi nonaktifkan, dan toast ganti peran sama dengan sebelumnya.
+
+**Komponen baru (`components/hd2d/halaman/`)**
+
+- `period-filter.tsx` (`HdPeriodFilter`): pengganti filter periode 6C dengan logika yang sama.
+  - Tombol Hari ini, 7 hari, Bulan ini, dan Rentang (`aria-pressed`), pilihan kasir, Ekspor CSV.
+  - Isian Dari dan Sampai untuk rentang.
+  - Galat rentang (422) kini diumumkan lewat `role="alert"`, dan isian Dari dan Sampai bertanda `aria-invalid` yang menunjuk pesan itu. Dulu pesannya hanya tampil.
+- `section.tsx` (`HdSection`): bagian halaman dengan judul h2 Cinzel emas dan keterangan.
+
+**Perubahan tampilan yang perlu diketahui**
+
+- **Semua tabel laporan bisa diurutkan** (seluruh isi tabel, karena laporan tidak berhalaman). Tabel daftar pengguna diurutkan per halaman. Peta hak akses sengaja tidak bisa diurutkan karena urutan fiturnya bermakna.
+- **Baris Jumlah di tabel mutasi stok kini di `<tfoot>`,** jadi tetap di bawah saat tabel diurutkan.
+- **Status stok di laporan inventaris** dapat diurutkan dari yang paling perlu perhatian: Kosong, Menipis, Aman.
+- **Peta hak akses:** tanda ✓ dan – disembunyikan dari pembaca layar dan diganti teks "Boleh" dan "Tidak". Dulu memakai `aria-label` pada `<span>` biasa, yang tidak selalu dibacakan.
+- **Kartu peran** di hak akses kini kartu angka HD-2D: nama peran, jumlah pengguna, dan jumlah yang aktif. Lencana warna peran tetap ada di daftar pengguna.
+- **Pilihan peran per pengguna** berlabel tersembunyi "Peran (nama)", dan tombolnya "Simpan peran (nama)" untuk pembaca layar.
+- **Kartu angka tanpa ikon** (rata-rata per transaksi, kartu peran): angka kini di bawah label. Sebelumnya angka bergeser ke kolom ikon.
+- **Penolakan aktif atau nonaktif pengguna** (422) tampil di ringkasan `role="alert"`, bukan hanya teks merah biasa.
+
+**Dihapus:** `components/reports/period-filter.tsx` (termasuk `StatCard`), `components/pixel/pixel-panel.tsx`, dan `components/pixel/guard-corner.tsx` (tidak ada pemakai lagi).
+
+**Tetap untuk B6b:** `components/admin/pixel-table.tsx` (dipakai Riwayat kasir dan, lewat `ROLE_LABELS`, menu samping lama). Juga `components/api-status.tsx`, `components/pagination.tsx`, `components/native-select.tsx`, dan `components/input-error.tsx`, yang dipakai halaman kelompok B dan pengaturan.
+
+**Hasil ukur langkah 4** (Chrome headless, admin, seluruh tinggi halaman per layar)
+
+- **Kontras dari piksel nyata:**
+  - Diukur di 1366×768, 1920×1080, dan 390×844 untuk 10 alamat. Alamatnya meliputi laporan bulan ini dan hari ini, rentang yang ditolak (422) di kedua laporan, ubah akun sendiri, dan ubah akun lain.
+  - Juga diukur: rentang yang dibuka, dan keadaan galat dua form pengguna.
+  - 2.536 kotak teks: 0 gagal; nilai terendah 5,41 (pesan galat rentang di 390 px).
+  - Catatan alat ukur: di 1920×1080 satu baris tabel jatuh tepat di bawah header lengket, dan 1 px atas kotak teksnya menimpa garis emas header (rasio semu 2,32 dan 3,34). Teks yang tepinya tertutup header kini dihitung "sebagian", seperti teks yang tertutup menu. Baris yang sama lulus di dua ukuran lain.
+- **Struktur:**
+  - Semua isian berlabel.
+  - Semua judul kolom `th scope="col"`.
+  - Tidak ada luapan mendatar di 390 px.
+- **Galat:**
+  - Tambah pengguna kosong: ditolak 422, tiga pesan di ringkasan `role="alert"`, dan tiga isian `aria-invalid` yang menunjuk pesannya.
+  - Ubah pengguna dengan nama dan email dikosongkan: sama, dua pesan. Tidak ada data yang ditulis.
+- **Urutkan:** klik judul Total memberi `aria-sort="ascending"` dan mengumumkan "Diurutkan menurut Total, naik."
+- **Fokus:** 30 tab di laporan penjualan dan 25 tab di hak akses, semuanya dengan cincin terlihat.
+- **Three.js:** tidak dimuat. Tidak ada galat konsol.
+- **Peran:**
+  - Kasir dan bendahara mendapat 403 di keenam alamat.
+  - Menu samping kasir (Beranda dan Produk): Beranda, Transaksi, Riwayat, Produk.
+  - Menu samping bendahara (Beranda dan Anggota): Beranda, Anggota.
+  - Tidak ada tautan laporan, pengguna, atau hak akses untuk keduanya.
 - **Tes:** Vitest 258, Pest 619, tsc, lint, dan build lulus. Tidak ada tes yang diubah.
 
 ---

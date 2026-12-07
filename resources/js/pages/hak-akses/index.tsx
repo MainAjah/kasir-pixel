@@ -3,16 +3,20 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import AccessController from '@/actions/App/Http/Controllers/Admin/AccessController';
 import ApiAccessController from '@/actions/App/Http/Controllers/Api/Admin/AccessController';
-import PixelTable, {
-    ActiveBadge,
-    ROLE_LABELS,
-    RoleBadge,
-} from '@/components/admin/pixel-table';
-import NativeSelect from '@/components/native-select';
-import { ApiErrorPanel, ApiLoading } from '@/components/api-status';
-import { PRIMARY_BUTTON, ROW, TBODY, THEAD } from '@/components/pixel/styles';
+import HdButton from '@/components/hd2d/button';
+import { HdApiError, HdApiLoading } from '@/components/hd2d/halaman/api-status';
+import HdBadge from '@/components/hd2d/halaman/badge';
+import { HdSelect } from '@/components/hd2d/halaman/form';
+import HdSection from '@/components/hd2d/halaman/section';
+import HdStat from '@/components/hd2d/halaman/stat';
+import HdTable, { HdTh, useTableSort } from '@/components/hd2d/halaman/table';
+import type { SortColumns } from '@/components/hd2d/halaman/table';
+import { FULL_SORT_NOTE } from '@/components/hd2d/halaman/table-logic';
+import { ROLE_LABELS } from '@/components/layout/menu';
 import { useApi } from '@/hooks/use-api';
+import { hdPageLayout } from '@/layouts/hd2d/page-layout';
 import { ApiError, apiSend } from '@/lib/api';
+import { formatNumber } from '@/lib/format';
 
 type RoleCard = {
     value: string;
@@ -32,6 +36,12 @@ type UserRow = {
     is_self: boolean;
 };
 
+const USERS: SortColumns<UserRow> = {
+    nama: { label: 'Nama', value: (u) => u.name },
+    email: { label: 'Email', value: (u) => u.email },
+    status: { label: 'Status', value: (u) => u.is_active },
+};
+
 function RoleSelect({
     user,
     onChanged,
@@ -45,9 +55,11 @@ function RoleSelect({
 
     return (
         <div className="flex items-center justify-end gap-2">
-            <NativeSelect
-                aria-label={`Peran ${user.name}`}
-                className="w-36"
+            <HdSelect
+                id={`peran-${user.id}`}
+                label={`Peran ${user.name}`}
+                hideLabel
+                className="w-40 text-left"
                 value={role}
                 disabled={user.is_self}
                 onChange={(e) => setRole(e.target.value)}
@@ -57,10 +69,10 @@ function RoleSelect({
                         {label}
                     </option>
                 ))}
-            </NativeSelect>
-            <button
-                type="button"
-                className={`${PRIMARY_BUTTON} h-8 px-3 text-sm`}
+            </HdSelect>
+            <HdButton
+                size="kecil"
+                aria-label={`Simpan peran ${user.name}`}
                 disabled={!changed || saving || user.is_self}
                 onClick={async () => {
                     // Tahap 11E: PUT /api/v1/hak-akses/pengguna/{id} (ChangeUserRole).
@@ -88,7 +100,7 @@ function RoleSelect({
                 }}
             >
                 Simpan
-            </button>
+            </HdButton>
         </div>
     );
 }
@@ -96,7 +108,7 @@ function RoleSelect({
 /**
  * Hak akses (Tahap 6B, admin): peran yang ada, peta apa yang bisa dibuka tiap
  * peran (hanya baca, dari kode), dan mengganti peran pengguna. Sejak Tahap 11E
- * halaman ini kerangka: datanya dari `GET /api/v1/hak-akses`.
+ * halaman ini kerangka: datanya dari `GET /api/v1/hak-akses`. Tahap B6: HD-2D.
  */
 export default function HakAksesIndex() {
     const { data, error, reload } = useApi<{
@@ -105,14 +117,14 @@ export default function HakAksesIndex() {
 
     if (!data) {
         return (
-            <div className="p-4">
+            <>
                 <Head title="Hak akses" />
                 {error ? (
-                    <ApiErrorPanel error={error} onRetry={reload} />
+                    <HdApiError error={error} onRetry={reload} />
                 ) : (
-                    <ApiLoading label="Memuat hak akses" />
+                    <HdApiLoading label="Memuat hak akses" />
                 )}
-            </div>
+            </>
         );
     }
 
@@ -130,134 +142,133 @@ function HakAksesBody({
     users: UserRow[];
     onChanged: () => void;
 }) {
+    const sort = useTableSort(users, USERS);
+
     return (
         <>
             <Head title="Hak akses" />
 
-            <div className="pixel-form space-y-6 p-4">
-                <p className="max-w-prose text-sm text-px-bayangan">
-                    Tiga peran tetap: Admin, Kasir, Bendahara. Tabel di bawah
-                    menunjukkan halaman yang bisa dibuka tiap peran;
-                    penjagaannya ada di server.
-                </p>
+            <p className="hd-pengantar">
+                Tiga peran tetap: Admin, Kasir, Bendahara. Tabel di bawah
+                menunjukkan halaman yang bisa dibuka tiap peran; penjagaannya
+                ada di server.
+            </p>
 
-                <section className="grid gap-4 sm:grid-cols-3">
-                    {roles.map((r) => (
-                        <div
-                            key={r.value}
-                            className="bg-px-sorotan p-4 text-px-tinta pixel-frame"
-                        >
-                            <RoleBadge role={r.value} label={r.label} />
-                            <p className="mt-3 font-pixel text-3xl leading-none">
-                                {r.users}
-                            </p>
-                            <p className="mt-1 text-sm text-px-bayangan">
-                                pengguna ({r.active_users} aktif)
-                            </p>
-                        </div>
-                    ))}
-                </section>
-
-                <section className="space-y-3">
-                    <h3 className="font-pixel text-lg text-px-tinta">
-                        Apa yang bisa dibuka
-                    </h3>
-                    <PixelTable>
-                        <thead className={THEAD}>
-                            <tr>
-                                <th className="p-3">Fitur</th>
-                                {roles.map((r) => (
-                                    <th
-                                        key={r.value}
-                                        className="p-3 text-center"
-                                    >
-                                        {r.label}
-                                    </th>
-                                ))}
-                            </tr>
-                        </thead>
-                        <tbody className={TBODY}>
-                            {rows.map((row) => (
-                                <tr key={row.key} className={ROW}>
-                                    <td className="p-3">{row.label}</td>
-                                    {roles.map((r) => {
-                                        const ok = row.roles.includes(r.value);
-
-                                        return (
-                                            <td
-                                                key={r.value}
-                                                className="p-3 text-center"
-                                            >
-                                                <span
-                                                    aria-label={
-                                                        ok ? 'Boleh' : 'Tidak'
-                                                    }
-                                                    className={
-                                                        ok
-                                                            ? 'inline-grid size-6 place-items-center border-2 border-px-tinta bg-px-daun font-bold text-px-tinta'
-                                                            : 'text-px-bayangan'
-                                                    }
-                                                >
-                                                    {ok ? '✓' : '–'}
-                                                </span>
-                                            </td>
-                                        );
-                                    })}
-                                </tr>
-                            ))}
-                        </tbody>
-                    </PixelTable>
-                </section>
-
-                <section className="space-y-3">
-                    <h3 className="font-pixel text-lg text-px-tinta">
-                        Peran tiap pengguna
-                    </h3>
-                    <p className="text-sm text-px-bayangan">
-                        Anda tidak bisa mengubah peran sendiri, dan harus selalu
-                        ada minimal satu admin aktif.
-                    </p>
-                    <PixelTable>
-                        <thead className={THEAD}>
-                            <tr>
-                                <th className="p-3">Nama</th>
-                                <th className="p-3">Email</th>
-                                <th className="p-3">Status</th>
-                                <th className="p-3 text-right">Peran</th>
-                            </tr>
-                        </thead>
-                        <tbody className={TBODY}>
-                            {users.map((u) => (
-                                <tr key={u.id} className={ROW}>
-                                    <td className="p-3 font-semibold">
-                                        {u.name}
-                                        {u.is_self && (
-                                            <span className="ml-2 text-xs font-normal text-px-bayangan">
-                                                (Anda)
-                                            </span>
-                                        )}
-                                    </td>
-                                    <td className="p-3">{u.email}</td>
-                                    <td className="p-3">
-                                        <ActiveBadge active={u.is_active} />
-                                    </td>
-                                    <td className="p-3">
-                                        <RoleSelect
-                                            key={`${u.id}-${u.role}`}
-                                            user={u}
-                                            onChanged={onChanged}
-                                        />
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </PixelTable>
-                </section>
+            <div className="grid gap-3 sm:grid-cols-3">
+                {roles.map((r) => (
+                    <HdStat
+                        key={r.value}
+                        label={r.label}
+                        value={formatNumber(r.users)}
+                        hint={`pengguna (${r.active_users} aktif)`}
+                    />
+                ))}
             </div>
+
+            <HdSection title="Apa yang bisa dibuka">
+                <HdTable caption="Halaman yang bisa dibuka tiap peran">
+                    <thead>
+                        <tr>
+                            <HdTh>Fitur</HdTh>
+                            {roles.map((r) => (
+                                <HdTh key={r.value} align="tengah">
+                                    {r.label}
+                                </HdTh>
+                            ))}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {rows.map((row) => (
+                            <tr key={row.key}>
+                                <td>{row.label}</td>
+                                {roles.map((r) => {
+                                    const ok = row.roles.includes(r.value);
+
+                                    return (
+                                        <td
+                                            key={r.value}
+                                            className="hd-tabel__tengah"
+                                        >
+                                            <span
+                                                aria-hidden="true"
+                                                className={
+                                                    ok
+                                                        ? 'hd-centang'
+                                                        : 'hd-tabel__redup'
+                                                }
+                                            >
+                                                {ok ? '✓' : '–'}
+                                            </span>
+                                            <span className="sr-only">
+                                                {ok ? 'Boleh' : 'Tidak'}
+                                            </span>
+                                        </td>
+                                    );
+                                })}
+                            </tr>
+                        ))}
+                    </tbody>
+                </HdTable>
+            </HdSection>
+
+            <HdSection
+                title="Peran tiap pengguna"
+                description="Anda tidak bisa mengubah peran sendiri, dan harus selalu ada minimal satu admin aktif."
+            >
+                <HdTable
+                    caption="Peran tiap pengguna"
+                    note={users.length > 1 ? FULL_SORT_NOTE : undefined}
+                    sortMessage={sort.message}
+                >
+                    <thead>
+                        <tr>
+                            <HdTh col="nama" sort={sort}>
+                                Nama
+                            </HdTh>
+                            <HdTh col="email" sort={sort}>
+                                Email
+                            </HdTh>
+                            <HdTh col="status" sort={sort}>
+                                Status
+                            </HdTh>
+                            <HdTh align="kanan">Peran</HdTh>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {sort.rows.map((u) => (
+                            <tr key={u.id}>
+                                <td className="font-semibold">
+                                    {u.name}
+                                    {u.is_self && (
+                                        <span className="hd-tabel__redup ml-2 font-normal">
+                                            (Anda)
+                                        </span>
+                                    )}
+                                </td>
+                                <td>{u.email}</td>
+                                <td>
+                                    <HdBadge
+                                        tone={u.is_active ? 'hijau' : 'redup'}
+                                    >
+                                        {u.is_active ? 'Aktif' : 'Nonaktif'}
+                                    </HdBadge>
+                                </td>
+                                <td className="hd-tabel__kanan">
+                                    <RoleSelect
+                                        key={`${u.id}-${u.role}`}
+                                        user={u}
+                                        onChanged={onChanged}
+                                    />
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </HdTable>
+            </HdSection>
         </>
     );
 }
 
-HakAksesIndex.layout = {
-    breadcrumbs: [{ title: 'Hak akses', href: AccessController.index() }],
-};
+HakAksesIndex.layout = hdPageLayout([
+    { title: 'Hak akses', href: AccessController.index() },
+]);
