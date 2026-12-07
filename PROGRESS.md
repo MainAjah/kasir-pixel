@@ -2,11 +2,10 @@
 
 ## Keadaan terakhir dan langkah berikutnya
 
-- **Terakhir:** B6 langkah 2 di-commit dan di-push: Beranda HD-2D di rute `/dashboard` yang sama. Pemilik menyetujui gaya langkah 1. Rinciannya di bagian "Tahap HD-2D B6" di bawah.
-  - Kode diorama lama belum dihapus; Beranda baru tidak memakainya lagi.
-  - Tidak ada data uji baru: polling dan tombol simulasi diuji dengan jawaban palsu di browser uji. #9 tetap void; stok air mineral 57, biskuit kelapa 22.
+- **Terakhir:** B6, commit terpisah sesudah langkah 2: diorama lama, `/diorama-lab`, dan `/diorama-3d-lab` dihapus (117 berkas), di-commit dan di-push. Rinciannya di bagian "Tahap HD-2D B6" di bawah.
+  - Beranda HD-2D (langkah 2) tetap berfungsi tanpa kode itu.
+  - Tidak ada data uji baru. #9 tetap void; stok air mineral 57, biskuit kelapa 22.
 - **Berikutnya** (dikerjakan berurutan tanpa jeda, satu commit per langkah, push tiap commit):
-  - **Commit terpisah:** hapus diorama lama, `/diorama-lab`, dan `/diorama-3d-lab`.
   - **Langkah 3:** halaman inventaris lain.
   - **Langkah 4:** laporan, pengguna, dan hak akses.
   - **Langkah 5:** pengaturan.
@@ -167,6 +166,49 @@ Rute, API, dan hak tetap. Beranda masih membaca `GET /api/v1/beranda`, polling `
 - **Tes:**
   - Vitest 547 lulus, termasuk 13 tes baru di `beranda.test.ts` (polling, daftar langsung, geseran adegan, impor tanpa diorama).
   - Pest 627 lulus, beserta tsc, lint, Pint, dan build.
+
+### Penghapusan diorama lama dan kedua lab (commit terpisah)
+
+Dikerjakan sesudah Beranda baru berfungsi, sesuai keputusan pemilik. 117 berkas dihapus (22.182 baris).
+
+**Yang dihapus**
+
+- **Lab:** halaman `pages/diorama-lab.tsx` dan `pages/diorama-3d-lab.tsx`, dua rutenya di `routes/web.php` (`diorama.lab`, `diorama.lab3d`), tautan menu "Diorama lab", serta `tests/Feature/DioramaLabTest.php` dan `Diorama3dLabTest.php`.
+- **Kode diorama lama:** semua berkas yang tidak lagi terjangkau dari halaman mana pun (dicari dari impor tiap halaman selain kedua lab). Tes Vitest ikut dihapus bila mengimpor berkas yang dihapus; angka di bawah sudah termasuk 29 berkas tes itu.
+  - `components/diorama/` seluruhnya (14).
+  - `components/beranda/` kecuali tiga berkas di bawah (15).
+  - Di `diorama/`: `actors`, `assets` beserta `procedural`, `render`, `view`, sebagian besar `engine`, `three`, dan `sprites`, serta `scenes/store-scene.ts` (84).
+- **CSS:** blok `.diorama-tilt` di `app.css` (tilt-shift Beranda lama, hanya dipakai `diorama-canvas.tsx`).
+- **Aset:** tidak ada. Kode yang dihapus tidak memuat gambar atau bunyi dari `public/` atau `resources/images/`.
+
+**Yang tetap, dan alasannya**
+
+- **Gambar pemilik** `diorama/sprites/referensi/*.png` (9, termasuk zombie dan penjaga Inventaris): dipakai potret penjaga, dialog pos, struk, dan adegan HD-2D.
+- `components/beranda/big-portrait.tsx`: potret penjaga di pos Beranda, struk, dan dialog kasir.
+- `components/beranda/pixel-icon.tsx` dan `pixel-icons.ts` (beserta tesnya): ikon menu samping, dan halaman yang belum diubah di langkah 3 dan 4.
+- **Di `diorama/`, dipakai adegan HD-2D:** `engine/loop.ts` (+ tes), `engine/iso.ts`, `sprites/{customer-sprite, palette, pixels, post-guard, reference-loader, reference-sprite, sprite-cache}.ts`, dan `three/{effects, perf}.ts`.
+- **Rute API `POST /api/v1/diorama/simulasi`:** dipakai tombol Simulasi pesanan di Beranda.
+- `lib/store-events.ts` dan `components/store-event-bridge.tsx`: dipakai kasir.
+
+**Perubahan kecil yang menyertai**
+
+- `PostKey` di `big-portrait`, kedua `guard-corner`, dan `post-guard` kini diimpor dari `lib/post-access.ts` (tipe yang sama), agar `store-scene.ts` dan `engine/grid.ts` bisa dihapus.
+- **Peta hak akses (`app/Support/AccessMap.php`):** baris "Diorama lab dan simulasi pesanan" (rute `diorama.lab`) menjadi "Lab pratinjau HD-2D dan simulasi pesanan" (rute `hd2d.lab`).
+  - Hak tidak berubah: tetap hanya admin.
+  - `AccessTest` tetap memeriksa baris ini terhadap rute GET yang masih ada.
+- Komentar `SimulateSaleController` diperbarui (tombolnya kini di Beranda). Logikanya tidak diubah.
+- `PosHttpTest` tetap memeriksa `POST /diorama-lab/simulasi` ditolak; jalur itu kini 404.
+
+**Pemeriksaan**
+
+- `/diorama-lab` dan `/diorama-3d-lab` menjawab 404 untuk admin.
+- Menu tanpa "Diorama lab". Beranda tetap memuat adegan (status siap) dan kelima panel.
+- Hak akses menampilkan baris lab yang baru.
+- **Tes:**
+  - Vitest 258 lulus (547 dikurangi 289 tes diorama lama yang dihapus).
+  - Pest 619 lulus (627 dikurangi 8 tes kedua lab).
+  - tsc, lint, Pint, dan build bersih.
+  - Build tidak lagi berisi chunk diorama.
 
 ---
 

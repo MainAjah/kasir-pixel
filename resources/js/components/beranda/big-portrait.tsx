@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { PostKey } from '@/diorama/scenes/store-scene';
+import type { PostKey } from '@/lib/post-access';
 import { guardPortrait, portraitScale } from '@/diorama/sprites/post-guard';
 import { paintMatrix } from '@/diorama/sprites/sprite-cache';
 import { loadReferences } from '@/diorama/sprites/reference-loader';

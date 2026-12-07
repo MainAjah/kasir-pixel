@@ -42,7 +42,8 @@ class AccessMap
             self::row('hak-akses', 'Hak akses', $admin, 'access.index'),
             self::row('laporan-penjualan', 'Laporan penjualan', $admin, 'reports.sales'),
             self::row('laporan-inventaris', 'Laporan inventaris', $admin, 'reports.inventory'),
-            self::row('lab', 'Diorama lab dan simulasi pesanan', $admin, 'diorama.lab'),
+            // Tahap HD-2D B6: lab diorama lama dihapus; simulasi pesanan pindah ke Beranda (admin).
+            self::row('lab', 'Lab pratinjau HD-2D dan simulasi pesanan', $admin, 'hd2d.lab'),
         ];
     }
 

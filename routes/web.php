@@ -11,20 +11,14 @@ Route::middleware(['auth'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
 });
 
-// Pratinjau mesin diorama (Tahap 5B): hanya admin, tidak membaca atau menulis data.
+// Lab pratinjau HD-2D: hanya admin, tidak membaca atau menulis data. Lab diorama
+// lama (/diorama-lab, /diorama-3d-lab) dihapus di Tahap HD-2D B6.
 Route::middleware(['auth', 'role:admin'])->group(function () {
-    Route::inertia('diorama-lab', 'diorama-lab')->name('diorama.lab');
-
-    // Tahap 5H: prototipe diorama 3D (three.js), terpisah dari Beranda dan diorama lab.
-    Route::inertia('diorama-3d-lab', 'diorama-3d-lab')->name('diorama.lab3d');
-
     // Tahap HD-2D B1: pratinjau token dan komponen dasar, data contoh saja.
     Route::inertia('hd2d-lab', 'hd2d-lab')->name('hd2d.lab');
 
     // Tahap HD-2D B2: pratinjau adegan HD2DScene sebelum dipasang di kasir.
     Route::inertia('hd2d-scene-lab', 'hd2d-scene-lab')->name('hd2d.scene-lab');
-
-    // Tahap 6: tombol "Simulasi pesanan" di lab memanggil POST /api/v1/diorama/simulasi (Tahap 11C).
 });
 
 require __DIR__.'/settings.php';

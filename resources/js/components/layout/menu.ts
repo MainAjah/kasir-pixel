@@ -17,7 +17,6 @@ import InventoryReportController from '@/actions/App/Http/Controllers/Reports/In
 import SalesReportController from '@/actions/App/Http/Controllers/Reports/SalesReportController';
 import type { PixelIconName } from '@/components/beranda/pixel-icons';
 import { dashboard } from '@/routes';
-import { lab as dioramaLab } from '@/routes/diorama';
 // Ikon gambar pemilik (latar dibuang, kisi paling besar 36 piksel), dipakai menu samping.
 import berandaImage from '../../../images/menu/beranda.png';
 import inventarisImage from '../../../images/menu/inventaris.png';
@@ -169,12 +168,6 @@ export const MENU: MenuGroup[] = [
                 title: 'Hak akses',
                 subtitle: 'Halaman yang bisa dibuka tiap peran',
                 href: AccessController.index.url(),
-                roles: ADMIN,
-            },
-            {
-                title: 'Diorama lab',
-                subtitle: 'Pratinjau diorama',
-                href: dioramaLab.url(),
                 roles: ADMIN,
             },
         ],

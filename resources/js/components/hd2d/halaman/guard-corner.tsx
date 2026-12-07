@@ -1,5 +1,5 @@
 import BigPortrait from '@/components/beranda/big-portrait';
-import type { PostKey } from '@/diorama/scenes/store-scene';
+import type { PostKey } from '@/lib/post-access';
 
 /**
  * Penjaga pos di pojok halaman HD-2D (Tahap B6): potret yang sama dengan di

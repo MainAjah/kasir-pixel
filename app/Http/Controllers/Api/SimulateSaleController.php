@@ -10,9 +10,10 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 
 /**
- * Tombol "Simulasi pesanan" di diorama lab lewat REST API (Tahap 11C, hanya
- * admin): satu penjualan acak sungguhan lewat SimulateSale → CompleteSale.
- * Jawabannya membawa isi pesanan supaya diorama di browser bisa memutarnya.
+ * Tombol "Simulasi pesanan" lewat REST API (Tahap 11C, hanya admin; sejak
+ * Tahap HD-2D B6 tombolnya di panel Penjualan terakhir di Beranda): satu
+ * penjualan acak sungguhan lewat SimulateSale → CompleteSale. Jawabannya
+ * membawa isi pesanan (nomor dan barang) untuk pesan hasil di Beranda.
  */
 class SimulateSaleController extends Controller
 {
