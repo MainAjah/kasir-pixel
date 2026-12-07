@@ -1,14 +1,17 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import ApiStockReceiptController from '@/actions/App/Http/Controllers/Api/Inventory/StockReceiptController';
 import StockReceiptController from '@/actions/App/Http/Controllers/Inventory/StockReceiptController';
-import PixelTable, { Badge } from '@/components/admin/pixel-table';
-import { ApiErrorPanel, ApiLoading } from '@/components/api-status';
-import InventoryHeader from '@/components/inventory/inventory-header';
-import Pagination from '@/components/pagination';
-import GuardCorner from '@/components/pixel/guard-corner';
+import { HdApiError, HdApiLoading } from '@/components/hd2d/halaman/api-status';
+import HdBadge from '@/components/hd2d/halaman/badge';
+import HdGuardCorner from '@/components/hd2d/halaman/guard-corner';
+import HdInventoryHeader from '@/components/hd2d/halaman/inventory-header';
+import HdPagination from '@/components/hd2d/halaman/pagination';
+import HdTable, { HdTh, useTableSort } from '@/components/hd2d/halaman/table';
+import type { SortColumns } from '@/components/hd2d/halaman/table';
+import { PAGE_SORT_NOTE } from '@/components/hd2d/halaman/table-logic';
 import PixelGlyph, { GLYPHS } from '@/components/pixel/pixel-glyph';
-import { PRIMARY_BUTTON, ROW, TBODY, THEAD } from '@/components/pixel/styles';
 import { useApi } from '@/hooks/use-api';
+import { hdPageLayout } from '@/layouts/hd2d/page-layout';
 import { pageQuery, toPageLinks } from '@/lib/api';
 import { formatWaktu } from '@/lib/format';
 import type { Paginated } from '@/types';
@@ -25,10 +28,18 @@ type Entry = {
     by: string | null;
 };
 
+const COLUMNS: SortColumns<Entry> = {
+    nomor: { label: 'Nomor', value: (e) => e.number },
+    tanggal: { label: 'Tanggal', value: (e) => e.occurred_at },
+    pemasok: { label: 'Pemasok', value: (e) => e.supplier_name },
+    jenis: { label: 'Jenis barang', value: (e) => e.lines },
+    oleh: { label: 'Oleh', value: (e) => e.by },
+};
+
 /**
  * Inventaris, tab Stok Masuk (Tahap 5E-2): daftar penerimaan barang dari
  * pemasok. Hanya admin (rute dijaga role:admin). Sejak Tahap 11B datanya dari
- * `GET /api/v1/penerimaan`.
+ * `GET /api/v1/penerimaan`. Tahap B6: tampilan HD-2D.
  */
 export default function PenerimaanIndex() {
     const page = usePage();
@@ -40,113 +51,120 @@ export default function PenerimaanIndex() {
     } = useApi<Paginated<Entry>>(ApiStockReceiptController.index.url(), {
         page: pageQuery(page.url).page,
     });
+    const sort = useTableSort(entries?.data ?? [], COLUMNS);
 
     return (
         <>
             <Head title="Penerimaan barang" />
 
-            <div className="space-y-4 p-4">
-                <InventoryHeader active="masuk" />
+            <HdInventoryHeader active="masuk" />
 
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                    <p className="max-w-prose text-sm text-px-bayangan">
-                        Barang masuk dari pemasok. Stok tiap barang ada di kartu
-                        stoknya.
-                    </p>
-                    <Link
-                        href={StockReceiptController.create()}
-                        className={PRIMARY_BUTTON}
-                    >
-                        <PixelGlyph rows={GLYPHS.tambah} />
-                        Catat penerimaan
-                    </Link>
-                </div>
+            <div className="hd-alat">
+                <p className="hd-pengantar">
+                    Barang masuk dari pemasok. Stok tiap barang ada di kartu
+                    stoknya.
+                </p>
+                <Link
+                    href={StockReceiptController.create()}
+                    className="hd-tombol hd-tombol--primer"
+                >
+                    <PixelGlyph rows={GLYPHS.tambah} />
+                    Catat penerimaan
+                </Link>
+            </div>
 
-                {error && <ApiErrorPanel error={error} onRetry={reload} />}
-                {!entries && loading && (
-                    <ApiLoading label="Memuat barang masuk" />
-                )}
+            {error && <HdApiError error={error} onRetry={reload} />}
+            {!entries && loading && (
+                <HdApiLoading label="Memuat barang masuk" />
+            )}
 
-                {entries && (
-                    <PixelTable>
-                        <thead className={THEAD}>
+            {entries && (
+                <HdTable
+                    caption="Barang masuk"
+                    note={entries.data.length > 1 ? PAGE_SORT_NOTE : undefined}
+                    sortMessage={sort.message}
+                    busy={loading}
+                >
+                    <thead>
+                        <tr>
+                            <HdTh col="nomor" sort={sort}>
+                                Nomor
+                            </HdTh>
+                            <HdTh col="tanggal" sort={sort}>
+                                Tanggal
+                            </HdTh>
+                            <HdTh col="pemasok" sort={sort}>
+                                Pemasok
+                            </HdTh>
+                            <HdTh col="jenis" sort={sort} align="kanan">
+                                Jenis barang
+                            </HdTh>
+                            <HdTh>Catatan</HdTh>
+                            <HdTh col="oleh" sort={sort}>
+                                Oleh
+                            </HdTh>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {entries.data.length === 0 && (
                             <tr>
-                                <th className="p-3">Nomor</th>
-                                <th className="p-3">Tanggal</th>
-                                <th className="p-3">Pemasok</th>
-                                <th className="p-3 text-right">Jenis barang</th>
-                                <th className="p-3">Catatan</th>
-                                <th className="p-3">Oleh</th>
+                                <td colSpan={6} className="hd-tabel__kosong">
+                                    Belum ada penerimaan. Catat barang masuk
+                                    pertama.
+                                </td>
                             </tr>
-                        </thead>
-                        <tbody className={TBODY}>
-                            {entries.data.length === 0 && (
-                                <tr>
-                                    <td
-                                        colSpan={6}
-                                        className="p-8 text-center text-px-bayangan"
+                        )}
+                        {sort.rows.map((e) => (
+                            <tr key={e.id}>
+                                <td className="font-mono font-semibold">
+                                    <Link
+                                        href={StockReceiptController.show(e.id)}
+                                        className="hd-tautan"
                                     >
-                                        Belum ada penerimaan. Catat barang masuk
-                                        pertama.
-                                    </td>
-                                </tr>
-                            )}
-                            {entries.data.map((e) => (
-                                <tr key={e.id} className={ROW}>
-                                    <td className="p-3 font-mono font-semibold">
-                                        <Link
-                                            href={StockReceiptController.show(
-                                                e.id,
-                                            )}
-                                            className="underline decoration-2 underline-offset-2 hover:text-px-bayangan"
-                                        >
-                                            {e.number}
-                                        </Link>
-                                    </td>
-                                    <td className="p-3 whitespace-nowrap">
-                                        {formatWaktu(e.occurred_at)}
-                                    </td>
-                                    <td className="p-3">
-                                        {e.supplier_name ?? '-'}
-                                        {e.from_master && (
-                                            <span className="ml-2 align-middle">
-                                                <Badge tone="biru">
-                                                    Terdaftar
-                                                </Badge>
-                                            </span>
-                                        )}
-                                    </td>
-                                    <td className="p-3 text-right font-pixel">
-                                        {e.lines}
-                                    </td>
-                                    <td className="p-3">{e.note ?? '-'}</td>
-                                    <td className="p-3">{e.by ?? '-'}</td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </PixelTable>
-                )}
+                                        {e.number}
+                                    </Link>
+                                </td>
+                                <td className="whitespace-nowrap">
+                                    {formatWaktu(e.occurred_at)}
+                                </td>
+                                <td>
+                                    {e.supplier_name ?? '-'}
+                                    {e.from_master && (
+                                        <span className="ml-2 align-middle">
+                                            <HdBadge tone="biru">
+                                                Terdaftar
+                                            </HdBadge>
+                                        </span>
+                                    )}
+                                </td>
+                                <td className="hd-tabel__kanan hd-tabel__angka font-semibold">
+                                    {e.lines}
+                                </td>
+                                <td>{e.note ?? '-'}</td>
+                                <td>{e.by ?? '-'}</td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </HdTable>
+            )}
 
-                <div className="flex items-end justify-between gap-4">
-                    {entries ? (
-                        <Pagination
-                            links={toPageLinks(entries.links, page.url)}
-                            from={entries.from}
-                            to={entries.to}
-                            total={entries.total}
-                        />
-                    ) : (
-                        <span />
-                    )}
-                    <GuardCorner post="inventaris" />
-                </div>
+            <div className="flex items-end justify-between gap-4">
+                {entries ? (
+                    <HdPagination
+                        links={toPageLinks(entries.links, page.url)}
+                        from={entries.from}
+                        to={entries.to}
+                        total={entries.total}
+                    />
+                ) : (
+                    <span />
+                )}
+                <HdGuardCorner post="inventaris" />
             </div>
         </>
     );
 }
 
-PenerimaanIndex.layout = {
-    breadcrumbs: [
-        { title: 'Barang masuk', href: StockReceiptController.index() },
-    ],
-};
+PenerimaanIndex.layout = hdPageLayout([
+    { title: 'Barang masuk', href: StockReceiptController.index() },
+]);

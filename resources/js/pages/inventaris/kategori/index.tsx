@@ -2,20 +2,21 @@ import { Head } from '@inertiajs/react';
 import { useState } from 'react';
 import ApiCategoryController from '@/actions/App/Http/Controllers/Api/Inventory/CategoryController';
 import CategoryController from '@/actions/App/Http/Controllers/Inventory/CategoryController';
-import { ApiErrorPanel, ApiLoading } from '@/components/api-status';
-import InputError from '@/components/input-error';
-import PixelPanel from '@/components/pixel/pixel-panel';
-import { PRIMARY_BUTTON } from '@/components/pixel/styles';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import HdButton from '@/components/hd2d/button';
+import { HdApiError, HdApiLoading } from '@/components/hd2d/halaman/api-status';
+import { HdFormErrors } from '@/components/hd2d/halaman/form';
+import HdInput from '@/components/hd2d/input';
+import HdPanel from '@/components/hd2d/panel';
 import { useApi } from '@/hooks/use-api';
 import { useApiForm } from '@/hooks/use-api-form';
+import { hdPageLayout } from '@/layouts/hd2d/page-layout';
 
 type Category = { id: number; name: string; products_count: number };
 
 /**
  * Kategori produk (admin). Sejak Tahap 11B daftar dari `GET /api/v1/kategori`
  * dan tambah, ubah, hapus lewat REST API; daftar dimuat ulang setelah berhasil.
+ * Tahap B6: tampilan HD-2D; galat diumumkan lewat ringkasan `role="alert"`.
  */
 export default function KategoriIndex() {
     const { data, error, loading, reload } = useApi<{ data: Category[] }>(
@@ -31,14 +32,14 @@ export default function KategoriIndex() {
         <>
             <Head title="Kategori" />
 
-            <div className="max-w-2xl p-4">
-                <PixelPanel
-                    className="pixel-form"
-                    title="Kategori"
-                    description="Pengelompokan produk. Kategori yang masih dipakai produk tidak bisa dihapus."
-                >
+            <HdPanel
+                className="max-w-2xl"
+                title="Kategori"
+                description="Pengelompokan produk. Kategori yang masih dipakai produk tidak bisa dihapus."
+            >
+                <div className="hd-formulir">
                     <form
-                        className="flex items-start gap-3"
+                        className="flex flex-wrap items-start gap-3"
                         onSubmit={(e) => {
                             e.preventDefault();
                             void create.submit(
@@ -53,45 +54,48 @@ export default function KategoriIndex() {
                             );
                         }}
                     >
-                        <div className="grid flex-1 gap-2">
-                            <Input
-                                placeholder="Nama kategori baru"
-                                aria-label="Nama kategori baru"
-                                value={create.data.name}
-                                onChange={(e) =>
-                                    create.setData('name', e.target.value)
-                                }
-                            />
-                            <InputError message={create.errors.name} />
-                        </div>
-                        <button
-                            className={PRIMARY_BUTTON}
-                            disabled={create.processing}
-                        >
+                        <HdInput
+                            label="Nama kategori baru"
+                            hideLabel
+                            className="min-w-0 flex-1 basis-56"
+                            placeholder="Nama kategori baru"
+                            value={create.data.name}
+                            error={create.errors.name}
+                            onChange={(e) =>
+                                create.setData('name', e.target.value)
+                            }
+                        />
+                        <HdButton submit disabled={create.processing}>
                             Tambah
-                        </button>
+                        </HdButton>
                     </form>
 
-                    {error && <ApiErrorPanel error={error} onRetry={reload} />}
-                    {/* Galat hapus (mis. kategori masih dipakai produk). */}
-                    <InputError message={remove.errors.name} />
-                    {!data && loading && <ApiLoading label="Memuat kategori" />}
+                    {/* Galat tambah, ubah, dan hapus (mis. kategori masih dipakai produk). */}
+                    <HdFormErrors
+                        errors={{
+                            tambah: create.errors.name,
+                            ubah: edit.errors.name,
+                            hapus: remove.errors.name,
+                        }}
+                    />
+
+                    {error && <HdApiError error={error} onRetry={reload} />}
+                    {!data && loading && (
+                        <HdApiLoading label="Memuat kategori" />
+                    )}
 
                     {data && (
-                        <ul className="border-2 border-px-tinta bg-px-krem">
+                        <ul className="hd-kelola" aria-label="Daftar kategori">
                             {categories.length === 0 && (
-                                <li className="p-4 text-center text-sm text-px-bayangan">
+                                <li className="hd-kelola__kosong">
                                     Belum ada kategori.
                                 </li>
                             )}
                             {categories.map((c) => (
-                                <li
-                                    key={c.id}
-                                    className="flex items-start gap-3 border-t-2 border-dashed border-px-lantai p-3 first:border-t-0"
-                                >
+                                <li key={c.id}>
                                     {editingId === c.id ? (
                                         <form
-                                            className="flex flex-1 items-start gap-3"
+                                            className="flex flex-1 flex-wrap items-start gap-2"
                                             onSubmit={(e) => {
                                                 e.preventDefault();
                                                 void edit.submit(
@@ -108,49 +112,49 @@ export default function KategoriIndex() {
                                                 );
                                             }}
                                         >
-                                            <div className="grid flex-1 gap-2">
-                                                <Input
-                                                    aria-label="Nama kategori"
-                                                    value={edit.data.name}
-                                                    onChange={(e) =>
-                                                        edit.setData(
-                                                            'name',
-                                                            e.target.value,
-                                                        )
-                                                    }
-                                                />
-                                                <InputError
-                                                    message={edit.errors.name}
-                                                />
-                                            </div>
-                                            <Button
-                                                size="sm"
+                                            <HdInput
+                                                label={`Nama kategori ${c.name}`}
+                                                hideLabel
+                                                autoFocus
+                                                className="min-w-0 flex-1 basis-48"
+                                                value={edit.data.name}
+                                                error={edit.errors.name}
+                                                onChange={(e) =>
+                                                    edit.setData(
+                                                        'name',
+                                                        e.target.value,
+                                                    )
+                                                }
+                                            />
+                                            <HdButton
+                                                submit
+                                                size="kecil"
                                                 disabled={edit.processing}
                                             >
                                                 Simpan
-                                            </Button>
-                                            <Button
-                                                type="button"
-                                                size="sm"
-                                                variant="ghost"
+                                            </HdButton>
+                                            <HdButton
+                                                variant="sekunder"
+                                                size="kecil"
                                                 onClick={() =>
                                                     setEditingId(null)
                                                 }
                                             >
                                                 Batal
-                                            </Button>
+                                            </HdButton>
                                         </form>
                                     ) : (
                                         <>
-                                            <span className="flex-1 py-1 text-sm font-semibold text-px-tinta">
+                                            <span className="hd-kelola__nama">
                                                 {c.name}
-                                                <span className="ml-2 font-normal text-px-bayangan">
+                                                <span className="hd-tabel__redup ml-2 font-normal">
                                                     ({c.products_count} produk)
                                                 </span>
                                             </span>
-                                            <Button
-                                                size="sm"
-                                                variant="ghost"
+                                            <HdButton
+                                                variant="sekunder"
+                                                size="kecil"
+                                                aria-label={`Ubah ${c.name}`}
                                                 onClick={() => {
                                                     edit.clearErrors();
                                                     edit.setData(
@@ -161,10 +165,11 @@ export default function KategoriIndex() {
                                                 }}
                                             >
                                                 Ubah
-                                            </Button>
-                                            <Button
-                                                size="sm"
-                                                variant="ghost"
+                                            </HdButton>
+                                            <HdButton
+                                                variant="sekunder"
+                                                size="kecil"
+                                                aria-label={`Hapus ${c.name}`}
                                                 disabled={
                                                     c.products_count > 0 ||
                                                     remove.processing
@@ -189,19 +194,19 @@ export default function KategoriIndex() {
                                                 }}
                                             >
                                                 Hapus
-                                            </Button>
+                                            </HdButton>
                                         </>
                                     )}
                                 </li>
                             ))}
                         </ul>
                     )}
-                </PixelPanel>
-            </div>
+                </div>
+            </HdPanel>
         </>
     );
 }
 
-KategoriIndex.layout = {
-    breadcrumbs: [{ title: 'Kategori', href: CategoryController.index() }],
-};
+KategoriIndex.layout = hdPageLayout([
+    { title: 'Kategori', href: CategoryController.index() },
+]);

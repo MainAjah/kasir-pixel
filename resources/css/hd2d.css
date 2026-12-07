@@ -249,9 +249,12 @@
         );
     }
 
+    /* Tahap B6: teks #8a8273 (4,03:1) dinaikkan ke #a39a86 (±5,5:1) agar
+       tombol nonaktif tetap terbaca; tetap beda dari tombol aktif lewat
+       latar abu, garis redup, dan kursor. */
     .hd-tombol:disabled {
         cursor: not-allowed;
-        color: #8a8273;
+        color: #a39a86;
         background: #24242f;
         border-color: #4a4636;
         box-shadow: none;

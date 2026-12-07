@@ -1,17 +1,16 @@
 import { Head, Link, router } from '@inertiajs/react';
 import InventoryOptionsController from '@/actions/App/Http/Controllers/Api/Inventory/InventoryOptionsController';
 import ApiStockReceiptController from '@/actions/App/Http/Controllers/Api/Inventory/StockReceiptController';
-import { ApiErrorPanel, ApiLoading } from '@/components/api-status';
-import PixelPanel from '@/components/pixel/pixel-panel';
-import { PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/pixel/styles';
 import StockReceiptController from '@/actions/App/Http/Controllers/Inventory/StockReceiptController';
-import InputError from '@/components/input-error';
-import NativeSelect from '@/components/native-select';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import HdButton from '@/components/hd2d/button';
+import { HdApiError, HdApiLoading } from '@/components/hd2d/halaman/api-status';
+import { HdFormErrors, HdSelect } from '@/components/hd2d/halaman/form';
+import HdTable, { HdTh } from '@/components/hd2d/halaman/table';
+import HdInput from '@/components/hd2d/input';
+import HdPanel from '@/components/hd2d/panel';
 import { useApi } from '@/hooks/use-api';
 import { useApiForm } from '@/hooks/use-api-form';
+import { hdPageLayout } from '@/layouts/hd2d/page-layout';
 import type { ProductOption } from '@/types';
 
 type Line = {
@@ -33,6 +32,7 @@ type SupplierOption = { id: number; name: string };
 /**
  * Catat barang masuk. Sejak Tahap 11B produk dan supplier aktif dari
  * `GET /api/v1/inventaris/opsi`, simpan lewat `POST /api/v1/penerimaan`.
+ * Tahap B6: tampilan HD-2D; isian tiap baris kini berlabel nomor barisnya.
  */
 export default function PenerimaanCreate() {
     const { data, error, reload } = useApi<{
@@ -41,14 +41,14 @@ export default function PenerimaanCreate() {
 
     if (!data) {
         return (
-            <div className="max-w-4xl p-4">
+            <>
                 <Head title="Catat penerimaan barang" />
                 {error ? (
-                    <ApiErrorPanel error={error} onRetry={reload} />
+                    <HdApiError error={error} onRetry={reload} />
                 ) : (
-                    <ApiLoading label="Memuat pilihan barang" />
+                    <HdApiLoading label="Memuat pilihan barang" />
                 )}
-            </div>
+            </>
         );
     }
 
@@ -119,156 +119,152 @@ function PenerimaanForm({
         <>
             <Head title="Catat penerimaan barang" />
 
-            <form onSubmit={submit} className="pixel-form max-w-4xl p-4">
-                <PixelPanel
-                    title="Catat penerimaan barang"
-                    description="Jumlah diisi dalam satuan yang dipilih (misalnya 2 dus); sistem mengubahnya ke satuan dasar."
-                >
-                    <div className="grid gap-4 sm:grid-cols-2">
-                        <div className="grid gap-2">
-                            <Label htmlFor="supplier_id">
-                                Supplier (opsional)
-                            </Label>
-                            <NativeSelect
-                                id="supplier_id"
-                                value={form.data.supplier_id}
-                                onChange={(e) =>
-                                    form.setData('supplier_id', e.target.value)
-                                }
-                            >
-                                <option value="">
-                                    Tanpa supplier terdaftar
+            <HdPanel
+                className="max-w-4xl"
+                title="Catat penerimaan barang"
+                description="Jumlah diisi dalam satuan yang dipilih (misalnya 2 dus); sistem mengubahnya ke satuan dasar."
+            >
+                <form onSubmit={submit} className="hd-formulir">
+                    <div className="hd-formulir__baris">
+                        <HdSelect
+                            id="supplier_id"
+                            label="Supplier (opsional)"
+                            value={form.data.supplier_id}
+                            error={form.errors.supplier_id}
+                            onChange={(e) =>
+                                form.setData('supplier_id', e.target.value)
+                            }
+                        >
+                            <option value="">Tanpa supplier terdaftar</option>
+                            {suppliers.map((s) => (
+                                <option key={s.id} value={String(s.id)}>
+                                    {s.name}
                                 </option>
-                                {suppliers.map((s) => (
-                                    <option key={s.id} value={String(s.id)}>
-                                        {s.name}
-                                    </option>
-                                ))}
-                            </NativeSelect>
-                            <InputError message={form.errors.supplier_id} />
-                        </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="supplier">
-                                atau tulis nama pemasok
-                            </Label>
-                            <Input
-                                id="supplier"
-                                value={form.data.supplier_name}
-                                disabled={form.data.supplier_id !== ''}
-                                placeholder={
-                                    form.data.supplier_id !== ''
-                                        ? 'Memakai supplier yang dipilih'
-                                        : 'Misalnya: Toko Pak Budi'
-                                }
-                                onChange={(e) =>
-                                    form.setData(
-                                        'supplier_name',
-                                        e.target.value,
-                                    )
-                                }
-                            />
-                            <InputError message={form.errors.supplier_name} />
-                        </div>
+                            ))}
+                        </HdSelect>
+                        <HdInput
+                            id="supplier"
+                            label="atau tulis nama pemasok"
+                            value={form.data.supplier_name}
+                            disabled={form.data.supplier_id !== ''}
+                            placeholder={
+                                form.data.supplier_id !== ''
+                                    ? 'Memakai supplier yang dipilih'
+                                    : 'Misalnya: Toko Pak Budi'
+                            }
+                            error={form.errors.supplier_name}
+                            onChange={(e) =>
+                                form.setData('supplier_name', e.target.value)
+                            }
+                        />
                     </div>
 
-                    <div className="grid gap-4 sm:grid-cols-2">
-                        <div className="grid gap-2">
-                            <Label htmlFor="occurred_at">Tanggal terima</Label>
-                            <Input
-                                id="occurred_at"
-                                type="datetime-local"
-                                value={form.data.occurred_at}
-                                onChange={(e) =>
-                                    form.setData('occurred_at', e.target.value)
-                                }
-                            />
-                            <InputError message={form.errors.occurred_at} />
-                        </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="note">Catatan</Label>
-                            <Input
-                                id="note"
-                                value={form.data.note}
-                                onChange={(e) =>
-                                    form.setData('note', e.target.value)
-                                }
-                            />
-                            <InputError message={form.errors.note} />
-                        </div>
+                    <div className="hd-formulir__baris">
+                        <HdInput
+                            id="occurred_at"
+                            label="Tanggal terima"
+                            type="datetime-local"
+                            value={form.data.occurred_at}
+                            error={form.errors.occurred_at}
+                            onChange={(e) =>
+                                form.setData('occurred_at', e.target.value)
+                            }
+                        />
+                        <HdInput
+                            id="note"
+                            label="Catatan"
+                            value={form.data.note}
+                            error={form.errors.note}
+                            onChange={(e) =>
+                                form.setData('note', e.target.value)
+                            }
+                        />
                     </div>
 
-                    <section className="space-y-3">
-                        <InputError message={form.errors.lines} />
+                    <section
+                        className="hd-formulir__bagian"
+                        aria-labelledby="judul-baris"
+                    >
+                        <h3 id="judul-baris" className="hd-formulir__judul">
+                            Barang yang diterima
+                        </h3>
+                        {form.errors.lines && (
+                            <p className="hd-pesan hd-pesan--galat">
+                                {form.errors.lines}
+                            </p>
+                        )}
 
-                        <div className="overflow-x-auto">
-                            <table className="w-full min-w-[640px] text-sm">
-                                <thead className="text-left">
-                                    <tr>
-                                        <th className="p-2">Produk</th>
-                                        <th className="p-2">Satuan</th>
-                                        <th className="p-2">Jumlah</th>
-                                        <th className="p-2">
-                                            Harga beli total (Rp)
-                                        </th>
-                                        <th className="p-2" />
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {form.data.lines.map((l, i) => {
-                                        const product = products.find(
-                                            (p) =>
-                                                String(p.id) === l.product_id,
-                                        );
+                        <HdTable
+                            caption="Barang yang diterima"
+                            className="hd-tabel-isian"
+                        >
+                            <thead>
+                                <tr>
+                                    <HdTh>Produk</HdTh>
+                                    <HdTh>Satuan</HdTh>
+                                    <HdTh align="kanan">Jumlah</HdTh>
+                                    <HdTh align="kanan">
+                                        Harga beli total (Rp)
+                                    </HdTh>
+                                    <HdTh>
+                                        <span className="sr-only">Aksi</span>
+                                    </HdTh>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {form.data.lines.map((l, i) => {
+                                    const product = products.find(
+                                        (p) => String(p.id) === l.product_id,
+                                    );
+                                    const row = i + 1;
 
-                                        return (
-                                            <tr key={i} className="align-top">
-                                                <td className="p-2">
-                                                    <NativeSelect
-                                                        aria-label="Produk"
-                                                        value={l.product_id}
-                                                        onChange={(e) =>
-                                                            chooseProduct(
-                                                                i,
-                                                                e.target.value,
-                                                            )
-                                                        }
-                                                    >
-                                                        <option value="">
-                                                            Pilih produk
+                                    return (
+                                        <tr key={i}>
+                                            <td className="min-w-56">
+                                                <HdSelect
+                                                    label={`Produk baris ${row}`}
+                                                    hideLabel
+                                                    value={l.product_id}
+                                                    error={err(
+                                                        `lines.${i}.product_id`,
+                                                    )}
+                                                    onChange={(e) =>
+                                                        chooseProduct(
+                                                            i,
+                                                            e.target.value,
+                                                        )
+                                                    }
+                                                >
+                                                    <option value="">
+                                                        Pilih produk
+                                                    </option>
+                                                    {products.map((p) => (
+                                                        <option
+                                                            key={p.id}
+                                                            value={p.id}
+                                                        >
+                                                            {p.sku} · {p.name}
                                                         </option>
-                                                        {products.map((p) => (
-                                                            <option
-                                                                key={p.id}
-                                                                value={p.id}
-                                                            >
-                                                                {p.sku} ·{' '}
-                                                                {p.name}
-                                                            </option>
-                                                        ))}
-                                                    </NativeSelect>
-                                                    <InputError
-                                                        message={err(
-                                                            `lines.${i}.product_id`,
-                                                        )}
-                                                    />
-                                                </td>
-                                                <td className="p-2">
-                                                    <NativeSelect
-                                                        aria-label="Satuan"
-                                                        value={
-                                                            l.product_unit_id
-                                                        }
-                                                        onChange={(e) =>
-                                                            setLine(i, {
-                                                                product_unit_id:
-                                                                    e.target
-                                                                        .value,
-                                                            })
-                                                        }
-                                                    >
-                                                        {(
-                                                            product?.units ?? []
-                                                        ).map((u) => (
+                                                    ))}
+                                                </HdSelect>
+                                            </td>
+                                            <td className="min-w-36">
+                                                <HdSelect
+                                                    label={`Satuan baris ${row}`}
+                                                    hideLabel
+                                                    value={l.product_unit_id}
+                                                    error={err(
+                                                        `lines.${i}.product_unit_id`,
+                                                    )}
+                                                    onChange={(e) =>
+                                                        setLine(i, {
+                                                            product_unit_id:
+                                                                e.target.value,
+                                                        })
+                                                    }
+                                                >
+                                                    {(product?.units ?? []).map(
+                                                        (u) => (
                                                             <option
                                                                 key={u.id}
                                                                 value={u.id}
@@ -279,121 +275,113 @@ function PenerimaanForm({
                                                                     ? ` (isi ${u.conversion})`
                                                                     : ''}
                                                             </option>
-                                                        ))}
-                                                    </NativeSelect>
-                                                    <InputError
-                                                        message={err(
-                                                            `lines.${i}.product_unit_id`,
-                                                        )}
-                                                    />
-                                                </td>
-                                                <td className="p-2">
-                                                    <Input
-                                                        type="number"
-                                                        min={1}
-                                                        className="w-28"
-                                                        aria-label="Jumlah"
-                                                        value={l.qty}
-                                                        onChange={(e) =>
-                                                            setLine(i, {
-                                                                qty: e.target
-                                                                    .value,
-                                                            })
-                                                        }
-                                                    />
-                                                    <InputError
-                                                        message={err(
-                                                            `lines.${i}.qty`,
-                                                        )}
-                                                    />
-                                                </td>
-                                                <td className="p-2">
-                                                    <Input
-                                                        type="number"
-                                                        min={0}
-                                                        className="w-40"
-                                                        aria-label="Harga beli total"
-                                                        value={l.cost_total}
-                                                        onChange={(e) =>
-                                                            setLine(i, {
-                                                                cost_total:
-                                                                    e.target
-                                                                        .value,
-                                                            })
-                                                        }
-                                                    />
-                                                    <InputError
-                                                        message={err(
-                                                            `lines.${i}.cost_total`,
-                                                        )}
-                                                    />
-                                                </td>
-                                                <td className="p-2">
-                                                    <Button
-                                                        type="button"
-                                                        variant="ghost"
-                                                        size="sm"
-                                                        disabled={
-                                                            form.data.lines
-                                                                .length === 1
-                                                        }
-                                                        onClick={() =>
-                                                            form.setData(
-                                                                'lines',
-                                                                form.data.lines.filter(
-                                                                    (_, j) =>
-                                                                        j !== i,
-                                                                ),
-                                                            )
-                                                        }
-                                                    >
-                                                        Hapus
-                                                    </Button>
-                                                </td>
-                                            </tr>
-                                        );
-                                    })}
-                                </tbody>
-                            </table>
-                        </div>
+                                                        ),
+                                                    )}
+                                                </HdSelect>
+                                            </td>
+                                            <td>
+                                                <HdInput
+                                                    label={`Jumlah baris ${row}`}
+                                                    hideLabel
+                                                    type="number"
+                                                    min={1}
+                                                    numeric
+                                                    className="w-28"
+                                                    value={l.qty}
+                                                    error={err(
+                                                        `lines.${i}.qty`,
+                                                    )}
+                                                    onChange={(e) =>
+                                                        setLine(i, {
+                                                            qty: e.target.value,
+                                                        })
+                                                    }
+                                                />
+                                            </td>
+                                            <td>
+                                                <HdInput
+                                                    label={`Harga beli total baris ${row}`}
+                                                    hideLabel
+                                                    type="number"
+                                                    min={0}
+                                                    numeric
+                                                    leading="Rp"
+                                                    className="w-44"
+                                                    value={l.cost_total}
+                                                    error={err(
+                                                        `lines.${i}.cost_total`,
+                                                    )}
+                                                    onChange={(e) =>
+                                                        setLine(i, {
+                                                            cost_total:
+                                                                e.target.value,
+                                                        })
+                                                    }
+                                                />
+                                            </td>
+                                            <td>
+                                                <HdButton
+                                                    variant="sekunder"
+                                                    size="kecil"
+                                                    aria-label={`Hapus baris ${row}`}
+                                                    disabled={
+                                                        form.data.lines
+                                                            .length === 1
+                                                    }
+                                                    onClick={() =>
+                                                        form.setData(
+                                                            'lines',
+                                                            form.data.lines.filter(
+                                                                (_, j) =>
+                                                                    j !== i,
+                                                            ),
+                                                        )
+                                                    }
+                                                >
+                                                    Hapus
+                                                </HdButton>
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </HdTable>
 
-                        <button
-                            type="button"
-                            className={SECONDARY_BUTTON}
-                            onClick={() =>
-                                form.setData('lines', [
-                                    ...form.data.lines,
-                                    emptyLine(),
-                                ])
-                            }
-                        >
-                            Tambah baris
-                        </button>
+                        <div>
+                            <HdButton
+                                variant="sekunder"
+                                onClick={() =>
+                                    form.setData('lines', [
+                                        ...form.data.lines,
+                                        emptyLine(),
+                                    ])
+                                }
+                            >
+                                Tambah baris
+                            </HdButton>
+                        </div>
                     </section>
 
-                    <div className="flex items-center gap-3">
-                        <button
-                            className={PRIMARY_BUTTON}
-                            disabled={form.processing}
-                        >
+                    <HdFormErrors errors={form.errors} />
+
+                    <div className="hd-formulir__kaki">
+                        <HdButton submit disabled={form.processing}>
                             Simpan penerimaan
-                        </button>
+                        </HdButton>
                         <Link
                             href={StockReceiptController.index()}
-                            className={SECONDARY_BUTTON}
+                            className="hd-tombol hd-tombol--sekunder"
                         >
                             Batal
                         </Link>
                     </div>
-                </PixelPanel>
-            </form>
+                </form>
+            </HdPanel>
         </>
     );
 }
 
-PenerimaanCreate.layout = {
-    breadcrumbs: [
-        { title: 'Penerimaan barang', href: StockReceiptController.index() },
-        { title: 'Baru', href: StockReceiptController.create() },
-    ],
-};
+PenerimaanCreate.layout = hdPageLayout([
+    { title: 'Penerimaan barang', href: StockReceiptController.index() },
+    { title: 'Baru', href: StockReceiptController.create() },
+]);

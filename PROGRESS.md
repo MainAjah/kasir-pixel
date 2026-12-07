@@ -2,11 +2,10 @@
 
 ## Keadaan terakhir dan langkah berikutnya
 
-- **Terakhir:** B6, commit terpisah sesudah langkah 2: diorama lama, `/diorama-lab`, dan `/diorama-3d-lab` dihapus (117 berkas), di-commit dan di-push. Rinciannya di bagian "Tahap HD-2D B6" di bawah.
-  - Beranda HD-2D (langkah 2) tetap berfungsi tanpa kode itu.
-  - Tidak ada data uji baru. #9 tetap void; stok air mineral 57, biskuit kelapa 22.
+- **Terakhir:** B6 langkah 3 di-commit dan di-push: sepuluh halaman inventaris lain bertema HD-2D. Rinciannya di bagian "Tahap HD-2D B6" di bawah.
+  - Sebelumnya (commit terpisah): diorama lama dan kedua lab dihapus.
+  - Tidak ada data uji baru: form diuji dengan isian kosong yang ditolak server (422). #9 tetap void; stok air mineral 57, biskuit kelapa 22.
 - **Berikutnya** (dikerjakan berurutan tanpa jeda, satu commit per langkah, push tiap commit):
-  - **Langkah 3:** halaman inventaris lain.
   - **Langkah 4:** laporan, pengguna, dan hak akses.
   - **Langkah 5:** pengaturan.
   - **Langkah 6:** kasir 900×700, ukur akhir, dan laporan.
@@ -209,6 +208,48 @@ Dikerjakan sesudah Beranda baru berfungsi, sesuai keputusan pemilik. 117 berkas 
   - Pest 619 lulus (627 dikurangi 8 tes kedua lab).
   - tsc, lint, Pint, dan build bersih.
   - Build tidak lagi berisi chunk diorama.
+
+### Langkah 3: halaman inventaris lain
+
+Sepuluh halaman memakai kerangka HD-2D: formulir produk, kartu stok, stok keluar, barang masuk (daftar, detail, catat baru), penyesuaian stok, supplier (daftar dan formulir), dan kategori. Data, API, isian, aturan form, dan tujuan tautan sama dengan sebelumnya.
+
+**Komponen baru (`components/hd2d/halaman/form.tsx`)**
+
+- `HdSelect`: `<select>` bawaan browser di kolom HD-2D yang sama dengan `HdInput`. Label, petunjuk, dan galat terhubung lewat `htmlFor` dan `aria-describedby`.
+- `HdFormErrors`: ringkasan galat 422 di atas tombol Simpan.
+  - Wadahnya selalu ada dengan `role="alert"`, jadi galat diumumkan begitu server menolak isian.
+  - Tiap galat tetap tampil juga di bawah isiannya dan isiannya bertanda `aria-invalid`.
+
+**Perubahan tampilan yang perlu diketahui**
+
+- **Isian baris tabel kini berlabel.** Dulu isian nama, isi, harga, dan barcode di tabel satuan produk (serta jumlah dan harga di baris penerimaan) tidak punya label. Kini tiap isian punya label tersembunyi bernomor baris, mis. "Harga jual baris 2".
+- **Kartu stok sengaja tidak bisa diurutkan:** urutan waktu dibutuhkan untuk membaca kolom Saldo. Tabel daftar lain (stok keluar, barang masuk, supplier) bisa diurutkan per halaman.
+- **Pratinjau gambar barang:** tanpa gambar kini tampil peti kayu HD-2D (sama dengan kasir B4), dan teksnya "dipakai ikon peti kayu" (dulu "ikon kardus").
+- **Isian ubah kategori** langsung menerima fokus setelah tombol Ubah ditekan.
+- **Tombol nonaktif (`hd2d.css`, B1):** teks `#8a8273` (4,03:1) dinaikkan ke `#a39a86` (±5,5:1). Tetap terlihat nonaktif lewat latar abu, garis redup, dan kursor. Ikut berlaku di kasir dan login.
+- **Isian di halaman HD-2D mengikuti lebar wadahnya:** lebar bawaan `<input type="number">` sempat membuat isian keluar dari sel tabel dan menimpa kolom sebelahnya.
+
+**Dihapus:** `components/inventory/inventory-header.tsx` dan `components/inventory/product-thumb.tsx` (tidak ada pemakai lagi).
+
+**Masih dipakai halaman langkah 4, dihapus di sana:** `pixel/pixel-panel.tsx` (formulir pengguna) dan `pixel/guard-corner.tsx` (laporan).
+
+**Hasil ukur langkah 3** (Chrome headless, admin, seluruh tinggi halaman per layar)
+
+- **Kontras dari piksel nyata:**
+  - Diukur di 1366×768, 1920×1080, dan 390×844 untuk 12 alamat, ditambah keadaan galat lima form dan mode ubah kategori.
+  - 0 teks gagal; nilai terendah 5,5 (tombol nonaktif).
+  - Sebelum perbaikan, tombol nonaktif 4,03 (lihat di atas).
+- **Struktur:**
+  - Semua isian berlabel.
+  - Semua judul kolom `th scope="col"`.
+  - Tidak ada luapan mendatar di 390 px; tabel lebar bergulir di bingkainya.
+- **Galat:** kelima form mengirim isian kosong dan ditolak server 422 tanpa menulis data. Ringkasan `role="alert"` berisi pesannya, dan tiap isian salah menunjuk pesannya lewat `aria-describedby`.
+- **Fokus:** 40 tab berturut-turut di formulir produk, semuanya dengan cincin terlihat.
+- **Three.js:** tidak dimuat di kesepuluh halaman. Kanvas yang ada hanyalah kanvas 2D potret penjaga Inventaris.
+- **Peran:**
+  - Kasir: hanya `/produk` (200); sembilan alamat lain 403.
+  - Bendahara: semuanya 403, sama seperti sebelumnya.
+- **Tes:** Vitest 258, Pest 619, tsc, lint, dan build lulus. Tidak ada tes yang diubah.
 
 ---
 
