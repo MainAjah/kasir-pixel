@@ -26,6 +26,13 @@ import laporanImage from '../../../images/menu/laporan.png';
 
 export type Role = 'admin' | 'kasir' | 'bendahara';
 
+/** Nama peran di layar (dipindah dari admin/pixel-table.tsx di Tahap B6). */
+export const ROLE_LABELS: Record<string, string> = {
+    admin: 'Admin',
+    kasir: 'Kasir',
+    bendahara: 'Bendahara',
+};
+
 export type MenuLink = {
     title: string;
     /** Keterangan singkat di bawah judul halaman pada header. */

@@ -61,8 +61,5 @@ export function ActiveBadge({ active }: { active: boolean }) {
     );
 }
 
-export const ROLE_LABELS: Record<string, string> = {
-    admin: 'Admin',
-    kasir: 'Kasir',
-    bendahara: 'Bendahara',
-};
+// Tahap B6: dipindah ke menu.ts agar menu HD-2D tidak bergantung pada berkas ini.
+export { ROLE_LABELS } from '@/components/layout/menu';

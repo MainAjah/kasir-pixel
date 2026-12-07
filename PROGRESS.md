@@ -2,12 +2,17 @@
 
 ## Keadaan terakhir dan langkah berikutnya
 
-- **Terakhir:** B5 bagian 2 (struk perkamen) di-commit dan di-push, menyusul bagian 1. Tahap B5 selesai. Rinciannya di bagian "Tahap HD-2D B5" di bawah.
-  - Struk di layar tampil sebagai gulungan perkamen (`HdScroll`) di panel kasir, modal "Lihat struk", dan halaman struk dari Riwayat.
-  - Cetak memakai lembar gaya terpisah `struk-cetak.css`; hasil cetak sama persis dengan sebelumnya.
-  - Tidak ada penjualan uji baru. #9 tetap void; stok air mineral 57, biskuit kelapa 22.
-- **Berikutnya:** menunggu tugas berikutnya dari pemilik. Butir terbuka B5: `@page size` cetak 80 mm, dan halaman struk/Riwayat yang belum HD-2D.
-- Bagian ini diperbarui setelah tiap commit kecil (lihat aturan di bawah).
+- **Terakhir:** B6 langkah 1 di-commit dan di-push: kerangka halaman HD-2D (menu samping, header), komponen halaman (tabel urut, lencana, kartu angka, halaman-nav, status API), dan halaman Produk sebagai contoh. Rinciannya di bagian "Tahap HD-2D B6" di bawah.
+  - Tidak ada data uji baru. #9 tetap void; stok air mineral 57, biskuit kelapa 22.
+- **Berikutnya:** BERHENTI, menunggu pemilik menilai gaya halaman Produk. Setelah disetujui, langkah 2 sampai 6 dikerjakan berurutan tanpa jeda:
+  - **Langkah 2:** Beranda HD-2D di rute yang sama.
+  - **Commit terpisah:** hapus diorama lama, `/diorama-lab`, dan `/diorama-3d-lab`.
+  - **Langkah 3:** halaman inventaris lain.
+  - **Langkah 4:** laporan, pengguna, dan hak akses.
+  - **Langkah 5:** pengaturan.
+  - **Langkah 6:** kasir 900×700, ukur akhir, dan laporan.
+  - Satu commit per langkah, push tiap commit.
+- Bagian ini diperbarui setelah tiap commit (lihat aturan di bawah).
 
 ## Aturan pemilik untuk B4 dan sesudahnya (2 Des 2026)
 
@@ -17,6 +22,92 @@
   - Efek adegan hanya hiasan tambahan.
 - **Setelah tiap commit kecil (B4a sampai B4e)**, catat keadaan terakhir dan langkah berikutnya di bagian atas berkas ini, agar sesi bisa dilanjutkan bila percakapan dipadatkan.
 - **Pesan batas percobaan login tetap halaman 429.** Jangan diubah ke dialog penjaga toko.
+
+---
+
+## Tahap HD-2D B6: halaman lain bertema HD-2D (7 Des 2026, berjalan)
+
+Hanya tampilan. Logika bisnis, Action, database, API, rute, nama field, dan hak akses tidak berubah. Pengurutan tabel di browser disetujui pemilik karena API tetap.
+
+**Keputusan pemilik**
+
+- **Pembagian kelompok disetujui:**
+  - kelompok A dikerjakan di B6;
+  - kelompok B (anggota, simpanan, pinjaman, SHU) tetap tampilan lama sampai B6b.
+- **Konsep lama dihapus total dari kelompok A.**
+  - Komponen yang diganti dihapus setelah cari impor dan tes.
+  - Yang masih dipakai kelompok B dicatat "dihapus di B6b".
+- **Beranda diorama diganti dasbor HD-2D di rute yang sama.** Lab `/diorama-lab` dan `/diorama-3d-lab` dihapus di commit terpisah sesudah Beranda baru berfungsi. `hd2d-lab` dan `hd2d-scene-lab` tetap.
+- **Satu commit per langkah, push tiap commit, tanpa Co-Authored-By.** Berhenti setelah langkah 1 untuk penilaian gaya.
+
+### Langkah 1: kerangka, komponen halaman, contoh Produk
+
+**Kerangka (`layouts/hd2d/page-layout.tsx`)**
+
+- Halaman memilihnya sendiri lewat `Page.layout = hdPageLayout([...])`. Halaman yang belum diubah tetap memakai kerangka lama, jadi tidak ada halaman setengah lama setengah baru.
+- **Latar:** gambar senja yang sama dengan latar cadangan kasir (`konsep-senja.png`).
+  - Diburamkan 14 px, kecerahan 0,5, lalu ditutup lapisan `rgb(8 9 20 / 0.6)` dan vinyet.
+  - Tanpa adegan 3D: halaman tabel tidak memuat Three.js. Tes memeriksa impor layout, dan bundel diperiksa lewat manifest.
+- **CSS:** `hd2d.css` dan `hd2d-halaman.css` diimpor dari layout, jadi masuk chunk halaman (Produk: 15 KB CSS), bukan chunk utama.
+- **Menu samping (`hd2d/halaman/sidebar.tsx`):**
+  - Komponen Sidebar shadcn yang sama: Ctrl+B menciutkan, di HP jadi laci.
+  - Panel gelap bergaris emas, judul grup Cinzel, dan berlian emas untuk grup aktif.
+  - Susunan dan hak per peran tetap dari `menu.ts`.
+  - Grup Anggota dan Admin memakai ikon garis lucide karena tidak ada gambar pemilik untuk keduanya.
+  - Di HP, laci ada di portal `<body>`, jadi hurufnya diatur lewat `body:has(.hd-halaman) [data-mobile]`.
+- **Header (`hd2d/halaman/header.tsx`):**
+  - Tombol menu (`aria-expanded`), judul Cinzel emas, keterangan dari menu, serta tanggal dan jam.
+  - Isinya sama dengan header lama.
+- **Tautan "Lewati ke isi halaman"** adalah elemen pertama yang menerima fokus.
+
+**Komponen halaman (`components/hd2d/halaman/`)**
+
+- **Tabel padat (`table.tsx`, `table-logic.ts`):**
+  - Judul kolom Cinzel emas `th scope="col"`, isi Spectral, baris 42 px, angka tabular.
+  - Bisa diurutkan dengan tombol di judul kolom: naik, turun, lalu urutan asal.
+  - `aria-sort` hanya ada pada kolom yang sedang mengurutkan, dan perubahan urutan diumumkan lewat `role="status"`.
+  - Teks dibandingkan dengan `Intl.Collator('id')` (angka di dalam teks dibandingkan sebagai angka). Nilai kosong selalu di akhir, dan urutan stabil.
+  - API berhalaman (20 baris), jadi urutan berlaku untuk baris di halaman itu dan catatan di bawah tabel menyebutnya.
+  - Wadah gulir mendatar hanya bisa difokus (dan diberi `role="region"`) bila memang bergulir.
+- **Komponen lain:**
+  - Lencana (`badge.tsx`): latar pekat dan tinggi 24 px. Teks lencana selalu menyebut status, jadi warna tidak berdiri sendiri.
+  - Kartu angka (`stat.tsx`), halaman-nav (`pagination.tsx`), dan status API (`api-status.tsx`; galat lewat `role="alert"`).
+  - Kotak centang (`checkbox.tsx`), gambar barang (`product-thumb.tsx`), potret penjaga (`guard-corner.tsx`), dan kepala inventaris (`inventory-header.tsx`).
+- **Dipindah tanpa mengubah isi:**
+  - Pembantu ikon barang dari `kasir-logic.ts` ke `hd2d/product-icon.ts`; `kasir-logic` mengekspor ulang.
+  - `ROLE_LABELS` dari `admin/pixel-table.tsx` ke `layout/menu.ts`; `pixel-table` mengekspor ulang.
+
+**Contoh: Produk (`pages/inventaris/produk/index.tsx`)**
+
+- Data, pencarian, filter "Hanya stok menipis", halaman, dan tautan sama dengan sebelumnya.
+- Enam kolom bisa diurutkan. Status diurutkan habis, menipis, lalu aman.
+- Admin melihat tab Stok Masuk dan Stok Keluar, tombol Tambah Produk, serta kolom Aksi. Kasir tidak melihat semua itu.
+
+**Hasil ukur langkah 1**
+
+- **Kontras dari piksel nyata:**
+  - Chrome headless terisolasi; teks dibuat transparan, layar difoto, lalu dicari piksel latar terburuk di tiap kotak teks yang terlihat.
+  - Diukur di 1366×768, 1920×1080, dan 390×844, untuk admin dan kasir, ditambah laci HP, menu diciutkan, dan menu pengguna terbuka.
+  - 0 teks gagal. Nilai terendah 5,96 (lencana); angka besar kartu 6,62; isi tabel ≥ 8,17.
+  - Sebelum perbaikan ada dua masalah:
+    - Lencana 22 px membuat kotak teks menyentuh garis tepinya (2,2). Tingginya dinaikkan ke 24 px.
+    - Di 390 px isi halaman lebih lebar dari layar dan terpotong. Kolom grid isi sekarang `minmax(0, 1fr)`, jadi tabel bergulir di bingkainya.
+- **Peran:**
+  - Admin: 6 grup menu.
+  - Kasir: Beranda, Kasir, dan Inventaris > Produk, tanpa Aksi dan tab admin.
+  - Bendahara: `/produk` ditolak server (403), sama seperti sebelumnya.
+- **Fokus:**
+  - 30 tab berturut-turut, semuanya dengan cincin emas 2 px.
+  - Kolom cari memakai cincin `.hd-kolom:focus-within` dari B1.
+  - Label kolom cari dan kotak centang terhubung.
+- **Gerak dikurangi:** tidak ada animasi yang berjalan.
+- **Bundel dibanding HEAD c38b957:**
+  - JS awal (`app.tsx` beserta impornya) 605.063 → 607.686 byte.
+  - `app.css` 110.751 → 110.804 byte.
+- **Tes:**
+  - Vitest 534 lulus (termasuk 14 tes baru di `halaman.test.ts`: urutan, token CSS, tanpa Three.js, kontras).
+  - Pest 627 lulus, beserta tsc, lint, dan Pint.
+  - Tidak ada tes lama yang diubah.
 
 ---
 
