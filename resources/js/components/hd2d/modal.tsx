@@ -14,6 +14,8 @@ type Props = {
     children?: ReactNode;
     /** Tombol di kaki modal, rata kanan. */
     footer?: ReactNode;
+    /** Pemilih elemen yang difokus saat dibuka (bawaan: elemen pertama yang bisa difokus). */
+    initialFocus?: string;
     className?: string;
 };
 
@@ -29,6 +31,7 @@ export default function HdModal({
     description,
     children,
     footer,
+    initialFocus,
     className,
 }: Props) {
     // Modal dibuka dari state (tanpa Dialog.Trigger), jadi Radix tidak tahu
@@ -45,11 +48,22 @@ export default function HdModal({
                         className,
                     )}
                     {...(description ? {} : { 'aria-describedby': undefined })}
-                    onOpenAutoFocus={() => {
+                    onOpenAutoFocus={(event) => {
                         returnFocus.current =
                             document.activeElement instanceof HTMLElement
                                 ? document.activeElement
                                 : null;
+
+                        const target = initialFocus
+                            ? (
+                                  event.currentTarget as HTMLElement
+                              ).querySelector<HTMLElement>(initialFocus)
+                            : null;
+
+                        if (target) {
+                            event.preventDefault();
+                            target.focus();
+                        }
                     }}
                     onCloseAutoFocus={(event) => {
                         if (returnFocus.current?.isConnected) {

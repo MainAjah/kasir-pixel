@@ -3,6 +3,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import HdPageHeader from '@/components/hd2d/halaman/header';
 import HdSidebar from '@/components/hd2d/halaman/sidebar';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
+import { cn } from '@/lib/utils';
 import type { BreadcrumbItem } from '@/types';
 import '../../../css/hd2d.css';
 import '../../../css/hd2d-halaman.css';
@@ -11,17 +12,26 @@ import '../../../css/hd2d-halaman.css';
 const LATAR = '/assets/hd2d/latar/konsep-senja.png';
 
 /**
- * Kerangka halaman HD-2D (Tahap B6): latar gelap buram tanpa adegan 3D, menu
- * samping dan header HD-2D, lalu isi halaman. Tidak memuat three.js.
+ * Latar halaman: `buram` = gambar senja buram tanpa adegan 3D (halaman tabel);
+ * `adegan` = halaman memasang adegan HD-2D sendiri (hanya Beranda), jadi
+ * kerangka tidak memasang gambar buram.
+ */
+export type HdLatar = 'buram' | 'adegan';
+
+/**
+ * Kerangka halaman HD-2D (Tahap B6): menu samping dan header HD-2D, lalu isi
+ * halaman. Kerangka ini sendiri tidak memuat three.js.
  *
  * Dipasang per halaman lewat `hdPageLayout()`, sehingga CSS-nya hanya ikut
  * halaman HD-2D; halaman kelompok B tetap memakai kerangka lama sampai B6b.
  */
 export default function HdPageLayout({
     breadcrumbs = [],
+    latar = 'buram',
     children,
 }: {
     breadcrumbs?: BreadcrumbItem[];
+    latar?: HdLatar;
     children: ReactNode;
 }) {
     const isOpen = usePage().props.sidebarOpen;
@@ -29,7 +39,10 @@ export default function HdPageLayout({
     return (
         <SidebarProvider
             defaultOpen={isOpen}
-            className="hd-halaman"
+            className={cn(
+                'hd-halaman',
+                latar === 'adegan' && 'hd-halaman--adegan',
+            )}
             style={
                 {
                     '--sidebar-width': '17rem',
@@ -40,11 +53,13 @@ export default function HdPageLayout({
             <a href="#isi-halaman" className="hd-lewati">
                 Lewati ke isi halaman
             </a>
-            <div
-                className="hd-halaman__latar"
-                aria-hidden="true"
-                style={{ backgroundImage: `url(${LATAR})` }}
-            />
+            {latar === 'buram' && (
+                <div
+                    className="hd-halaman__latar"
+                    aria-hidden="true"
+                    style={{ backgroundImage: `url(${LATAR})` }}
+                />
+            )}
             <HdSidebar />
             <SidebarInset className="hd-halaman__isi">
                 <HdPageHeader breadcrumbs={breadcrumbs} />
@@ -61,8 +76,13 @@ export default function HdPageLayout({
 }
 
 /** `Halaman.layout = hdPageLayout([...breadcrumbs])` untuk halaman HD-2D. */
-export function hdPageLayout(breadcrumbs: BreadcrumbItem[]) {
+export function hdPageLayout(
+    breadcrumbs: BreadcrumbItem[],
+    latar: HdLatar = 'buram',
+) {
     return (page: ReactNode) => (
-        <HdPageLayout breadcrumbs={breadcrumbs}>{page}</HdPageLayout>
+        <HdPageLayout breadcrumbs={breadcrumbs} latar={latar}>
+            {page}
+        </HdPageLayout>
     );
 }

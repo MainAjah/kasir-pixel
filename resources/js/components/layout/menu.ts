@@ -64,7 +64,7 @@ export const MENU: MenuGroup[] = [
         icon: 'beranda',
         image: berandaImage,
         href: dashboard.url(),
-        subtitle: 'Diorama toko',
+        subtitle: 'Ringkasan toko hari ini',
         roles: ALL,
     },
     {

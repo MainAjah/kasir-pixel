@@ -3,7 +3,8 @@
  * (Gate `open-post`); browser hanya membuka panel bila diizinkan, atau
  * menampilkan pesan singkat di diorama bila ditolak. Murni supaya bisa dites.
  */
-import type { PostKey } from '@/diorama/scenes/store-scene';
+/** Pos di Beranda (sama dengan enum `App\Enums\Post`). */
+export type PostKey = 'kasir' | 'inventaris';
 
 export type PostOption = {
     label: string;

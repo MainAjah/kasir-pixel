@@ -553,6 +553,24 @@ body:has(.hd-halaman) [data-sidebar='sidebar'][data-mobile='true'] {
     white-space: nowrap;
 }
 
+/* Tautan teks di isi halaman: emas bergaris bawah, fokus cincin emas. */
+.hd-tautan {
+    color: var(--hd-emas);
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-color: rgb(227 194 122 / 0.45);
+    text-underline-offset: 3px;
+}
+
+.hd-tautan:hover {
+    text-decoration-color: currentColor;
+}
+
+.hd-tautan:focus-visible {
+    outline: 2px solid var(--hd-emas);
+    outline-offset: 2px;
+}
+
 /* Menu pengguna (portal di <body>). */
 .hd-menu-pop {
     min-width: 14rem;

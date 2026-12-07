@@ -2,16 +2,15 @@
 
 ## Keadaan terakhir dan langkah berikutnya
 
-- **Terakhir:** B6 langkah 1 di-commit dan di-push: kerangka halaman HD-2D (menu samping, header), komponen halaman (tabel urut, lencana, kartu angka, halaman-nav, status API), dan halaman Produk sebagai contoh. Rinciannya di bagian "Tahap HD-2D B6" di bawah.
-  - Tidak ada data uji baru. #9 tetap void; stok air mineral 57, biskuit kelapa 22.
-- **Berikutnya:** BERHENTI, menunggu pemilik menilai gaya halaman Produk. Setelah disetujui, langkah 2 sampai 6 dikerjakan berurutan tanpa jeda:
-  - **Langkah 2:** Beranda HD-2D di rute yang sama.
+- **Terakhir:** B6 langkah 2 di-commit dan di-push: Beranda HD-2D di rute `/dashboard` yang sama. Pemilik menyetujui gaya langkah 1. Rinciannya di bagian "Tahap HD-2D B6" di bawah.
+  - Kode diorama lama belum dihapus; Beranda baru tidak memakainya lagi.
+  - Tidak ada data uji baru: polling dan tombol simulasi diuji dengan jawaban palsu di browser uji. #9 tetap void; stok air mineral 57, biskuit kelapa 22.
+- **Berikutnya** (dikerjakan berurutan tanpa jeda, satu commit per langkah, push tiap commit):
   - **Commit terpisah:** hapus diorama lama, `/diorama-lab`, dan `/diorama-3d-lab`.
   - **Langkah 3:** halaman inventaris lain.
   - **Langkah 4:** laporan, pengguna, dan hak akses.
   - **Langkah 5:** pengaturan.
   - **Langkah 6:** kasir 900×700, ukur akhir, dan laporan.
-  - Satu commit per langkah, push tiap commit.
 - Bagian ini diperbarui setelah tiap commit (lihat aturan di bawah).
 
 ## Aturan pemilik untuk B4 dan sesudahnya (2 Des 2026)
@@ -108,6 +107,66 @@ Hanya tampilan. Logika bisnis, Action, database, API, rute, nama field, dan hak 
   - Vitest 534 lulus (termasuk 14 tes baru di `halaman.test.ts`: urutan, token CSS, tanpa Three.js, kontras).
   - Pest 627 lulus, beserta tsc, lint, dan Pint.
   - Tidak ada tes lama yang diubah.
+
+### Langkah 2: Beranda HD-2D
+
+Rute, API, dan hak tetap. Beranda masih membaca `GET /api/v1/beranda`, polling `GET /api/v1/beranda/peristiwa` tiap 5 detik, dan membuka pos lewat `GET /api/v1/beranda/pos/{pos}` (Gate `open-post`).
+
+**Susunan**
+
+- **Latar:** adegan HD-2D B2/B2b yang sama dengan login dan kasir (`hd2d/beranda/scene.tsx` di atas `HdSceneBackdrop`).
+  - Tingkat mutu 0–4 otomatis, gambar senja sebagai cadangan WebGL, adegan berhenti merender saat gerak dikurangi, dan `dispose()` saat halaman ditinggalkan.
+  - Kerangka halaman dipasang dengan `hdPageLayout([...], 'adegan')`, jadi gambar buram tidak dipasang.
+- **Panel di kanan, ruang terbuka di kiri:**
+  - Lapak dan zombie digeser ke ruang terbuka lewat `setViewShift` yang sama dengan kasir (hanya menggeser ke kiri, mesin adegan tidak diubah).
+  - Geserannya dihitung dari posisi panel yang nyata (`berandaSceneShift`, dites), jadi ikut menu yang diciutkan.
+  - Di 1920×1080 lapak sudah terlihat tanpa geseran. Di bawah 1200 px panel memenuhi lebar dan tidak ada geseran.
+- **Panel B1:**
+  - **Hari Ini** (semua peran): penjualan, transaksi, stok menipis.
+  - **Pos Kasir dan Pos Inventaris** (semua peran, seperti dulu):
+    - Penjaga pos (gambar pemilik) dengan tombol berlabel.
+    - Klik membuka dialog petugas dengan pilihan dari server. Fokus awal di pilihan pertama, panah atas/bawah, Tab terkunci, Esc kembali ke tombol pos.
+    - Penolakan tampil di kartu pos lewat `aria-live` dan tidak hilang sendiri.
+  - **Penjualan terbaru:**
+    - Kasir melihat penjualannya sendiri dan admin melihat shift yang masih buka, keduanya dari `GET /api/v1/penjualan` (hak sama dengan Riwayat). Daftar dimuat ulang saat polling membawa penjualan atau pembatalan baru.
+    - Bendahara tidak punya akses Riwayat, jadi melihat penjualan yang masuk sejak Beranda dibuka (data polling yang dulu diputar diorama untuk semua peran).
+  - **Stok menipis** (kasir dan admin, hak sama dengan Daftar Barang): lima barang pertama dari `GET /api/v1/inventaris/produk?menipis=1`.
+  - **Simulasi pesanan** (admin): pindahan dari diorama lab yang akan dihapus.
+    - Tetap `POST /api/v1/diorama/simulasi`.
+    - Hasil diumumkan lewat `role="status"` dan galat lewat `role="alert"`.
+- **Tidak dibawa dari diorama lama:**
+  - pelanggan pixel berjalan, klik pelanggan, dan rak yang terisi sesuai stok;
+  - bunyi bip;
+  - siang/malam dari jam browser;
+  - mode hemat daya.
+  - Adegan HD-2D menggantikan semuanya, dan isi belanja kini terlihat di Penjualan terbaru.
+- **Lain-lain:**
+  - Keterangan header Beranda di `menu.ts` menjadi "Ringkasan toko hari ini".
+  - `HdModal` mendapat `initialFocus` opsional.
+  - `PostKey` kini ada di `lib/post-access.ts` (salinan tipe yang sama).
+
+**Hasil ukur langkah 2**
+
+- **Kontras dari piksel nyata di atas adegan sungguhan** (SwiftShader, 3 foto, nilai terburuk):
+  - Diukur di 1920×1080, 1366×768, dan 390×844 untuk admin, kasir, dan bendahara, ditambah dialog pos dan pesan penolakan.
+  - 0 teks gagal; nilai terendah 5,96 (lencana).
+  - Sebelum perbaikan ada dua masalah:
+    - Baris penjualan melebar keluar panel. Daftar kini `minmax(0, 1fr)`.
+    - Tombol pos dua baris tertahan tinggi 40 px dan menimpa garis tepinya. Tingginya kini mengikuti isi.
+- **Peran:**
+  - Admin: 5 panel dan tombol simulasi.
+  - Kasir: 5 panel tanpa simulasi; pos Inventaris ditolak "Pos Inventaris hanya untuk Admin.".
+  - Bendahara: Hari Ini, dua pos, dan Penjualan terbaru dari polling; kedua pos ditolak dengan pesan server.
+- **Polling dengan jawaban palsu:**
+  - Hari Ini berubah, dan penjualan baru muncul dengan tanda Batal setelah dibatalkan.
+  - Admin memuat ulang daftar penjualan dan stok menipis sekali.
+- **Three.js:**
+  - Dimuat hanya di Beranda (1 kanvas).
+  - Membuka `/produk` langsung tidak memuat berkas adegan.
+  - Saat gerak dikurangi, bingkai adegan tidak berubah dan tidak ada animasi CSS.
+- **Tes:**
+  - Vitest 547 lulus, termasuk 13 tes baru di `beranda.test.ts` (polling, daftar langsung, geseran adegan, impor tanpa diorama).
+  - Pest 627 lulus, beserta tsc, lint, Pint, dan build.
 
 ---
 
