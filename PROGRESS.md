@@ -2,8 +2,8 @@
 
 ## Keadaan terakhir dan langkah berikutnya
 
-- **Terakhir (8 Des 2026):** Tahap B7 berjalan. Bagian 1 selesai: `/` mengalihkan, halaman galat HD-2D, 8 paket radix dicabut, dan catatan kertas struk di `docs/cetak-struk.md`. Rinciannya di bagian "Tahap HD-2D B7" di bawah.
-- **Berikutnya:** B7 Bagian 2 (audit akhir: semua halaman di tiga ukuran per peran, kontras, axe, performa, sisa konsep lama, zona waktu, alur lengkap), lalu Bagian 3 (dokumentasi).
+- **Terakhir (8 Des 2026):** Tahap B7 berjalan. Bagian 1 selesai (`/` mengalihkan, halaman galat HD-2D, 8 paket radix dicabut, catatan kertas struk). Bagian 2 selesai: audit 174 baris halaman, kontras, fokus, Lighthouse, performa, zona waktu, dan 10 alur di database uji. Tiga perbaikan kecil: nama tombol nominal cepat, tipe lama di `types/ui.ts`, dan tes tengah malam WITA. Rinciannya di bagian "Tahap HD-2D B7" di bawah.
+- **Berikutnya:** B7 Bagian 3 (dokumentasi): `docs/hd2d-ringkasan.md`, `docs/demo.md`, README, `CREDITS.md`, dan PROGRESS dirapikan dengan status akhir di atas.
 - Bagian ini diperbarui setelah tiap commit (lihat aturan di bawah).
 
 ## Aturan pemilik untuk B4 dan sesudahnya (2 Des 2026)
@@ -51,6 +51,64 @@ Hanya tampilan, tautan, dan dokumentasi. Logika bisnis, Action, database, API, d
   - Diubah satu: `ExampleTest::test_returns_a_successful_response`. Dulu `assertOk()` untuk `/`, kini `assertRedirect(route('login'))`, karena `/` sengaja mengalihkan.
   - Tes 429 lama (`AuthTranslationTest`, `AuthenticationTest`) lulus tanpa diubah.
   - Pest 630, Vitest 248, Pint, tsc, lint, format, dan build lulus.
+
+### Bagian 2: audit akhir
+
+Hanya membaca dan mengukur. Tiga perbaikan kecil yang jelas salah dikerjakan; sisanya masuk daftar temuan. Skrip ada di scratchpad sesi (`b7-audit*.mjs`, `b7-perf.mjs`, `b7-bundel.mjs`, `b7-alur.mjs`), hasil dan tangkapan layar di `.playwright-mcp/b7/` (tidak di-commit).
+
+- **Semua halaman, tiga ukuran (1920×1080, 1366×768, 390×844):** 58 pasangan halaman dan peran, jadi 174 baris. Permintaan tulis dicegat, kecuali login.
+
+  | Peran | Halaman | Status |
+  | --- | --- | --- |
+  | Admin | 35 (semua halaman, termasuk kedua lab dan `/settings/appearance`) | 200; `/dashboard#kasir` tercatat 0 karena navigasi hash |
+  | Kasir | 11 | 200; kartu stok 403 sesuai rute (hanya admin) |
+  | Bendahara | 8 | 200 |
+  | Tamu | 4 (login, lupa sandi, atur ulang sandi, alamat tak dikenal) | 200; alamat tak dikenal 404 |
+
+  - Tanpa gulir mendatar dan tanpa galat konsol selain 403/404 yang memang diharapkan.
+  - three.js hanya dimuat di Beranda, login, dan `hd2d-scene-lab`.
+  - Isian berlabel, tabel punya `th` dan nama, gambar ber-`alt`, dan tanpa `tabindex` positif atau id ganda.
+  - Temuan: kedua lab admin (`hd2d-lab`, `hd2d-scene-lab`) tidak punya `h1` yang terlihat.
+- **Kontras dari piksel nyata:** terendah 5,5:1 di semua halaman, kecuali dua hal berikut (keduanya temuan, tidak diubah).
+  - Baris barang habis ("Cokelat batang") di panel kasir: 2,2–3,9:1. Baris itu `aria-disabled` dengan opacity 0,45, dan sejak B4 tercatat sebagai pengecualian WCAG untuk kontrol nonaktif.
+  - `hd2d-scene-lab` di 390 px: label "Beban" 3,61:1. Halaman lab hanya untuk admin.
+- **Cincin fokus dari piksel nyata** (foto saat fokus dibandingkan saat tidak, 16 halaman, 25 Tab per halaman): semua elemen yang dicapai Tab punya penanda fokus yang terlihat. Isian memakai bingkai `:focus-within` pada pembungkusnya.
+- **Lighthouse** (axe-core tidak terpasang dan tidak ditambahkan). Aksesibilitas 100 di login, Beranda, riwayat (seluler), buku anggota, penerimaan baru, hak akses, dan laporan. `/produk` mendapat 96.
+  - Diperbaiki: tombol nominal cepat di kasir (`label-content-name-mismatch`). Nama aksesibelnya kini diawali teks yang terlihat ("20rb, uang Rp 20.000").
+  - Temuan: kotak centang tabel produk 18×18 px (`target-size`), `meta description` belum ada (SEO 91), dan CLS `/produk` 0,044 (masih baik).
+- **Performa** (Chrome headless, ANGLE D3D11, Intel UHD):
+  - **FPS:** semua tingkat mutu lab (0–4) dan Beranda, kasir, dan login dengan mutu otomatis berjalan 27,1–27,6 FPS di 1366 dan 1920. Ini batas 30 FPS dari `render-loop.ts`. Draw call per bingkai turun dari 118 (tingkat 0) ke 80 (tingkat 4).
+  - **Kebocoran WebGL:** 20 kali Beranda ↔ Produk dan 20 kali login ↔ lupa sandi. Dua konteks per kunjungan (uji dukungan WebGL2 dan renderer). Setelah keluar, 42 dibuat dan 42 dilepas, dengan 0 konteks hidup dan 0 kanvas di DOM. Heap kembali ke 9,9 MB (awal 8,3) dan 8,7 MB (awal 7,5).
+  - **Waktu muat halaman berdata** (median 5 kali, sampai baris tabel tampil): 299–367 ms untuk 10 halaman tabel, dan 603 ms untuk Beranda sampai kanvas tampil.
+  - **Ukuran bundel per halaman** (gzip, di luar `app` 151,9 KB):
+    - Beranda 74,9 KB, `hd2d-scene-lab` 70,5 KB, keamanan akun 57,7 KB;
+    - halaman data 43–53,5 KB;
+    - login 23,8 KB dan halaman galat 17,6 KB.
+    - Chunk adegan three.js (±100 KB gzip) hanya diunduh di login, Beranda, dan `hd2d-scene-lab`.
+- **Sisa konsep lama:** pencarian di `resources`, `tests`, dan `docs` hanya menemukan komentar yang sah.
+  - Diperbaiki: tipe lama yang tidak dipakai di `types/ui.ts` (`AppLayoutProps`, `AppVariant`, `AuthLayoutProps`) dihapus.
+  - Temuan: `docs/prototipe/sidebar-kopi-senja.html` (prototipe tema kopi lama, dan entri `prototipe` di `.claude/launch.json`) serta `pages/welcome.tsx` yang tidak dipakai. Menghapus berkas perlu izin.
+- **Zona waktu:** semua waktu di API lewat `StoreTime::iso` (+08:00), laporan dihitung per hari WITA, dan tampilan memakai `STORE_TIMEZONE`. Data lama tidak diubah. Tidak ada temuan di kode; yang kurang hanya tes, jadi ditambah `tests/Feature/WitaTengahMalamTest.php` (2 tes, waktu dibekukan):
+  - shift dibuka 23.50 WITA dan ditutup 00.10 WITA tersimpan UTC `15:50` dan `16:10`, dan API mengembalikan `+08:00`;
+  - penerimaan barang pukul 00.05 WITA tersimpan `16:05` UTC, sedangkan 00.15 ditolak sebagai tanggal masa depan.
+  - `StoreTimeTest` yang sudah ada mencakup nomor INV dan SP, laporan, dan riwayat di sekitar tengah malam.
+- **Alur lengkap di database uji `kasir_test`** (server uji di port 8002 dengan `DB_DATABASE=kasir_test` dan `SANCTUM_STATEFUL_DOMAINS=localhost:8002`, disimpan sebagai `kasir-uji-8002` di `.claude/launch.json` lokal yang tidak di-commit; database pengembangan tetap 9 penjualan). `kasir_test` diisi ulang dengan `migrate:fresh --seed`, lalu satu pemeriksaan browser per alur, semuanya lulus:
+
+  | Alur | Bukti |
+  | --- | --- |
+  | Tutup shift bawaan seeder, lalu buka shift | `POST /api/v1/kasir/shift` 201 |
+  | Jual tunai | `POST /api/v1/penjualan` 201, INV-20261208-0001 |
+  | Cetak struk | `window.print` terpanggil, `#struk` memuat nomor nota |
+  | Void (admin) | `POST …/penjualan/1/batal` 200, lencana Batal dengan alasan |
+  | Setor dan tarik simpanan | dua `POST …/simpanan` 201, buku bertambah 2 baris |
+  | Anggota keluar | `POST …/anggota/5/keluar` 200 |
+  | Barang masuk | `POST /api/v1/penerimaan` 201 |
+  | Penyesuaian stok | `POST /api/v1/koreksi-stok` 201 |
+  | Tutup shift | `POST …/shift/tutup` 200, uang dihitung Rp 100.000 (penjualan yang di-void tidak dihitung) |
+
+  - Tes Pest yang sudah mencakup alur ini: `ShiftTest` 15, `CompleteSaleTest` 19, `PosHttpTest` 10, `VoidSaleTest` 10, `PostSavingTest` 28, `MemberActionsTest` 13, `AdjustStockTest` 18, `StockApiTest` 15, dan tes API terkait.
+- **Tes:** baru `WitaTengahMalamTest` (2 tes). Tidak ada tes yang diubah atau dihapus di bagian ini.
+- **Periksa:** Pest 632 (3.436 assertion), Vitest 248, Pint, tsc, lint, dan build lulus. `vp check` bersih untuk kode; yang dilaporkan hanya berkas markdown lama yang memang tidak pernah diformat `vp`.
 
 ---
 

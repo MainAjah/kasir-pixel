@@ -375,7 +375,9 @@ export default function KasirCart({
                                         onClick={() =>
                                             onTenderedChange(String(amount))
                                         }
-                                        aria-label={`Uang ${formatRupiah(amount)}`}
+                                        // Nama aksesibel diawali teks yang terlihat ("20rb"), agar
+                                        // pengguna perintah suara bisa menyebutnya (WCAG 2.5.3, Tahap B7).
+                                        aria-label={`${formatNumber(amount / 1000)}rb, uang ${formatRupiah(amount)}`}
                                     >
                                         {formatNumber(amount / 1000)}rb
                                     </button>
