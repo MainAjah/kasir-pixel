@@ -3,18 +3,19 @@ import { useState } from 'react';
 import ApiMemberController from '@/actions/App/Http/Controllers/Api/Members/MemberController';
 import SavingsController from '@/actions/App/Http/Controllers/Api/Members/SavingsController';
 import MemberController from '@/actions/App/Http/Controllers/Members/MemberController';
-import { ApiErrorPanel, ApiLoading } from '@/components/api-status';
-import Heading from '@/components/heading';
+import { HdApiError, HdApiLoading } from '@/components/hd2d/halaman/api-status';
+import HdBadge from '@/components/hd2d/halaman/badge';
+import { HdSelect } from '@/components/hd2d/halaman/form';
+import HdPagination from '@/components/hd2d/halaman/pagination';
+import HdSection from '@/components/hd2d/halaman/section';
+import HdPanel from '@/components/hd2d/panel';
 import ExitMemberDialog from '@/components/members/exit-member-dialog';
 import LedgerTable from '@/components/members/ledger-table';
 import ReverseDialog from '@/components/members/reverse-dialog';
 import SaldoCards from '@/components/members/saldo-cards';
 import SavingsForm from '@/components/members/savings-form';
-import NativeSelect from '@/components/native-select';
-import Pagination from '@/components/pagination';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { useApi } from '@/hooks/use-api';
+import { hdPageLayout } from '@/layouts/hd2d/page-layout';
 import { pageQuery, toPageLinks } from '@/lib/api';
 import { formatBulan, formatTanggal, formatWaktu } from '@/lib/format';
 import { SAVINGS_TYPES } from '@/lib/savings';
@@ -40,6 +41,7 @@ type ApiEntry = Omit<LedgerEntry, 'time'> & { occurred_at: string };
  * Sejak Tahap 11D halaman ini kerangka: data dari `GET /api/v1/anggota/{id}` dan
  * `GET /api/v1/anggota/{id}/simpanan` (jenis dan halaman dari query alamat); setelah
  * setor, tarik, balik, atau keluar, keduanya dimuat ulang dari server.
+ * Tahap B6b: tampilan HD-2D; data, permintaan, dan aturan uang sama.
  */
 export default function Buku({ memberId }: { memberId: number }) {
     const page = usePage();
@@ -58,10 +60,10 @@ export default function Buku({ memberId }: { memberId: number }) {
 
     if (!detail.data || !ledger.data) {
         return (
-            <div className="space-y-6 p-4">
+            <>
                 <Head title="Buku simpanan" />
                 {error ? (
-                    <ApiErrorPanel
+                    <HdApiError
                         error={error}
                         onRetry={() => {
                             detail.reload();
@@ -69,9 +71,9 @@ export default function Buku({ memberId }: { memberId: number }) {
                         }}
                     />
                 ) : (
-                    <ApiLoading label="Memuat buku simpanan" />
+                    <HdApiLoading label="Memuat buku simpanan" />
                 )}
-            </div>
+            </>
         );
     }
 
@@ -135,25 +137,24 @@ function BukuBody({
         <>
             <Head title={`Buku simpanan ${member.name}`} />
 
-            <div className="space-y-6 p-4">
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                    <Heading
-                        title={member.name}
-                        description={`${member.number} · bergabung ${member.joined_at}${member.exited_at ? ` · keluar ${member.exited_at}` : ''}`}
-                    />
-                    <div className="flex flex-wrap items-center gap-2">
-                        <Badge
-                            variant={
-                                member.is_active ? 'secondary' : 'destructive'
-                            }
-                        >
+            <HdPanel
+                title={
+                    <span className="flex flex-wrap items-center gap-3">
+                        {member.name}
+                        <HdBadge tone={member.is_active ? 'hijau' : 'merah'}>
                             {member.status_label}
-                        </Badge>
-                        <Button variant="secondary" asChild>
-                            <Link href={MemberController.edit(member.id)}>
-                                Ubah data
-                            </Link>
-                        </Button>
+                        </HdBadge>
+                    </span>
+                }
+                description={`${member.number} · bergabung ${member.joined_at}${member.exited_at ? ` · keluar ${member.exited_at}` : ''}`}
+                actions={
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Link
+                            href={MemberController.edit(member.id)}
+                            className="hd-tombol hd-tombol--sekunder"
+                        >
+                            Ubah data
+                        </Link>
                         {member.is_active && (
                             <ExitMemberDialog
                                 memberId={member.id}
@@ -163,73 +164,77 @@ function BukuBody({
                             />
                         )}
                     </div>
-                </div>
-
-                <p className="text-sm text-muted-foreground">
+                }
+            >
+                <p className="hd-pengantar">
                     {[member.phone, member.address]
                         .filter(Boolean)
                         .join(' · ') || 'Tanpa kontak'}
                 </p>
+            </HdPanel>
 
-                <SaldoCards balances={balances} />
+            <SaldoCards balances={balances} />
 
-                {member.is_active ? (
-                    <SavingsForm
-                        key={version}
-                        memberId={member.id}
-                        rates={rates}
-                        months={months}
-                        onSaved={onChanged}
-                    />
-                ) : (
-                    <p className="rounded-md border p-4 text-sm text-muted-foreground">
-                        Anggota sudah keluar: tidak ada setoran atau penarikan
-                        baru. Koreksi tetap bisa lewat tombol Balik pada
-                        riwayat.
-                    </p>
-                )}
+            {member.is_active ? (
+                <SavingsForm
+                    key={version}
+                    memberId={member.id}
+                    rates={rates}
+                    months={months}
+                    onSaved={onChanged}
+                />
+            ) : (
+                <p className="hd-pengantar">
+                    Anggota sudah keluar: tidak ada setoran atau penarikan baru.
+                    Koreksi tetap bisa lewat tombol Balik pada riwayat.
+                </p>
+            )}
 
-                <section className="space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                        <h3 className="font-medium">Riwayat</h3>
-                        <NativeSelect
-                            className="w-48"
-                            aria-label="Saring jenis"
-                            value={filter ?? ''}
-                            onChange={(e) =>
-                                router.get(
-                                    MemberController.show.url(member.id, {
-                                        query: {
-                                            jenis: e.target.value || undefined,
-                                        },
-                                    }),
-                                    {},
-                                    {
-                                        preserveScroll: true,
-                                        preserveState: true,
+            <HdSection title="Riwayat">
+                <div className="hd-alat">
+                    <HdSelect
+                        label="Saring jenis"
+                        hideLabel
+                        className="w-56"
+                        value={filter ?? ''}
+                        onChange={(e) =>
+                            router.get(
+                                MemberController.show.url(member.id, {
+                                    query: {
+                                        jenis: e.target.value || undefined,
                                     },
-                                )
-                            }
-                        >
-                            <option value="">Semua jenis</option>
-                            {SAVINGS_TYPES.map((t) => (
-                                <option key={t.value} value={t.value}>
-                                    {t.label}
-                                </option>
-                            ))}
-                        </NativeSelect>
-                    </div>
+                                }),
+                                {},
+                                {
+                                    preserveScroll: true,
+                                    preserveState: true,
+                                },
+                            )
+                        }
+                    >
+                        <option value="">Semua jenis</option>
+                        {SAVINGS_TYPES.map((t) => (
+                            <option key={t.value} value={t.value}>
+                                {t.label}
+                            </option>
+                        ))}
+                    </HdSelect>
+                </div>
 
-                    <LedgerTable
-                        entries={entries.data}
-                        onReverse={(e) => {
-                            setTarget(e);
-                            setOpen(true);
-                        }}
-                    />
-                    <Pagination links={entries.links} />
-                </section>
-            </div>
+                <LedgerTable
+                    entries={entries.data}
+                    onReverse={(e) => {
+                        setTarget(e);
+                        setOpen(true);
+                    }}
+                />
+                <HdPagination
+                    links={entries.links}
+                    from={entries.from}
+                    to={entries.to}
+                    total={entries.total}
+                />
+            </HdSection>
 
             <ReverseDialog
                 entry={target}
@@ -241,9 +246,7 @@ function BukuBody({
     );
 }
 
-Buku.layout = {
-    breadcrumbs: [
-        { title: 'Anggota', href: MemberController.index() },
-        { title: 'Buku simpanan', href: MemberController.index() },
-    ],
-};
+Buku.layout = hdPageLayout([
+    { title: 'Anggota', href: MemberController.index() },
+    { title: 'Buku simpanan', href: MemberController.index() },
+]);

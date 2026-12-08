@@ -1,9 +1,14 @@
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import HdButton from '@/components/hd2d/button';
+import HdBadge from '@/components/hd2d/halaman/badge';
+import HdTable, { HdTh } from '@/components/hd2d/halaman/table';
 import { formatRupiah } from '@/lib/format';
 import type { LedgerEntry } from '@/types';
 
-/** Riwayat ledger satu anggota. Hanya tampilan; aksi balik diteruskan ke induk. */
+/**
+ * Riwayat ledger satu anggota. Hanya tampilan; aksi balik diteruskan ke induk.
+ * Tahap B6b: tabel HD-2D. Sengaja tidak bisa diurutkan (seperti kartu stok):
+ * kolom Saldo dibaca menurut urutan waktu.
+ */
 export default function LedgerTable({
     entries,
     onReverse,
@@ -12,83 +17,87 @@ export default function LedgerTable({
     onReverse: (entry: LedgerEntry) => void;
 }) {
     return (
-        <div className="overflow-x-auto rounded-md border">
-            <table className="w-full text-sm">
-                <thead className="bg-muted/50 text-left">
+        <HdTable caption="Riwayat simpanan">
+            <thead>
+                <tr>
+                    <HdTh>Nomor</HdTh>
+                    <HdTh>Waktu</HdTh>
+                    <HdTh>Jenis</HdTh>
+                    <HdTh align="kanan">Jumlah</HdTh>
+                    <HdTh align="kanan">Saldo</HdTh>
+                    <HdTh>Keterangan</HdTh>
+                    <HdTh align="kanan">Aksi</HdTh>
+                </tr>
+            </thead>
+            <tbody>
+                {entries.length === 0 && (
                     <tr>
-                        <th className="p-3">Nomor</th>
-                        <th className="p-3">Waktu</th>
-                        <th className="p-3">Jenis</th>
-                        <th className="p-3 text-right">Jumlah</th>
-                        <th className="p-3 text-right">Saldo</th>
-                        <th className="p-3">Keterangan</th>
-                        <th className="p-3" />
+                        <td colSpan={7} className="hd-tabel__kosong">
+                            Belum ada transaksi.
+                        </td>
                     </tr>
-                </thead>
-                <tbody>
-                    {entries.length === 0 && (
-                        <tr>
-                            <td
-                                colSpan={7}
-                                className="p-6 text-center text-muted-foreground"
-                            >
-                                Belum ada transaksi.
-                            </td>
-                        </tr>
-                    )}
-                    {entries.map((e) => (
-                        <tr key={e.id} className="border-t align-top">
-                            <td className="p-3 font-mono">{e.number}</td>
-                            <td className="p-3 whitespace-nowrap">{e.time}</td>
-                            <td className="p-3">
+                )}
+                {entries.map((e) => (
+                    <tr key={e.id} className="align-top">
+                        <td className="font-mono whitespace-nowrap">
+                            {e.number}
+                        </td>
+                        <td className="whitespace-nowrap">{e.time}</td>
+                        <td>
+                            <span className="font-semibold">
                                 {e.type_label}
                                 {e.period && ` ${e.period}`}
-                                <span className="block text-xs text-muted-foreground">
-                                    {e.entry_label}
+                            </span>
+                            <span className="hd-tabel__redup block">
+                                {e.entry_label}
+                            </span>
+                            {(e.is_reversal || e.is_reversed) && (
+                                <span className="mt-1 flex flex-wrap gap-1.5">
+                                    {e.is_reversal && (
+                                        <HdBadge tone="biru">Pembalik</HdBadge>
+                                    )}
+                                    {e.is_reversed && (
+                                        <HdBadge tone="redup">
+                                            Sudah dibalik
+                                        </HdBadge>
+                                    )}
                                 </span>
-                                {e.is_reversal && (
-                                    <Badge variant="secondary">Pembalik</Badge>
-                                )}
-                                {e.is_reversed && (
-                                    <Badge variant="outline">
-                                        Sudah dibalik
-                                    </Badge>
-                                )}
-                            </td>
-                            <td
-                                className={
-                                    e.amount < 0
-                                        ? 'p-3 text-right whitespace-nowrap text-destructive'
-                                        : 'p-3 text-right whitespace-nowrap'
-                                }
-                            >
-                                {e.amount > 0 ? '+' : ''}
-                                {formatRupiah(e.amount)}
-                            </td>
-                            <td className="p-3 text-right font-medium whitespace-nowrap">
-                                {formatRupiah(e.balance_after)}
-                            </td>
-                            <td className="p-3">
-                                {e.note ?? '-'}
-                                <span className="block text-xs text-muted-foreground">
-                                    {e.by}
-                                </span>
-                            </td>
-                            <td className="p-3 text-right">
-                                {e.can_reverse && (
-                                    <Button
-                                        size="sm"
-                                        variant="outline"
-                                        onClick={() => onReverse(e)}
-                                    >
-                                        Balik
-                                    </Button>
-                                )}
-                            </td>
-                        </tr>
-                    ))}
-                </tbody>
-            </table>
-        </div>
+                            )}
+                        </td>
+                        <td
+                            className={
+                                e.amount < 0
+                                    ? 'hd-tabel__kanan hd-tabel__angka whitespace-nowrap text-[color:var(--hd-merah)]'
+                                    : 'hd-tabel__kanan hd-tabel__angka whitespace-nowrap'
+                            }
+                        >
+                            {e.amount > 0 ? '+' : ''}
+                            {formatRupiah(e.amount)}
+                        </td>
+                        <td className="hd-tabel__kanan hd-tabel__angka font-semibold whitespace-nowrap">
+                            {formatRupiah(e.balance_after)}
+                        </td>
+                        <td>
+                            {e.note ?? '-'}
+                            <span className="hd-tabel__redup block">
+                                {e.by}
+                            </span>
+                        </td>
+                        <td className="hd-tabel__kanan">
+                            {e.can_reverse && (
+                                <HdButton
+                                    variant="sekunder"
+                                    size="kecil"
+                                    aria-label={`Balik ${e.number}`}
+                                    onClick={() => onReverse(e)}
+                                >
+                                    Balik
+                                </HdButton>
+                            )}
+                        </td>
+                    </tr>
+                ))}
+            </tbody>
+        </HdTable>
     );
 }

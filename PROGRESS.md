@@ -2,12 +2,10 @@
 
 ## Keadaan terakhir dan langkah berikutnya
 
-- **Terakhir (8 Des 2026):** berkas lama yang tidak dipakai dihapus (izin pemilik), setelah pencarian impor dan nama di `resources/`, `tests/`, `app/`, dan dokumen tidak menemukan pemakai: `resources/images/menu/kasir.png` (ikon grup Kasir yang sudah dihapus) dan komponen panel Beranda lama `low-stock-panel.tsx`, `post-card.tsx`, `post-dialog.tsx`, `recent-sales-panel.tsx`, `today-panel.tsx`, `use-beranda-feed.ts`, `use-post-dialog.ts`. tsc, lint, Vitest 260/260, dan build lulus. Masih tersisa, hanya dipakai tes (belum dihapus, menunggu izin): `beranda/posts.ts`, `beranda/feed-logic.ts`, `lib/post-access.ts`.
-- Pilihan "Transaksi" di pos Kasir kini langsung ke `/dashboard#kasir` (kotak kasir di Beranda diberi `id="kasir"`), tidak lagi lewat `/kasir` yang hanya mengarahkan. Gate `open-post` dan penjaga peran tidak berubah. Tes yang diubah: `DashboardApiTest` (dua harapan `href` dari `/kasir` ke `/dashboard#kasir`) dan `post-access.test.ts` (contoh `href`).
-- **Sebelumnya:** kasir pindah ke Beranda (7–8 Des 2026, commit bd87f23, sudah di-push). Halaman `/kasir` dihapus dan mengarah ke Beranda; kasir dan admin bekerja dari satu kotak di kanan Beranda dengan zoom adegan halaman kasir lama. Rinciannya di bagian "Kasir pindah ke Beranda" di bawah.
-  - Sebelumnya: Tahap B6 selesai (langkah 1–6 dan penghapusan diorama lama).
-  - Tidak ada data uji baru: keranjang hanya diisi di browser dan bayar dijawab palsu di browser; permintaan tulis diblokir. #9 tetap void; stok air mineral 57, biskuit kelapa 22.
-- **Berikutnya:** menunggu penilaian pemilik. Butir terbuka di bagian "Kasir pindah ke Beranda". Usulan tahap berikut tetap B6b (kelompok B), lalu hapus sisa tampilan lama yang tercatat di "Ringkasan B6".
+- **Terakhir (8 Des 2026):** Tahap B6b sedang berjalan. Commit 1 (anggota dan simpanan) selesai: daftar anggota, formulir, buku simpanan, form setor/tarik, dialog pembalik, dan dialog keluar memakai kerangka dan komponen HD-2D. Rinciannya di bagian "Tahap HD-2D B6b" di bawah.
+  - Langkah 0 selesai (temuan stok air mineral dan biskuit kelapa ada di bagian B6b).
+  - Sebelumnya: pilihan "Transaksi" di pos Kasir langsung ke `/dashboard#kasir` (6c3cf1f), dan `kasir.png` serta tujuh komponen panel Beranda lama dihapus (5e6f2a4).
+- **Berikutnya:** B6b commit 2 (kasir dan shift: Riwayat, Struk, Hasil shift, Tutup shift, dan tautan "Kasir" ke `/dashboard#kasir`), lalu commit 3 (auth selain login), commit 4 (penghapusan konsep lama), dan ukur akhir.
 - Bagian ini diperbarui setelah tiap commit (lihat aturan di bawah).
 
 ## Aturan pemilik untuk B4 dan sesudahnya (2 Des 2026)
@@ -18,6 +16,39 @@
   - Efek adegan hanya hiasan tambahan.
 - **Setelah tiap commit kecil (B4a sampai B4e)**, catat keadaan terakhir dan langkah berikutnya di bagian atas berkas ini, agar sesi bisa dilanjutkan bila percakapan dipadatkan.
 - **Pesan batas percobaan login tetap halaman 429.** Jangan diubah ke dialog penjaga toko.
+
+---
+
+
+## Tahap HD-2D B6b: kelompok B bertema HD-2D (8 Des 2026, berjalan)
+
+Hanya tampilan dan tautan. Logika bisnis, Action, database, API, perhitungan uang, dan hak akses tidak berubah. Tidak ada migration baru.
+
+### Langkah 0: stok air mineral dan biskuit kelapa (hanya baca)
+
+Dibaca lewat Kartu Stok (`GET /api/v1/produk/{id}/mutasi`) dan detail penjualan (`GET /api/v1/penjualan/{id}`). Tidak ada data yang diubah.
+
+- **Penyebab selisih:** dua penjualan tunai oleh akun **Kasir Satu** di shift #4 (dibuka 1 Des 2026, masih buka), keduanya tercatat **7 Des 2026 pukul 15.16.40 WITA**, pada detik yang sama:
+  - `INV-20261207-0001`: biskuit kelapa 3 bungkus + air mineral 3 botol = Rp 37.500, dibayar Rp 40.000, kembali Rp 2.500. Air mineral 57 → 54, biskuit 22 → 19.
+  - `INV-20261207-0002`: biskuit kelapa 3 bungkus = Rp 27.000, dibayar Rp 30.000, kembali Rp 3.000. Biskuit 19 → 16.
+- Tidak ada penyesuaian stok atau barang masuk sesudah 3 Des. Keduanya belum dibatalkan.
+- **Asal pemicunya tidak tercatat:** `activity_logs` kosong di sekitar waktu itu, `laravel.log` tidak punya baris pada menit itu, dan nomor faktur ini tidak muncul di transkrip sesi Claude Code lain (hanya sebagai contoh data di `struk.test.ts`). Dua penjualan pada detik yang sama dengan jumlah bulat 3 menunjukkan alat otomatis (mis. skrip Playwright yang permintaan tulisnya tidak dicegat), bukan kasir sungguhan. Bila itu data uji, pembatalannya lewat alur Batal di Riwayat; belum saya lakukan karena tidak diminta.
+
+### Commit 1: anggota dan simpanan
+
+- **Halaman:** `anggota/index` (daftar), `anggota/form` (tambah dan ubah), dan `anggota/buku` (buku simpanan) memakai `hdPageLayout`.
+- **Daftar:** cari dan pilihan status di bilah alat (`HdInput`, `HdSelect` berlabel tersembunyi), tabel HD-2D yang bisa diurutkan per halaman, lencana "Keluar" (redup) dan "Pokok belum dibayar" (emas), tautan Buku dengan nama aksesibel "Buku simpanan (nama)", serta halaman-nav dengan keterangan "Menampilkan x–y dari z".
+- **Formulir anggota** (`components/members/member-form.tsx`): panel HD-2D dengan `HdInput`. Galat di bawah isian dan di ringkasan `role="alert"`.
+- **Buku simpanan:**
+  - Panel kepala berisi nama, lencana status, nomor, tanggal bergabung atau keluar, tombol Ubah data dan Keluar anggota.
+  - Saldo per jenis dan total memakai kartu angka (`HdStat`).
+  - Form setor/tarik (`savings-form.tsx`) di panel HD-2D. Isi, aturan pilihan (tarik hanya sukarela), tarif otomatis, dan permintaan sama; petunjuk tarif atau minimal kini terhubung ke isian Jumlah lewat `aria-describedby`.
+  - Riwayat (`ledger-table.tsx`) di tabel HD-2D yang sengaja tidak bisa diurutkan, seperti kartu stok, karena kolom Saldo dibaca menurut waktu. Lencana "Pembalik" (biru) dan "Sudah dibalik" (redup); jumlah keluar merah.
+- **Dialog (HdModal: fokus terkunci, Esc menutup, fokus kembali ke pemicu):**
+  - Pembalikan (`reverse-dialog.tsx`): fokus awal di isian Alasan; galat 422 di ringkasan `role="alert"` dan isiannya `aria-invalid`.
+  - Keluar anggota (`exit-member-dialog.tsx`): kini ada tombol "Tidak jadi", dan fokus awal di tombol itu agar Enter tidak langsung mengeluarkan anggota (dulu fokus awal ke tombol silang).
+- **`hd2d.css`:** `.hd-modal` kini `overflow-x: clip` dan `overflow-y: auto`. Berlian sudut yang diputar menjorok 1 px dan memunculkan batang gulir mendatar di modal yang lebih sempit dari 520 px.
+- **Tes:** Vitest 260, tsc, dan lint lulus. Tidak ada tes yang diubah.
 
 ---
 
