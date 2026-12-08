@@ -1,9 +1,58 @@
 # PROGRESS
 
+## Status akhir proyek (8 Des 2026)
+
+Aplikasi tugas kuliah Laravel untuk toko koperasi: kasir, inventaris berbasis ledger, anggota dan simpanan, tiga peran, REST API, dan tampilan HD-2D. Branch kerja: `feature/hd2d-ui`.
+
+| Lapis | Tahap | Status |
+| --- | --- | --- |
+| 1, inti | 0–4: skema ledger, login tiga peran, produk dan stok, kasir, anggota dan simpanan | Selesai |
+| 2, tampilan | 5A–5H: diorama pixel, lalu diganti tampilan HD-2D (A, A+, B1–B7) | Selesai (diorama pixel lama sudah dihapus) |
+| 3, bonus | 6, 6B, 6C, 6D: data contoh, pengguna dan hak akses, supplier, laporan | Selesai |
+| 3, bonus | 9: review ringan, README, bahan presentasi; diperbarui di B7 | Selesai |
+| Tambahan | 10, 11B–11E: REST API, semua halaman membaca dan menulis lewat API | Selesai |
+| Tambahan | Z: waktu disimpan UTC, ditampilkan WITA | Selesai |
+| 3, bonus | 7: SHU dan pinjaman sederhana | Tidak dikerjakan |
+| 3, bonus | 8: Reverb dan layar diorama terpisah | Tidak dikerjakan |
+
+- **Tes (8 Des 2026):** Pest 632 (3.436 assertion), Vitest 248, ditambah Pint, tsc, lint, dan build, semuanya lulus.
+- **Dokumentasi:**
+  - `README.md`: cara menjalankan, `APP_LOCALE=id`, WITA, lab, dan port;
+  - `docs/hd2d-ringkasan.md`: konsep, teknologi, keputusan, hasil ukur, dan batasan;
+  - `docs/demo.md`: naskah demo;
+  - `docs/cetak-struk.md`: kertas struk;
+  - `CREDITS.md`: asal aset;
+  - `docs/api.md`, `docs/desain.md`, `docs/presentasi.md`.
+- **Data pengembangan:** penjualan INV-20261207-0001 dan INV-20261207-0002 sengaja dibiarkan (keputusan pemilik). Jangan dibatalkan.
+
+## Butir terbuka (menunggu keputusan pemilik)
+
+Tidak ada yang wajib. Semua butir di bawah kecil, dan sebagian perlu izin karena menghapus berkas, menambah paket, atau mengubah API.
+
+| Butir | Saran |
+| --- | --- |
+| Baris barang habis di kotak kasir: kontras 2,2–3,9:1 (opacity 0,45, `aria-disabled`) | Biarkan (pengecualian WCAG untuk kontrol nonaktif), atau ganti opacity dengan warna teks redup tetap ≥ 4,5:1 |
+| Kertas struk: `@page { size: 80mm auto }` tidak sah, dan di A4 struk mulai ±7 cm dari kiri | Ikuti `docs/cetak-struk.md` saat printer sudah dipilih |
+| Kotak centang tabel produk 18×18 px (Lighthouse `target-size`) | Perbesar area klik label ke 24 px |
+| Belum ada `meta description` (SEO 91) | Tambah satu meta di `app.blade.php` bila perlu; tidak penting untuk aplikasi internal |
+| Lab admin: tanpa `h1` terlihat, dan label "Beban" 3,61:1 di 390 px | Tambah `h1` tersembunyi-visual dan naikkan warna label, atau hapus lab bila tidak dipakai lagi |
+| `pages/welcome.tsx` tidak dipakai lagi sejak `/` mengalihkan | Hapus (perlu izin) |
+| `docs/prototipe/sidebar-kopi-senja.html` (prototipe tema lama) dan entri `prototipe` di `.claude/launch.json` lokal | Hapus (perlu izin) |
+| Nama `diorama` di folder `resources/js/diorama/`, rute API `api/diorama`, dan `SimulateSaleController` | Ganti nama hanya bila API boleh berubah |
+| 404 untuk alamat yang tidak dikenal tidak membaca sesi, jadi tombolnya umum ("Kembali ke halaman awal" ke `/`) | Biarkan. Rute fallback mengubah 405 rute lain, jadi sudah dicoba dan ditolak. |
+| Beranda tidak menampilkan penjualan kasir lain secara langsung | Tahap 8 (Reverb), bila dikerjakan |
+| Tahap 7 (SHU dan pinjaman) | Bonus, belum dikerjakan |
+
 ## Keadaan terakhir dan langkah berikutnya
 
-- **Terakhir (8 Des 2026):** Tahap B7 berjalan. Bagian 1 selesai (`/` mengalihkan, halaman galat HD-2D, 8 paket radix dicabut, catatan kertas struk). Bagian 2 selesai: audit 174 baris halaman, kontras, fokus, Lighthouse, performa, zona waktu, dan 10 alur di database uji. Tiga perbaikan kecil: nama tombol nominal cepat, tipe lama di `types/ui.ts`, dan tes tengah malam WITA. Rinciannya di bagian "Tahap HD-2D B7" di bawah.
-- **Berikutnya:** B7 Bagian 3 (dokumentasi): `docs/hd2d-ringkasan.md`, `docs/demo.md`, README, `CREDITS.md`, dan PROGRESS dirapikan dengan status akhir di atas.
+- **Terakhir (8 Des 2026):** Tahap B7 selesai, dalam tiga commit:
+  - bagian 1: `/` mengalihkan, halaman galat HD-2D, paket radix dicabut, catatan kertas struk;
+  - bagian 2: audit akhir dan tiga perbaikan kecil;
+  - bagian 3: dokumentasi (`docs/hd2d-ringkasan.md`, `docs/demo.md`, README, `CREDITS.md`, dan berkas ini dirapikan).
+
+  Rinciannya di arsip "Tahap HD-2D B7".
+- **Berikutnya:** tidak ada tahap yang direncanakan. Pemilik bisa memilih dari "Butir terbuka", menggabungkan `feature/hd2d-ui` ke `main`, atau mengerjakan bonus Tahap 7 atau 8.
+  - Saran model: Sonnet dengan upaya sedang untuk butir kecil. Opus dengan upaya tinggi untuk Tahap 7, karena menyangkut aturan uang.
 - Bagian ini diperbarui setelah tiap commit (lihat aturan di bawah).
 
 ## Aturan pemilik untuk B4 dan sesudahnya (2 Des 2026)
@@ -18,7 +67,11 @@
 ---
 
 
-## Tahap HD-2D B7: penutup pergantian tampilan (8 Des 2026, berjalan)
+# Arsip catatan tahap
+
+Catatan rinci tiap tahap, yang terbaru di atas. Butir terbuka di dalam catatan lama sudah dirangkum di bagian "Butir terbuka" di atas; yang tidak ada di sana sudah diselesaikan di tahap berikutnya.
+
+## Tahap HD-2D B7: penutup pergantian tampilan (8 Des 2026, selesai)
 
 Hanya tampilan, tautan, dan dokumentasi. Logika bisnis, Action, database, API, dan hak akses tidak berubah. Tidak ada migration baru. Printer: belum ada, cetak lewat printer biasa atau tidak dipakai.
 
@@ -109,6 +162,23 @@ Hanya membaca dan mengukur. Tiga perbaikan kecil yang jelas salah dikerjakan; si
   - Tes Pest yang sudah mencakup alur ini: `ShiftTest` 15, `CompleteSaleTest` 19, `PosHttpTest` 10, `VoidSaleTest` 10, `PostSavingTest` 28, `MemberActionsTest` 13, `AdjustStockTest` 18, `StockApiTest` 15, dan tes API terkait.
 - **Tes:** baru `WitaTengahMalamTest` (2 tes). Tidak ada tes yang diubah atau dihapus di bagian ini.
 - **Periksa:** Pest 632 (3.436 assertion), Vitest 248, Pint, tsc, lint, dan build lulus. `vp check` bersih untuk kode; yang dilaporkan hanya berkas markdown lama yang memang tidak pernah diformat `vp`.
+
+### Bagian 3: dokumentasi
+
+Hanya dokumen; tidak ada kode yang berubah.
+
+- **Baru:**
+  - `docs/hd2d-ringkasan.md`: konsep, halaman, teknologi (three.js, post-processing, aset Higgsfield), keputusan desain, hasil ukur akhir, dan batasan.
+  - `docs/demo.md`: naskah demo 5–7 menit, dengan persiapan, alur per waktu, dan cadangan bila ada masalah. Kata sandi ditulis "lihat seeder".
+  - `CREDITS.md` di akar: gambar Higgsfield (model GPT Image 2.6, total 149,75 kredit: Tahap A 12,75 dan A+ 137), gambar milik pemilik (zombie, penjaga inventaris, pelanggan lama, greepy, gambar barang contoh), gambar dari kode, dan tiga huruf berlisensi OFL. Rincian per aset tetap di `public/assets/hd2d/CREDITS.md`.
+- **README diperbarui:**
+  - Canvas 2D diganti three.js, dan fitur Beranda serta kasir disesuaikan dengan keadaan sekarang;
+  - tautan ke dokumen baru;
+  - kedua lab dan pilihan alamatnya;
+  - catatan port: bila 8000 terpakai, pakai port lain dan `SANCTUM_STATEFUL_DOMAINS`;
+  - kata sandi demo diganti "lihat seeder", dan contoh curl memakai `<kata-sandi>`;
+  - jumlah tes, struktur folder, dan asal aset.
+- **PROGRESS dirapikan:** status akhir proyek dan butir terbuka di atas, lalu catatan tahap lama dipindah ke bagian "Arsip catatan tahap" tanpa diubah isinya.
 
 ---
 
