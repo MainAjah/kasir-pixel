@@ -1,16 +1,17 @@
 import { Head, Link, router } from '@inertiajs/react';
 import ApiShiftController from '@/actions/App/Http/Controllers/Api/Pos/ShiftController';
-import PosController from '@/actions/App/Http/Controllers/Pos/PosController';
 import ShiftController from '@/actions/App/Http/Controllers/Pos/ShiftController';
-import { ApiErrorPanel, ApiLoading } from '@/components/api-status';
-import Heading from '@/components/heading';
-import InputError from '@/components/input-error';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import HdButton from '@/components/hd2d/button';
+import { HdApiError, HdApiLoading } from '@/components/hd2d/halaman/api-status';
+import { HdFormErrors } from '@/components/hd2d/halaman/form';
+import HdGuardCorner from '@/components/hd2d/halaman/guard-corner';
+import HdInput from '@/components/hd2d/input';
+import HdPanel from '@/components/hd2d/panel';
 import { useApi } from '@/hooks/use-api';
 import { useApiForm } from '@/hooks/use-api-form';
-import { formatRupiah, formatWaktu } from '@/lib/format';
+import { hdPageLayout } from '@/layouts/hd2d/page-layout';
+import { formatNumber, formatRupiah, formatWaktu } from '@/lib/format';
+import { KASIR_HREF } from '@/lib/kasir-href';
 
 type Summary = {
     id: number;
@@ -25,6 +26,7 @@ type Summary = {
  * Tutup shift. Sejak Tahap 11C halaman ini kerangka: ringkasan dari
  * `GET /api/v1/kasir/shift/tutup`, tutup lewat `POST /api/v1/kasir/shift/tutup`
  * (aturan tetap di CloseShift), lalu pindah ke halaman hasil shift.
+ * Tahap B6b: tampilan HD-2D; selisih tetap dihitung server.
  */
 export default function TutupShift() {
     const { data, error, reload } = useApi<{ data: Summary }>(
@@ -33,14 +35,14 @@ export default function TutupShift() {
 
     if (!data) {
         return (
-            <div className="max-w-lg p-4">
+            <>
                 <Head title="Tutup shift" />
                 {error ? (
-                    <ApiErrorPanel error={error} onRetry={reload} />
+                    <HdApiError error={error} onRetry={reload} />
                 ) : (
-                    <ApiLoading label="Memuat ringkasan shift" />
+                    <HdApiLoading label="Memuat ringkasan shift" />
                 )}
-            </div>
+            </>
         );
     }
 
@@ -49,104 +51,102 @@ export default function TutupShift() {
 
 function TutupShiftForm({ shift }: { shift: Summary }) {
     const form = useApiForm({ counted_cash: '', closing_note: '' });
+    const rows: [string, string][] = [
+        ['Dibuka', formatWaktu(shift.opened_at)],
+        ['Kas awal', formatRupiah(shift.opening_cash)],
+        ['Penjualan (tidak dibatalkan)', formatNumber(shift.sales_count)],
+        ['Penjualan tunai', formatRupiah(shift.cash_sales)],
+        ['Dibatalkan', formatNumber(shift.voided_count)],
+    ];
 
     return (
         <>
             <Head title="Tutup shift" />
 
-            <form
-                className="max-w-lg space-y-6 p-4"
-                onSubmit={(e) => {
-                    e.preventDefault();
-                    void form.submit<{ data: { id: number } }>(
-                        'POST',
-                        ApiShiftController.close.url(),
-                        {
-                            onSuccess: (body) =>
-                                router.visit(
-                                    ShiftController.show.url(body.data.id),
-                                ),
-                        },
-                    );
-                }}
+            <HdPanel
+                className="max-w-xl"
+                title="Tutup shift"
+                description="Hitung uang di laci, isi jumlahnya, lalu sistem membandingkannya dengan yang seharusnya ada."
             >
-                <Heading
-                    title="Tutup shift"
-                    description="Hitung uang di laci, isi jumlahnya, lalu sistem membandingkannya dengan yang seharusnya ada."
-                />
-
-                <dl className="grid grid-cols-2 gap-2 rounded-md border p-4 text-sm">
-                    <dt className="text-muted-foreground">Dibuka</dt>
-                    <dd className="text-right">
-                        {formatWaktu(shift.opened_at)}
-                    </dd>
-                    <dt className="text-muted-foreground">Kas awal</dt>
-                    <dd className="text-right">
-                        {formatRupiah(shift.opening_cash)}
-                    </dd>
-                    <dt className="text-muted-foreground">
-                        Penjualan (tidak dibatalkan)
-                    </dt>
-                    <dd className="text-right">{shift.sales_count}</dd>
-                    <dt className="text-muted-foreground">Penjualan tunai</dt>
-                    <dd className="text-right">
-                        {formatRupiah(shift.cash_sales)}
-                    </dd>
-                    <dt className="text-muted-foreground">Dibatalkan</dt>
-                    <dd className="text-right">{shift.voided_count}</dd>
+                <dl className="hd-rincian">
+                    {rows.map(([label, value]) => (
+                        <div key={label}>
+                            <dt>{label}</dt>
+                            <dd className="hd-angka">{value}</dd>
+                        </div>
+                    ))}
                 </dl>
 
-                <div className="grid gap-2">
-                    <Label htmlFor="counted_cash">
-                        Uang di laci setelah dihitung (Rp)
-                    </Label>
-                    <Input
+                <form
+                    className="hd-formulir mt-5"
+                    onSubmit={(e) => {
+                        e.preventDefault();
+                        void form.submit<{ data: { id: number } }>(
+                            'POST',
+                            ApiShiftController.close.url(),
+                            {
+                                onSuccess: (body) =>
+                                    router.visit(
+                                        ShiftController.show.url(body.data.id),
+                                    ),
+                            },
+                        );
+                    }}
+                >
+                    <HdInput
                         id="counted_cash"
                         type="number"
                         min={0}
                         autoFocus
+                        label="Uang di laci setelah dihitung (Rp)"
+                        leading="Rp"
+                        numeric
                         value={form.data.counted_cash}
+                        error={form.errors.counted_cash}
                         onChange={(e) =>
                             form.setData('counted_cash', e.target.value)
                         }
                     />
-                    <InputError message={form.errors.counted_cash} />
-                </div>
 
-                <div className="grid gap-2">
-                    <Label htmlFor="closing_note">
-                        Catatan (wajib bila ada selisih)
-                    </Label>
-                    <Input
+                    <HdInput
                         id="closing_note"
+                        label="Catatan (wajib bila ada selisih)"
                         value={form.data.closing_note}
+                        error={form.errors.closing_note}
                         onChange={(e) =>
                             form.setData('closing_note', e.target.value)
                         }
                     />
-                    <InputError message={form.errors.closing_note} />
-                </div>
 
-                <div className="flex items-center gap-3">
-                    <Button
-                        disabled={
-                            form.processing || form.data.counted_cash === ''
-                        }
-                    >
-                        Tutup shift
-                    </Button>
-                    <Button variant="ghost" asChild>
-                        <Link href={PosController.index()}>Batal</Link>
-                    </Button>
-                </div>
-            </form>
+                    <HdFormErrors errors={form.errors} />
+
+                    <div className="hd-formulir__kaki">
+                        <HdButton
+                            submit
+                            disabled={
+                                form.processing || form.data.counted_cash === ''
+                            }
+                        >
+                            Tutup shift
+                        </HdButton>
+                        <Link
+                            href={KASIR_HREF}
+                            className="hd-tombol hd-tombol--sekunder"
+                        >
+                            Batal
+                        </Link>
+                    </div>
+                </form>
+            </HdPanel>
+
+            <div className="flex justify-end">
+                <HdGuardCorner post="kasir" />
+            </div>
         </>
     );
 }
 
-TutupShift.layout = {
-    breadcrumbs: [
-        { title: 'Kasir', href: '/kasir' },
-        { title: 'Tutup shift', href: '/kasir/shift/tutup' },
-    ],
-};
+TutupShift.layout = hdPageLayout([
+    { title: 'Kasir', href: KASIR_HREF },
+    { title: 'Tutup shift', href: ShiftController.closing() },
+]);

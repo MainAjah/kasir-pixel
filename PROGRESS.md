@@ -2,10 +2,9 @@
 
 ## Keadaan terakhir dan langkah berikutnya
 
-- **Terakhir (8 Des 2026):** Tahap B6b sedang berjalan. Commit 1 (anggota dan simpanan) selesai: daftar anggota, formulir, buku simpanan, form setor/tarik, dialog pembalik, dan dialog keluar memakai kerangka dan komponen HD-2D. Rinciannya di bagian "Tahap HD-2D B6b" di bawah.
-  - Langkah 0 selesai (temuan stok air mineral dan biskuit kelapa ada di bagian B6b).
-  - Sebelumnya: pilihan "Transaksi" di pos Kasir langsung ke `/dashboard#kasir` (6c3cf1f), dan `kasir.png` serta tujuh komponen panel Beranda lama dihapus (5e6f2a4).
-- **Berikutnya:** B6b commit 2 (kasir dan shift: Riwayat, Struk, Hasil shift, Tutup shift, dan tautan "Kasir" ke `/dashboard#kasir`), lalu commit 3 (auth selain login), commit 4 (penghapusan konsep lama), dan ukur akhir.
+- **Terakhir (8 Des 2026):** Tahap B6b sedang berjalan. Commit 2 (kasir dan shift) selesai: Riwayat, Struk, Hasil shift, dan Tutup shift memakai kerangka HD-2D, dan semua tautan "Kasir" serta "Kembali ke kasir" di halaman itu menuju `/dashboard#kasir`. Hasil cetak struk diuji ulang: isi gambar dan teks PDF identik. Rinciannya di bagian "Tahap HD-2D B6b" di bawah.
+  - Commit 1 (anggota dan simpanan) dan Langkah 0 selesai lebih dulu.
+- **Berikutnya:** B6b commit 3 (auth selain login: lupa sandi, reset sandi, konfirmasi sandi, 2FA), commit 4 (penghapusan konsep lama, termasuk kelas `px-` di kertas cetak `receipt-paper.tsx` dengan uji ulang PDF), lalu ukur akhir dan laporan.
 - Bagian ini diperbarui setelah tiap commit (lihat aturan di bawah).
 
 ## Aturan pemilik untuk B4 dan sesudahnya (2 Des 2026)
@@ -49,6 +48,41 @@ Dibaca lewat Kartu Stok (`GET /api/v1/produk/{id}/mutasi`) dan detail penjualan 
   - Keluar anggota (`exit-member-dialog.tsx`): kini ada tombol "Tidak jadi", dan fokus awal di tombol itu agar Enter tidak langsung mengeluarkan anggota (dulu fokus awal ke tombol silang).
 - **`hd2d.css`:** `.hd-modal` kini `overflow-x: clip` dan `overflow-y: auto`. Berlian sudut yang diputar menjorok 1 px dan memunculkan batang gulir mendatar di modal yang lebih sempit dari 520 px.
 - **Tes:** Vitest 260, tsc, dan lint lulus. Tidak ada tes yang diubah.
+
+### Commit 2: kasir dan shift
+
+- **Tautan kasir:** `lib/kasir-href.ts` berisi `KASIR_HREF` (`/dashboard#kasir`). Remah "Kasir", "Ke kasir", "Kembali ke kasir", "Transaksi Baru", dan Batal di Tutup shift memakainya, tidak lagi `/kasir` yang hanya mengalihkan ke Beranda.
+- **Riwayat** (`kasir/riwayat.tsx`):
+  - Tab periode (`hd-tab`, `aria-current="page"`) dan tabel HD-2D yang bisa diurutkan per halaman, dengan lencana Selesai (hijau) dan Batal (merah).
+  - Tombol Struk dan Batalkan punya nama aksesibel per nomor faktur. Ada halaman-nav dan penjaga pojok Kasir.
+  - Dialog Batal memakai `HdModal`: fokus awal di Alasan, fokus terkunci (Tab berputar di dalam dialog), galat di ringkasan `role="alert"` dan isian `aria-invalid`, Esc menutup, lalu fokus kembali ke tombol Batalkan. Permintaannya tetap `POST /api/v1/penjualan/{id}/batal`.
+- **Struk** (`kasir/struk.tsx`):
+  - Layar "Transaksi Berhasil" ada di panel HD-2D dengan potret kasir.
+  - Tampilan biasa: tombol Cetak Struk dan Kembali ke riwayat, lalu gulungan perkamen B5.
+  - Kertas cetak (`ReceiptPaper`) dan lembar gaya cetak tidak diubah.
+- **Hasil shift dan Tutup shift:**
+  - Kedua halaman memakai panel HD-2D dengan daftar rincian.
+  - Selisih diberi kata "Pas", "Lebih", atau "Kurang" di lencananya. Nilainya tetap dari server: dihitung dikurangi seharusnya, di `CloseShift`.
+  - Tutup shift tetap halaman, bukan dialog. Isian uang memakai awalan "Rp", dan galat ada di ringkasan `role="alert"`.
+- **Uji ulang media cetak** (`.playwright-mcp/b6b-cetak-struk.js`, struk #10 dan #9, PDF lewat CDP dengan kertas CSS dan kertas termal 80 × 297 mm):
+  - **Sama persis dengan sebelum perubahan:**
+    - teks `#struk`;
+    - nol elemen terlihat di luar `#struk`;
+    - satu halaman;
+    - aliran isi PDF (gambar dan teks) serta berkas font, dibandingkan baris per baris setelah dibuka (build lama dipasang sementara di `public/build` lalu dikembalikan).
+  - **Yang berbeda hanya katalog PDF:** satu tujuan bernama `isi-halaman`, dari tautan "lewati ke isi" milik kerangka HD-2D, dan nomor objek yang bergeser satu karenanya. Ini tidak tercetak di kertas.
+  - Saya mencoba menyembunyikan tautan itu lewat lembar gaya cetak. Tidak berpengaruh, karena Chrome mengambil tujuan dari DOM, jadi perubahan itu saya batalkan.
+  - Sidik PDF utuh berubah karena katalog itu. Sidik baru, tetap sama di tiga kali jalan:
+    - #10: CSS `604289ee76051c72`, termal `739949d22279092a`;
+    - #9: CSS `6acb3ad8f18bfedd`, termal `5685a67df38d7be6`.
+  - Pada lebar 1366 px dengan media cetak, struk mulai di x 272 (dulu 256) karena menu samping HD-2D lebih lebar. Di kertas 80 mm menu itu tidak memakan tempat, jadi isi PDF-nya sama.
+- **Periksa** (`.playwright-mcp/b6b-kasir-periksa.js`, tangkapan di `.playwright-mcp/b6b/kasir/`):
+  - Tujuh keadaan di tiga ukuran (1920, 1366, 390): Riwayat semua, Riwayat hari ini, struk selesai, struk batal, hasil shift, tutup shift, dan struk yang tidak ada (404 Laravel).
+  - Tanpa gulir mendatar dan tanpa galat konsol.
+  - Semua isian berlabel. Tabel punya `caption` dan `th scope="col"`.
+  - Three.js tidak dimuat. Kanvas di halaman itu hanya sprite 2D penjaga pojok (27×41).
+  - Satu-satunya permintaan tulis (`POST /api/v1/penjualan/11/batal`) dicegat di browser.
+- **Tes:** Pest 619, Vitest 260, tsc, lint, dan format lulus. Tidak ada tes yang diubah.
 
 ---
 

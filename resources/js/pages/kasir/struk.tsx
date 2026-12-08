@@ -1,19 +1,22 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import { useEffect, useRef } from 'react';
 import ApiSaleController from '@/actions/App/Http/Controllers/Api/SaleController';
-import PosController from '@/actions/App/Http/Controllers/Pos/PosController';
 import SaleController from '@/actions/App/Http/Controllers/Pos/SaleController';
-import { ApiErrorPanel, ApiLoading } from '@/components/api-status';
 import BigPortrait from '@/components/beranda/big-portrait';
+import HdButton from '@/components/hd2d/button';
+import { HdApiError, HdApiLoading } from '@/components/hd2d/halaman/api-status';
+import HdPanel from '@/components/hd2d/panel';
 import HdScroll from '@/components/hd2d/scroll';
+import PixelGlyph from '@/components/pixel/pixel-glyph';
 import ReceiptPaper, {
     ReceiptLines,
     ReceiptPrintStyle,
 } from '@/components/pos/receipt-paper';
 import type { Receipt, ReceiptItem } from '@/components/pos/receipt-paper';
 import { useApi } from '@/hooks/use-api';
+import { hdPageLayout } from '@/layouts/hd2d/page-layout';
 import { formatRupiah, formatWaktu } from '@/lib/format';
-import { cn } from '@/lib/utils';
+import { KASIR_HREF } from '@/lib/kasir-href';
 
 /** Nota dari `GET /api/v1/penjualan/{id}` (Tahap 10, ditambah di Tahap 11C). */
 type ApiSale = {
@@ -35,7 +38,7 @@ type StoreEventFlash = {
     detail?: { number?: string };
 };
 
-/** Tanda centang 8 × 8 (tinta). */
+/** Tanda centang 8 × 8. */
 const CHECK = [
     '........',
     '.......#',
@@ -47,48 +50,14 @@ const CHECK = [
     '........',
 ];
 
-const BUTTON =
-    'flex h-12 w-full items-center justify-center border-2 border-px-tinta font-pixel text-lg text-px-tinta shadow-[3px_3px_0_var(--color-px-tinta)] focus-visible:ring-2 focus-visible:ring-px-biru-tua focus-visible:outline-none active:translate-x-[2px] active:translate-y-[2px] active:shadow-[1px_1px_0_var(--color-px-tinta)]';
-
-function CheckBadge() {
-    return (
-        <span className="mx-auto grid size-14 place-items-center border-2 border-px-tinta bg-px-daun shadow-[3px_3px_0_var(--color-px-tinta)]">
-            <svg
-                aria-hidden="true"
-                viewBox="0 0 8 8"
-                width={32}
-                height={32}
-                shapeRendering="crispEdges"
-                className="text-px-tinta"
-            >
-                {CHECK.flatMap((row, y) =>
-                    row
-                        .split('')
-                        .map((ch, x) =>
-                            ch === '#' ? (
-                                <rect
-                                    key={`${x},${y}`}
-                                    x={x}
-                                    y={y}
-                                    width={1}
-                                    height={1}
-                                    fill="currentColor"
-                                />
-                            ) : null,
-                        ),
-                )}
-            </svg>
-        </span>
-    );
-}
-
 /**
  * Struk penjualan (Tahap 5E-1). Tepat setelah bayar (flash sale.completed untuk
  * nota ini) tampil kartu "Transaksi Berhasil" dengan Cetak Struk dan Transaksi
  * Baru; bila dibuka dari riwayat, hanya struk dengan tombol cetak. Sejak Tahap
  * 11C halaman ini kerangka: nota dibaca dari `GET /api/v1/penjualan/{id}`.
  * Sejak Tahap B5 struk di layar berupa gulungan perkamen; yang tercetak tetap
- * kertas struk biasa.
+ * kertas struk biasa. Tahap B6b: kerangka HD-2D; isi dan hasil cetak struk
+ * tidak berubah (kertas cetak dan lembar gaya cetaknya sama).
  */
 export default function Struk({ saleId }: { saleId: number }) {
     const storeName = usePage().props.name;
@@ -124,14 +93,14 @@ export default function Struk({ saleId }: { saleId: number }) {
                     }}
                 />
             ) : (
-                <div className="p-4">
+                <>
                     <Head title="Struk" />
                     {error ? (
-                        <ApiErrorPanel error={error} onRetry={reload} />
+                        <HdApiError error={error} onRetry={reload} />
                     ) : (
-                        <ApiLoading label="Memuat struk" />
+                        <HdApiLoading label="Memuat struk" />
                     )}
-                </div>
+                </>
             )}
         </>
     );
@@ -189,121 +158,98 @@ function StrukBody({
             <ReceiptPrintStyle />
 
             {justPaid ? (
-                <div className="flex flex-wrap items-start justify-center gap-8 p-4 lg:p-8">
-                    <section
+                <div className="flex flex-wrap items-start justify-center gap-8">
+                    <HdPanel
+                        solid
                         aria-labelledby="berhasil"
-                        className="w-full max-w-sm"
+                        className="w-full max-w-sm text-center"
                     >
-                        <div className="-mb-1 flex justify-center">
+                        <div className="-mt-2 mb-2 flex justify-center">
                             <BigPortrait
                                 post="kasir"
-                                size={200}
-                                capHeight={170}
+                                size={160}
+                                capHeight={150}
                             />
                         </div>
-                        <div className="space-y-4 bg-px-sorotan p-6 text-center pixel-frame">
-                            <CheckBadge />
-                            <h2
-                                id="berhasil"
-                                className="font-pixel text-3xl text-px-tinta"
-                            >
-                                Transaksi Berhasil!
-                            </h2>
+                        <span
+                            aria-hidden="true"
+                            className="mx-auto grid size-14 place-items-center border border-[color:var(--hd-emas)] bg-[color:rgb(159_211_154_/_0.12)] text-[color:var(--hd-hijau)]"
+                        >
+                            <PixelGlyph rows={CHECK} scale={4} />
+                        </span>
+                        <h2 id="berhasil" className="hd-judul mt-3 text-2xl">
+                            Transaksi Berhasil!
+                        </h2>
+                        <p className="hd-pengantar mt-3">Total pembayaran</p>
+                        <p className="hd-judul hd-angka text-3xl">
+                            {formatRupiah(sale.total)}
+                        </p>
+                        <dl className="hd-rincian my-4 border-y border-[color:var(--hd-garis-dalam)] py-3 text-left">
                             <div>
-                                <p className="text-sm text-px-bayangan">
-                                    Total pembayaran
-                                </p>
-                                <p className="font-pixel text-4xl text-px-tinta">
-                                    {formatRupiah(sale.total)}
-                                </p>
+                                <dt>{sale.method ?? 'Dibayar'}</dt>
+                                <dd className="hd-angka font-semibold">
+                                    {formatRupiah(sale.tendered)}
+                                </dd>
                             </div>
-                            <dl className="grid grid-cols-2 gap-2 border-y-2 border-dashed border-px-lantai py-3 text-sm">
-                                <div>
-                                    <dt className="text-px-bayangan">
-                                        {sale.method ?? 'Dibayar'}
-                                    </dt>
-                                    <dd className="font-pixel text-lg text-px-tinta">
-                                        {formatRupiah(sale.tendered)}
-                                    </dd>
-                                </div>
-                                <div>
-                                    <dt className="text-px-bayangan">
-                                        Kembalian
-                                    </dt>
-                                    <dd className="font-pixel text-lg text-px-tinta">
-                                        {formatRupiah(sale.change)}
-                                    </dd>
-                                </div>
-                            </dl>
-                            <div className="space-y-3">
-                                <button
-                                    type="button"
-                                    onClick={() => window.print()}
-                                    className={cn(
-                                        BUTTON,
-                                        'bg-px-dinding hover:bg-px-lampu',
-                                    )}
-                                >
-                                    Cetak Struk
-                                </button>
-                                <Link
-                                    href={PosController.index()}
-                                    ref={nextRef}
-                                    className={cn(
-                                        BUTTON,
-                                        'bg-px-kunyit hover:bg-px-kunyit-tua',
-                                    )}
-                                >
-                                    Transaksi Baru
-                                </Link>
+                            <div>
+                                <dt>Kembalian</dt>
+                                <dd className="hd-angka font-semibold">
+                                    {formatRupiah(sale.change)}
+                                </dd>
                             </div>
-                            <p className="text-xs text-px-bayangan">
-                                Nota {sale.number}.{' '}
-                                <Link
-                                    href={SaleController.index()}
-                                    className="font-semibold text-px-tinta underline"
-                                >
-                                    Lihat riwayat
-                                </Link>
-                            </p>
+                        </dl>
+                        <div className="grid gap-3">
+                            <HdButton
+                                variant="sekunder"
+                                block
+                                onClick={() => window.print()}
+                            >
+                                Cetak Struk
+                            </HdButton>
+                            <Link
+                                href={KASIR_HREF}
+                                ref={nextRef}
+                                className="hd-tombol hd-tombol--primer hd-tombol--besar hd-tombol--penuh"
+                            >
+                                Transaksi Baru
+                            </Link>
                         </div>
-                    </section>
+                        <p className="hd-pengantar mt-4">
+                            Nota {sale.number}.{' '}
+                            <Link
+                                href={SaleController.index()}
+                                className="hd-tautan"
+                            >
+                                Lihat riwayat
+                            </Link>
+                        </p>
+                    </HdPanel>
 
                     <StrukGulungan store={store_name} sale={sale} />
                 </div>
             ) : (
-                <div className="space-y-4 p-4">
-                    <div className="flex flex-wrap gap-2">
-                        <button
-                            type="button"
-                            onClick={() => window.print()}
-                            className={cn(
-                                BUTTON,
-                                'h-10 w-auto bg-px-kunyit px-4 text-base hover:bg-px-kunyit-tua',
-                            )}
-                        >
-                            Cetak Struk
-                        </button>
-                        <Link
-                            href={SaleController.index()}
-                            className={cn(
-                                BUTTON,
-                                'h-10 w-auto bg-px-dinding px-4 text-base hover:bg-px-lampu',
-                            )}
-                        >
-                            Kembali ke riwayat
-                        </Link>
+                <>
+                    <div className="hd-alat">
+                        <div className="flex flex-wrap gap-2">
+                            <HdButton onClick={() => window.print()}>
+                                Cetak Struk
+                            </HdButton>
+                            <Link
+                                href={SaleController.index()}
+                                className="hd-tombol hd-tombol--sekunder"
+                            >
+                                Kembali ke riwayat
+                            </Link>
+                        </div>
                     </div>
                     <StrukGulungan store={store_name} sale={sale} />
-                </div>
+                </>
             )}
         </>
     );
 }
 
-Struk.layout = {
-    breadcrumbs: [
-        { title: 'Kasir', href: '/kasir' },
-        { title: 'Struk penjualan', href: '/kasir/penjualan' },
-    ],
-};
+Struk.layout = hdPageLayout([
+    { title: 'Kasir', href: KASIR_HREF },
+    { title: 'Struk penjualan', href: SaleController.index() },
+]);
