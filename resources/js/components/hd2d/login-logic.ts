@@ -58,11 +58,13 @@ export function firstLoginError(
 /**
  * Kalimat dialog penjaga toko. Pesan galat dan status ditampilkan apa adanya
  * dari server (tidak diubah); hanya sapaan dan teks memuat yang milik halaman.
+ * Halaman auth lain (Tahap B6b) memberi sapaan sendiri lewat `sapaan`.
  */
 export function loginDialogLine(input: {
     processing: boolean;
     errors: Partial<Record<string, string>>;
     status?: string | null;
+    sapaan?: string;
 }): { message: string; tone: HdTone } {
     if (input.processing) {
         return { message: LOGIN_TEXT.memeriksa, tone: 'normal' };
@@ -78,7 +80,7 @@ export function loginDialogLine(input: {
         return { message: input.status, tone: 'sukses' };
     }
 
-    return { message: LOGIN_TEXT.sapaan, tone: 'normal' };
+    return { message: input.sapaan ?? LOGIN_TEXT.sapaan, tone: 'normal' };
 }
 
 /**

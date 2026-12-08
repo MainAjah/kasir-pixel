@@ -1,10 +1,14 @@
 import { Form, Head } from '@inertiajs/react';
-import InputError from '@/components/input-error';
-import PasswordInput from '@/components/password-input';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import HdButton from '@/components/hd2d/button';
+import HdPasswordInput from '@/components/hd2d/halaman/password-input';
+import HdInput from '@/components/hd2d/input';
+import { loginDialogLine } from '@/components/hd2d/login-logic';
 import { Spinner } from '@/components/ui/spinner';
+import {
+    HdAuthDialog,
+    HdAuthPanel,
+    hdAuthLayout,
+} from '@/layouts/hd2d/auth-layout';
 import { update } from '@/routes/password';
 
 type Props = {
@@ -13,84 +17,90 @@ type Props = {
     passwordRules: string;
 };
 
+/**
+ * Atur ulang kata sandi (Tahap B6b: HD-2D seperti login B3). Isian, token,
+ * aturan kata sandi, dan validasi tetap milik Fortify.
+ */
 export default function ResetPassword({ token, email, passwordRules }: Props) {
     return (
         <>
-            <Head title="Reset password" />
+            <Head title="Atur ulang kata sandi" />
 
             <Form
                 {...update.form()}
                 transform={(data) => ({ ...data, token, email })}
                 resetOnSuccess={['password', 'password_confirmation']}
+                className="hd-login__kolom"
             >
-                {({ processing, errors }) => (
-                    <div className="grid gap-6">
-                        <div className="grid gap-2">
-                            <Label htmlFor="email">Email</Label>
-                            <Input
-                                id="email"
-                                type="email"
-                                name="email"
-                                autoComplete="email"
-                                value={email}
-                                className="mt-1 block w-full"
-                                readOnly
-                            />
-                            <InputError
-                                message={errors.email}
-                                className="mt-2"
-                            />
-                        </div>
+                {({ processing, errors }) => {
+                    const line = loginDialogLine({
+                        processing,
+                        errors,
+                        sapaan: 'Buat kata sandi baru, lalu ulangi sekali lagi supaya tidak salah ketik.',
+                    });
 
-                        <div className="grid gap-2">
-                            <Label htmlFor="password">Password</Label>
-                            <PasswordInput
-                                id="password"
-                                name="password"
-                                autoComplete="new-password"
-                                className="mt-1 block w-full"
-                                autoFocus
-                                placeholder="Password"
-                                passwordrules={passwordRules}
-                            />
-                            <InputError message={errors.password} />
-                        </div>
+                    return (
+                        <>
+                            <HdAuthPanel
+                                title="Atur ulang kata sandi"
+                                description="Buat kata sandi baru untuk akun ini."
+                            >
+                                <HdInput
+                                    id="email"
+                                    type="email"
+                                    name="email"
+                                    label="Email"
+                                    autoComplete="email"
+                                    value={email}
+                                    readOnly
+                                    error={errors.email}
+                                />
 
-                        <div className="grid gap-2">
-                            <Label htmlFor="password_confirmation">
-                                Confirm password
-                            </Label>
-                            <PasswordInput
-                                id="password_confirmation"
-                                name="password_confirmation"
-                                autoComplete="new-password"
-                                className="mt-1 block w-full"
-                                placeholder="Confirm password"
-                                passwordrules={passwordRules}
-                            />
-                            <InputError
-                                message={errors.password_confirmation}
-                                className="mt-2"
-                            />
-                        </div>
+                                <HdPasswordInput
+                                    id="password"
+                                    name="password"
+                                    label="Kata sandi baru"
+                                    autoComplete="new-password"
+                                    autoFocus
+                                    passwordrules={passwordRules}
+                                    error={errors.password}
+                                />
 
-                        <Button
-                            type="submit"
-                            className="mt-4 w-full"
-                            disabled={processing}
-                            data-test="reset-password-button"
-                        >
-                            {processing && <Spinner />}
-                            Reset password
-                        </Button>
-                    </div>
-                )}
+                                <HdPasswordInput
+                                    id="password_confirmation"
+                                    name="password_confirmation"
+                                    label="Ulangi kata sandi baru"
+                                    autoComplete="new-password"
+                                    passwordrules={passwordRules}
+                                    error={errors.password_confirmation}
+                                />
+
+                                <HdButton
+                                    submit
+                                    size="besar"
+                                    block
+                                    className="hd-login__tombol"
+                                    disabled={processing}
+                                    aria-busy={processing || undefined}
+                                    data-test="reset-password-button"
+                                >
+                                    {processing && (
+                                        <Spinner aria-hidden="true" />
+                                    )}
+                                    Simpan kata sandi
+                                </HdButton>
+                            </HdAuthPanel>
+
+                            <HdAuthDialog
+                                message={line.message}
+                                tone={line.tone}
+                            />
+                        </>
+                    );
+                }}
             </Form>
         </>
     );
 }
 
-ResetPassword.layout = {
-    title: 'Reset password',
-    description: 'Please enter your new password below',
-};
+ResetPassword.layout = hdAuthLayout;

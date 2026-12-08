@@ -100,6 +100,29 @@ describe('kalimat dialog penjaga toko', () => {
         });
     });
 
+    it('halaman auth lain (B6b) memberi sapaan sendiri; galat dan status tetap didahulukan', () => {
+        const sapaan = 'Sapaan halaman lain.';
+
+        expect(
+            loginDialogLine({ processing: false, errors: {}, sapaan }),
+        ).toEqual({ message: sapaan, tone: 'normal' });
+        expect(
+            loginDialogLine({
+                processing: false,
+                errors: { code: 'Kode salah.' },
+                sapaan,
+            }),
+        ).toEqual({ message: 'Kode salah.', tone: 'galat' });
+        expect(
+            loginDialogLine({
+                processing: false,
+                errors: {},
+                status: 'Tautan terkirim.',
+                sapaan,
+            }),
+        ).toEqual({ message: 'Tautan terkirim.', tone: 'sukses' });
+    });
+
     it('pesan galat server ditampilkan apa adanya: email dulu, lalu kata sandi, lalu sisanya', () => {
         expect(
             firstLoginError({ password: 'sandi', email: 'email', lain: 'x' }),

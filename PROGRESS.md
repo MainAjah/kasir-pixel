@@ -2,9 +2,9 @@
 
 ## Keadaan terakhir dan langkah berikutnya
 
-- **Terakhir (8 Des 2026):** Tahap B6b sedang berjalan. Commit 2 (kasir dan shift) selesai: Riwayat, Struk, Hasil shift, dan Tutup shift memakai kerangka HD-2D, dan semua tautan "Kasir" serta "Kembali ke kasir" di halaman itu menuju `/dashboard#kasir`. Hasil cetak struk diuji ulang: isi gambar dan teks PDF identik. Rinciannya di bagian "Tahap HD-2D B6b" di bawah.
-  - Commit 1 (anggota dan simpanan) dan Langkah 0 selesai lebih dulu.
-- **Berikutnya:** B6b commit 3 (auth selain login: lupa sandi, reset sandi, konfirmasi sandi, 2FA), commit 4 (penghapusan konsep lama, termasuk kelas `px-` di kertas cetak `receipt-paper.tsx` dengan uji ulang PDF), lalu ukur akhir dan laporan.
+- **Terakhir (8 Des 2026):** Tahap B6b sedang berjalan. Commit 3 (auth selain login) selesai: lupa sandi, atur ulang sandi, konfirmasi sandi, dan kode dua langkah memakai gaya login B3 dengan latar gambar statis (tanpa three.js). Rinciannya di bagian "Tahap HD-2D B6b" di bawah.
+  - Commit 1 (anggota dan simpanan), commit 2 (kasir dan shift), dan Langkah 0 selesai lebih dulu.
+- **Berikutnya:** B6b commit 4 (penghapusan konsep lama, termasuk tata letak auth lama yang kini tidak dipakai dan kelas `px-` di kertas cetak `receipt-paper.tsx` dengan uji ulang PDF), lalu ukur akhir dan laporan.
 - Bagian ini diperbarui setelah tiap commit (lihat aturan di bawah).
 
 ## Aturan pemilik untuk B4 dan sesudahnya (2 Des 2026)
@@ -83,6 +83,31 @@ Dibaca lewat Kartu Stok (`GET /api/v1/produk/{id}/mutasi`) dan detail penjualan 
   - Three.js tidak dimuat. Kanvas di halaman itu hanya sprite 2D penjaga pojok (27×41).
   - Satu-satunya permintaan tulis (`POST /api/v1/penjualan/11/batal`) dicegat di browser.
 - **Tes:** Pest 619, Vitest 260, tsc, lint, dan format lulus. Tidak ada tes yang diubah.
+
+### Commit 3: auth selain login
+
+- **Kerangka** `layouts/hd2d/auth-layout.tsx`:
+  - Memakai kelas login B3 (`hd2d-login.css`), dengan latar gambar statis `konsep-senja.png`, yaitu latar cadangan login. Tidak ada three.js dan tidak ada animasi masuk.
+  - Mulai 1024 px panel ada di kanan. Di bawah 1024 px gambar ada di atas dan panel di bawahnya, sama dengan login.
+  - Isinya `HdAuthPanel` (judul berpendar dan keterangan) dan `HdAuthDialog` (dialog penjaga toko).
+  - Tiap halaman memasangnya lewat `Halaman.layout = hdAuthLayout`. `app.tsx` kini mengembalikan `null` untuk `auth/*`, jadi CSS login tidak ikut ke bundel utama.
+- **Halaman:**
+  - `forgot-password`: email, lalu "Kirim tautan atur ulang", lalu tautan kembali ke halaman masuk.
+  - `reset-password`: email (hanya baca), kata sandi baru, dan ulangi kata sandi baru, dengan tombol lihat milik `HdPasswordInput` B6.
+  - `confirm-password`: kata sandi, lalu "atau", lalu passkey, dengan urutan seperti login.
+  - `two-factor-challenge`: enam kotak kode dengan gaya `hd-otp` dari pengaturan dua langkah B6, berlabel "Kode autentikasi 6 angka", dan tombol ganti ke kode pemulihan.
+  - Teks di layar kini berbahasa Indonesia. Pesan galat dan status tetap dari server, tidak diubah.
+  - Nama isian, rute, `transform`, `resetOnSuccess`, `resetOnError`, dan atribut `data-test` sama dengan sebelumnya.
+- **Galat:**
+  - Tampil di bawah isian, terhubung lewat `aria-invalid` dan `aria-describedby`.
+  - Galat pertama juga diucapkan penjaga toko. Dialognya punya wilayah `role="status"`, jadi pembaca layar mendengarnya sekali.
+- **`login-logic.ts`:** `loginDialogLine` menerima `sapaan` opsional. Login tetap memakai sapaan lamanya. Ada satu tes Vitest baru untuk ini, tidak ada tes lama yang diubah.
+- **Periksa:**
+  - Skrip `.playwright-mcp/b6b-auth-periksa.js` dan `b6b-auth-2fa.js`; tangkapan layar di `.playwright-mcp/b6b/auth/`.
+  - Empat halaman di tiga ukuran, ditambah keadaan galat: fokus awal benar, semua isian berlabel, tanpa gulir mendatar, tanpa galat konsol, dan three.js tidak dimuat.
+  - Semua POST dicegat di browser dan dijawab galat tiruan.
+  - Tantangan dua langkah dibuka lewat respons Inertia tiruan, karena tidak ada akun 2FA uji.
+- **Tes:** Pest 619, Vitest 261, tsc, lint, dan format lulus.
 
 ---
 

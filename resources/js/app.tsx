@@ -5,7 +5,6 @@ import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
 import AppLayout from '@/layouts/app-layout';
-import AuthLayout from '@/layouts/auth-layout';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
@@ -15,9 +14,9 @@ void createInertiaApp({
         switch (true) {
             case name === 'welcome':
             case name === 'dashboard':
-                return null;
+            // Halaman auth/ memasang kerangka HD-2D sendiri (login B3, lainnya B6b).
             case name.startsWith('auth/'):
-                return AuthLayout;
+                return null;
             // Halaman settings/ memasang kerangka HD-2D sendiri (Tahap B6).
             default:
                 return AppLayout;
