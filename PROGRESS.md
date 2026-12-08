@@ -2,9 +2,15 @@
 
 ## Keadaan terakhir dan langkah berikutnya
 
-- **Terakhir (8 Des 2026):** Tahap B6b sedang berjalan. Commit 4 (penghapusan konsep lama) selesai: 54 berkas lama dihapus, token `px-` dan `kopi-` serta font piksel dicabut, dan tampilan 21 halaman serta PDF struk terbukti tidak berubah. Rinciannya di bagian "Tahap HD-2D B6b" di bawah.
-  - Langkah 0 dan commit 1 sampai 3 (anggota dan simpanan, kasir dan shift, auth) selesai lebih dulu.
-- **Berikutnya:** ukur akhir B6b (kontras, bundel dibanding sebelum B6b, waktu muat, tiap peran, three.js hanya di login, kasir, dan Beranda), lalu laporan akhir.
+- **Terakhir (8 Des 2026):** Tahap B6b selesai. Semua halaman kelompok B bertema HD-2D (anggota, kasir, auth), konsep lama dihapus (commit 4), dan ukur akhir tercatat di bagian "Tahap HD-2D B6b" di bawah.
+  - Peran, kontras, three.js, bundel, waktu muat, dan dialog lulus.
+- **Berikutnya:** menunggu keputusan pemilik soal butir terbuka:
+  - halaman `welcome` di `/`, yang masih halaman bawaan Laravel;
+  - halaman galat 403, 404, dan 429 bawaan Laravel;
+  - nama folder `diorama`;
+  - paket npm yang tidak lagi diimpor;
+  - lab `hd2d-scene-lab` yang memuat three.js.
+- **Model yang disarankan:** Sonnet, upaya sedang.
 - Bagian ini diperbarui setelah tiap commit (lihat aturan di bawah).
 
 ## Aturan pemilik untuk B4 dan sesudahnya (2 Des 2026)
@@ -19,7 +25,7 @@
 ---
 
 
-## Tahap HD-2D B6b: kelompok B bertema HD-2D (8 Des 2026, berjalan)
+## Tahap HD-2D B6b: kelompok B bertema HD-2D (8 Des 2026, selesai)
 
 Hanya tampilan dan tautan. Logika bisnis, Action, database, API, perhitungan uang, dan hak akses tidak berubah. Tidak ada migration baru.
 
@@ -158,6 +164,54 @@ Dibaca lewat Kartu Stok (`GET /api/v1/produk/{id}/mutasi`) dan detail penjualan 
     - komentar di beberapa berkas dan tes.
     - Mengganti nama folder itu bukan bagian tahap ini.
 - **Tes:** Pest 619, Vitest 244 (261 dikurangi 17 tes di atas), Pint, tsc, lint, format, dan build lulus.
+
+### Ukur akhir B6b
+
+Diukur dengan Chrome headless terisolasi di `localhost:8001` (skrip scratchpad `b6b-akhir.mjs`, `b6b-akhir2.mjs`, `b6b-akhir3.mjs`). Semua permintaan tulis dicegat di browser, jadi tidak ada data yang berubah. Satu-satunya yang tercegat: `POST /api/v1/anggota` dari uji galat formulir.
+
+- **Peran (16 halaman per peran):**
+  - **Admin:** semua 200. Menu: Beranda, Produk, Barang masuk, Penyesuaian stok, Supplier, Kategori, Laporan penjualan dan inventaris, Anggota, Pengguna, Hak akses.
+  - **Kasir:** 200 di Beranda, Produk, keempat halaman kasir, profil, dan konfirmasi sandi. 403 di Anggota (3 halaman), Stok keluar, Supplier, Laporan, Pengguna, dan Hak akses. Menu: Beranda dan Produk.
+  - **Bendahara:** 200 di Beranda, Anggota (3 halaman), profil, dan konfirmasi sandi. 403 di keempat halaman kasir dan semua halaman inventaris, laporan, dan admin. Menu: Beranda dan Anggota.
+  - Hanya tiga peran ini yang ada di `App\Enums\Role`.
+  - Galat konsol hanya baris "403 Forbidden" dari halaman yang memang ditolak.
+- **Three.js (`hd2d-scene`):** dimuat hanya di `/login` dan `/dashboard`. Kasir berada di Beranda (`/dashboard#kasir`). Tidak dimuat di 14 halaman lain yang diuji, termasuk lupa sandi dan atur ulang sandi.
+- **Kontras dari piksel nyata:** halaman B6b di 1366 dan 390, plus lupa sandi dan atur ulang sandi. Tidak ada teks di bawah 4,5:1.
+  - Terendah 5,5:1 di buku simpanan dan tutup shift (1366).
+  - Halaman lain 5,96 sampai 8,37.
+- **Bundel** (build sebelum B6b dibanding sekarang, nama berkas tanpa hash):
+  - Semua aset: 879,5 → 777,1 KB gzip (−102,4 KB), sebagian besar dari font Pixelify yang dicabut.
+  - JS: 512,1 → 499,4 KB gzip. CSS: 32,3 → 27,4 KB gzip.
+  - Muatan awal `app.tsx`: 12 → 6 berkas, 181,7 → 152,1 KB gzip.
+  - `hd2d-scene` (three.js) tetap 100,3 KB gzip dan tetap dimuat terpisah.
+  - Potongan `page-layout` naik 14 KB gzip, karena halaman anggota, kasir, dan auth kini memakai kerangka HD-2D bersama.
+- **Waktu muat** (1366, cache hangat, median 5 kali, sampai baris tabel pertama tampil):
+
+  | Halaman | Sampai isi tampil | DOMContentLoaded |
+  | --- | --- | --- |
+  | `/anggota` | 176 ms | 94 ms |
+  | `/anggota/1` | 282 ms | 94 ms |
+  | `/kasir/penjualan` | 269 ms | 105 ms |
+  | `/kasir/shift/4` | 184 ms | 87 ms |
+
+- **Keadaan anggota di 1920, 1366, dan 390** (tangkapan di `.playwright-mcp/b6b/akhir/`): tanpa gulir mendatar di semua keadaan.
+  - Ada data, kosong (pencarian tanpa hasil), saring "Keluar", dan halaman-nav (metadata tiruan 3 halaman: `‹ 1 2 3 ›`, halaman 1 `aria-current`).
+  - Galat API: GET dijawab 500 tiruan, lalu tampil "Terjadi galat di server" dengan tombol Coba lagi.
+  - Galat formulir: POST dijawab 422 tiruan. Galat tampil di bawah isian (`aria-invalid` dan `aria-describedby`) dan di ringkasan `role="alert"`.
+  - Buku simpanan.
+  - Dialog Keluar anggota: fokus awal di "Tidak jadi", Tab berputar di dalam dialog, Esc menutup, lalu fokus kembali ke "Keluar anggota".
+  - Dialog Pembalikan: fokus awal di Alasan, Tab terkunci, Esc menutup, lalu fokus kembali ke "Balik".
+- **Kasir dan auth** diperiksa di tiga ukuran pada commit 2 dan 3 (lihat di atas).
+
+### Butir terbuka B6b (menunggu keputusan pemilik)
+
+- **`/` (`pages/welcome.tsx`):** masih halaman bawaan Laravel berbahasa Inggris dan bukan HD-2D. Halaman ini tidak termasuk kelompok B, jadi tidak saya ubah.
+  - Pilihannya: dialihkan ke `/login` atau `/dashboard`, atau dibuat HD-2D.
+- **Halaman galat 403, 404, dan 429:** masih halaman bawaan Laravel, bukan HD-2D. Aturan pemilik: 429 login tetap halaman 429, jadi bila ingin bertema, cukup ganti tampilannya dan tetap sebagai halaman.
+- **Nama `diorama`:** dipakai mesin adegan HD-2D (`resources/js/diorama/`), rute API `api/diorama`, dan `SimulateSaleController`. Mengganti nama menyentuh API, jadi tidak dikerjakan.
+- **Paket npm yang tidak lagi diimpor:** `@radix-ui/react-avatar`, `-checkbox`, `-collapsible`, `-label`, `-navigation-menu`, `-select`, `-toggle`, dan `-toggle-group`. Paket ini tidak ikut ke bundel, dan mencopotnya mengubah `package.json`, jadi perlu izin.
+- **`/hd2d-scene-lab`** (khusus admin, pratinjau B2) memuat three.js. Ini lab, bukan halaman aplikasi. Boleh dihapus bila tidak dipakai lagi.
+- **Tujuan bernama `isi-halaman` di PDF struk:** berasal dari tautan "lewati ke isi". Tidak tercetak di kertas, tetapi membuat sidik PDF utuh berbeda dari sebelum B6b.
 
 ---
 
