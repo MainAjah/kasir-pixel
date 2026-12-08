@@ -2,15 +2,8 @@
 
 ## Keadaan terakhir dan langkah berikutnya
 
-- **Terakhir (8 Des 2026):** Tahap B6b selesai. Semua halaman kelompok B bertema HD-2D (anggota, kasir, auth), konsep lama dihapus (commit 4), dan ukur akhir tercatat di bagian "Tahap HD-2D B6b" di bawah.
-  - Peran, kontras, three.js, bundel, waktu muat, dan dialog lulus.
-- **Berikutnya:** menunggu keputusan pemilik soal butir terbuka:
-  - halaman `welcome` di `/`, yang masih halaman bawaan Laravel;
-  - halaman galat 403, 404, dan 429 bawaan Laravel;
-  - nama folder `diorama`;
-  - paket npm yang tidak lagi diimpor;
-  - lab `hd2d-scene-lab` yang memuat three.js.
-- **Model yang disarankan:** Sonnet, upaya sedang.
+- **Terakhir (8 Des 2026):** Tahap B7 berjalan. Bagian 1 selesai: `/` mengalihkan, halaman galat HD-2D, 8 paket radix dicabut, dan catatan kertas struk di `docs/cetak-struk.md`. Rinciannya di bagian "Tahap HD-2D B7" di bawah.
+- **Berikutnya:** B7 Bagian 2 (audit akhir: semua halaman di tiga ukuran per peran, kontras, axe, performa, sisa konsep lama, zona waktu, alur lengkap), lalu Bagian 3 (dokumentasi).
 - Bagian ini diperbarui setelah tiap commit (lihat aturan di bawah).
 
 ## Aturan pemilik untuk B4 dan sesudahnya (2 Des 2026)
@@ -21,6 +14,43 @@
   - Efek adegan hanya hiasan tambahan.
 - **Setelah tiap commit kecil (B4a sampai B4e)**, catat keadaan terakhir dan langkah berikutnya di bagian atas berkas ini, agar sesi bisa dilanjutkan bila percakapan dipadatkan.
 - **Pesan batas percobaan login tetap halaman 429.** Jangan diubah ke dialog penjaga toko.
+
+---
+
+
+## Tahap HD-2D B7: penutup pergantian tampilan (8 Des 2026, berjalan)
+
+Hanya tampilan, tautan, dan dokumentasi. Logika bisnis, Action, database, API, dan hak akses tidak berubah. Tidak ada migration baru. Printer: belum ada, cetak lewat printer biasa atau tidak dipakai.
+
+### Bagian 1: sisa butir
+
+- **Rute `/`:** tamu dialihkan ke `/login`, pengguna yang sudah masuk ke `/dashboard`. Nama rute tetap `home`, karena keluar (logout) mengarah ke sana. `pages/welcome.tsx` kini tidak dipakai rute mana pun. Berkasnya belum dihapus karena menghapus berkas perlu izin (lihat butir terbuka).
+- **Halaman galat HD-2D (`pages/galat.tsx`):**
+  - Memakai kerangka auth B6b: latar gambar statis tanpa three.js, panel, dan dialog penjaga toko. Berlaku untuk 403, 404, 419, dan 429; 500 dan 503 hanya bila `APP_DEBUG` mati, agar jejak galat tetap terlihat saat pengembangan.
+  - Dipasang lewat `$exceptions->respond()` di `bootstrap/app.php`, yang memanggil `App\Http\ErrorPage`.
+  - Kode status tidak berubah. Header `Retry-After` dan `X-RateLimit-*` dibawa.
+  - Permintaan `api/*` dan JSON tidak disentuh, jadi API tetap JSON.
+  - 429 login tetap halaman penuh, tidak menjadi dialog di login. Keterangannya menyebut lama tunggu dari `Retry-After`.
+  - Yang dikirim ke halaman hanya kode, judul baku, status masuk, dan lama tunggu. Pesan pengecualian tidak pernah dikirim (ada tesnya).
+  - Judul diterjemahkan lewat `lang/id.json`: Akses ditolak, Halaman tidak ditemukan, Sesi halaman kedaluwarsa, Terlalu banyak percobaan, Terjadi galat di server, Sedang dalam perawatan.
+  - **Tombol:** pengguna yang masuk ke Beranda, tamu ke halaman masuk.
+    - Alamat yang tidak cocok dengan rute mana pun tidak melewati grup web, jadi sesinya tidak terbaca. Tombolnya "Kembali ke halaman awal" ke `/`, yang mengalihkan sesuai status.
+    - Saya sempat mencoba rute fallback agar sesi terbaca, tetapi itu mengubah 405 menjadi 404 (atau sebaliknya) untuk rute lain, dan tiga tes lama gagal. Jadi rute fallback tidak dipakai.
+- **Paket npm:** 8 paket `@radix-ui` dicabut dari `package.json` dan `package-lock.json` setelah pencarian impor di `resources`, `tests`, `vite.config.ts`, dan `docs` menunjukkan nol pemakai: avatar, checkbox, collapsible, label, navigation-menu, select, toggle, toggle-group.
+  - Perubahan lockfile hanya penghapusan (273 baris), tanpa pembaruan paket lain.
+  - Paket yang masih dipakai `ui/` tetap: dialog, dropdown-menu, separator, slot, tooltip.
+- **Ukuran kertas struk:** tidak diubah, karena belum ada printer. Temuan dan cara mengubahnya ditulis di `docs/cetak-struk.md`:
+  - `@page { size: 80mm auto }` tidak sah, jadi Chrome memakai kertas pilihan dialog cetak.
+  - Di A4, struk mulai kira-kira 7 cm dari kiri.
+- **Periksa** (skrip scratchpad `b7-galat.mjs`, tangkapan di `.playwright-mcp/b7/galat/`):
+  - Enam keadaan di 1920, 1366, dan 390: 403 kasir, 404 tamu, 404 masuk, 419, 429, dan 500. Ketiga yang terakhir memakai HTML 404 asli dengan props diganti, jadi batas login tidak dipicu.
+  - Kode HTTP benar, three.js tidak dimuat, tanpa gulir mendatar, dan tanpa galat konsol.
+  - Kontras terendah 6,13:1.
+- **Tes:**
+  - Baru: `tests/Feature/ErrorPageTest.php` (11 tes) dan `components/hd2d/galat.test.ts` (4 tes).
+  - Diubah satu: `ExampleTest::test_returns_a_successful_response`. Dulu `assertOk()` untuk `/`, kini `assertRedirect(route('login'))`, karena `/` sengaja mengalihkan.
+  - Tes 429 lama (`AuthTranslationTest`, `AuthenticationTest`) lulus tanpa diubah.
+  - Pest 630, Vitest 248, Pint, tsc, lint, format, dan build lulus.
 
 ---
 

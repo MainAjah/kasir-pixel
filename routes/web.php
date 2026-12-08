@@ -1,9 +1,15 @@
 <?php
 
 use App\Http\Controllers\DashboardController;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
-Route::inertia('/', 'welcome')->name('home');
+// Tahap B7: "/" tidak lagi menampilkan halaman sambutan bawaan Laravel. Tamu
+// diarahkan ke login, pengguna yang sudah masuk ke Beranda. Nama rute tetap
+// 'home' karena keluar (logout) mengarah ke sini.
+Route::get('/', fn (Request $request) => redirect(
+    $request->user() ? route('dashboard') : route('login'),
+))->name('home');
 
 // Beranda (Tahap 5D-1): semua peran. Tahap 11C: kerangka; data awal, polling
 // 5 detik, dan pos (Gate `open-post`) lewat /api/v1/beranda (routes/api.php).

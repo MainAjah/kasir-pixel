@@ -1,5 +1,10 @@
 {
     "Too Many Requests": "Terlalu banyak percobaan",
+    "Forbidden": "Akses ditolak",
+    "Not Found": "Halaman tidak ditemukan",
+    "Page Expired": "Sesi halaman kedaluwarsa",
+    "Internal Server Error": "Terjadi galat di server",
+    "Service Unavailable": "Sedang dalam perawatan",
     "The provided password was incorrect.": "Kata sandi yang dimasukkan salah.",
     "The provided two factor authentication code was invalid.": "Kode autentikasi dua faktor tidak sah.",
     "The provided two factor recovery code was invalid.": "Kode pemulihan dua faktor tidak sah.",
