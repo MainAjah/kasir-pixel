@@ -2,7 +2,6 @@ import type { UrlMethodPair } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
 import { usePasskeyVerify } from '@laravel/passkeys/react';
 import { KeyRound } from 'lucide-react';
-import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { Spinner } from '@/components/ui/spinner';
@@ -54,8 +53,14 @@ export default function PasskeyVerify({
                         ? (loadingLabel ?? 'Authenticating...')
                         : (label ?? 'Sign in with a passkey')}
                 </Button>
+                {/* Tahap B6b: gaya pesan galat HD-2D (InputError lama dihapus). */}
                 {error && (
-                    <InputError message={error} className="text-center" />
+                    <p
+                        role="alert"
+                        className="hd-pesan hd-pesan--galat text-center"
+                    >
+                        {error}
+                    </p>
                 )}
             </div>
 

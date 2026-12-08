@@ -4,24 +4,16 @@ import StoreEventBridge from '@/components/store-event-bridge';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
-import AppLayout from '@/layouts/app-layout';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
+/*
+ * Tanpa tata letak bawaan (Tahap B6b): tiap halaman memasang kerangkanya
+ * sendiri lewat `Halaman.layout` (hdPageLayout, hdAuthLayout, atau layar
+ * penuh untuk login dan Beranda). Menu samping kopi lama sudah dihapus.
+ */
 void createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),
-    layout: (name) => {
-        switch (true) {
-            case name === 'welcome':
-            case name === 'dashboard':
-            // Halaman auth/ memasang kerangka HD-2D sendiri (login B3, lainnya B6b).
-            case name.startsWith('auth/'):
-                return null;
-            // Halaman settings/ memasang kerangka HD-2D sendiri (Tahap B6).
-            default:
-                return AppLayout;
-        }
-    },
     strictMode: true,
     withApp(app) {
         return (

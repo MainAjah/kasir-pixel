@@ -25,13 +25,23 @@ function edgeColor(): string {
     return rule![1];
 }
 
-function paletteColor(name: string): string {
-    const match = new RegExp(`--color-px-${name}: (#[0-9a-f]{6});`, 'i').exec(
-        appCss,
-    );
-    expect(match).not.toBeNull();
+/*
+ * Warna latar uji. Sejak Tahap B6b token palet piksel lama dihapus dari app.css,
+ * jadi nilainya ditulis di sini (sama dengan token lama).
+ */
+const PALETTE: Record<string, string> = {
+    krem: '#f7f1e3',
+    sorotan: '#fdf8f0',
+    dinding: '#efe2c4',
+    lampu: '#ffe9a8',
+    langit: '#9fd3e6',
+    kayu: '#7a5c4b',
+    tinta: '#2b2a33',
+    malam: '#3a3d6b',
+};
 
-    return match![1];
+function paletteColor(name: string): string {
+    return PALETTE[name];
 }
 
 /** Latar terang: halaman biasa (krem), kepala halaman, auth, langit siang diorama. */

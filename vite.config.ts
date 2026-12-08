@@ -16,10 +16,6 @@ export default defineConfig({
                 bunny('Instrument Sans', {
                     weights: [400, 500, 600],
                 }),
-                // Tahap 5E-1 (izin pemilik): font pixel untuk judul, angka besar, dan tombol.
-                bunny('Pixelify Sans', {
-                    weights: [400, 500, 600, 700],
-                }),
                 // Tema HD-2D (izin pemilik, Google Fonts): judul Cinzel, isi Spectral.
                 // Tidak dipreload karena baru dipakai halaman HD-2D.
                 google('Cinzel', {

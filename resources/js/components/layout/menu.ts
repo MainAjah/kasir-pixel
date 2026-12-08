@@ -14,7 +14,6 @@ import SupplierController from '@/actions/App/Http/Controllers/Inventory/Supplie
 import MemberController from '@/actions/App/Http/Controllers/Members/MemberController';
 import InventoryReportController from '@/actions/App/Http/Controllers/Reports/InventoryReportController';
 import SalesReportController from '@/actions/App/Http/Controllers/Reports/SalesReportController';
-import type { PixelIconName } from '@/components/beranda/pixel-icons';
 import { dashboard } from '@/routes';
 // Ikon gambar pemilik (latar dibuang, kisi paling besar 36 piksel), dipakai menu samping.
 import berandaImage from '../../../images/menu/beranda.png';
@@ -22,6 +21,23 @@ import inventarisImage from '../../../images/menu/inventaris.png';
 import laporanImage from '../../../images/menu/laporan.png';
 
 export type Role = 'admin' | 'kasir' | 'bendahara';
+
+/**
+ * Nama ikon grup menu. Dipindah dari `beranda/pixel-icons.ts` di Tahap B6b
+ * saat ikon pixel menu kopi lama dihapus; menu HD-2D memakai gambar pemilik
+ * (`image`) atau ikon lucide untuk Anggota dan Hak akses.
+ */
+export type MenuIconName =
+    | 'produk'
+    | 'stok'
+    | 'laporan'
+    | 'pengguna'
+    | 'kasir'
+    | 'anggota'
+    | 'keluar'
+    | 'hak-akses'
+    | 'beranda'
+    | 'toko';
 
 /** Nama peran di layar (dipindah dari admin/pixel-table.tsx di Tahap B6). */
 export const ROLE_LABELS: Record<string, string> = {
@@ -40,8 +56,8 @@ export type MenuLink = {
 
 export type MenuGroup = {
     title: string;
-    icon: PixelIconName;
-    /** Ikon gambar dari pemilik; bila ada, dipakai menggantikan ikon pixel. */
+    icon: MenuIconName;
+    /** Ikon gambar dari pemilik; bila ada, dipakai menggantikan ikon bawaan. */
     image?: string;
     /** Grup satu tautan (Beranda, Anggota) memakai `href`; grup lain punya `items`. */
     href?: string;

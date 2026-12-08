@@ -181,7 +181,10 @@ export default function ReceiptPaper({
         <div
             id="struk"
             className={
-                'w-full max-w-[80mm] border-2 border-px-lantai bg-px-sorotan p-4 font-mono text-xs leading-5 text-px-tinta shadow-[3px_3px_0_var(--color-px-lantai)] print:bg-white print:text-black' +
+                // Tahap B6b: warna, bingkai, dan bayangan token px- lama dibuang.
+                // Kertas ini hanya tampil saat cetak, dan struk-cetak.css sudah
+                // menimpa bingkai, isi tepi, warna, dan latarnya (#struk).
+                'w-full max-w-[80mm] font-mono text-xs leading-5 print:bg-white print:text-black' +
                 (className ? ` ${className}` : '')
             }
         >

@@ -2,9 +2,9 @@
 
 ## Keadaan terakhir dan langkah berikutnya
 
-- **Terakhir (8 Des 2026):** Tahap B6b sedang berjalan. Commit 3 (auth selain login) selesai: lupa sandi, atur ulang sandi, konfirmasi sandi, dan kode dua langkah memakai gaya login B3 dengan latar gambar statis (tanpa three.js). Rinciannya di bagian "Tahap HD-2D B6b" di bawah.
-  - Commit 1 (anggota dan simpanan), commit 2 (kasir dan shift), dan Langkah 0 selesai lebih dulu.
-- **Berikutnya:** B6b commit 4 (penghapusan konsep lama, termasuk tata letak auth lama yang kini tidak dipakai dan kelas `px-` di kertas cetak `receipt-paper.tsx` dengan uji ulang PDF), lalu ukur akhir dan laporan.
+- **Terakhir (8 Des 2026):** Tahap B6b sedang berjalan. Commit 4 (penghapusan konsep lama) selesai: 54 berkas lama dihapus, token `px-` dan `kopi-` serta font piksel dicabut, dan tampilan 21 halaman serta PDF struk terbukti tidak berubah. Rinciannya di bagian "Tahap HD-2D B6b" di bawah.
+  - Langkah 0 dan commit 1 sampai 3 (anggota dan simpanan, kasir dan shift, auth) selesai lebih dulu.
+- **Berikutnya:** ukur akhir B6b (kontras, bundel dibanding sebelum B6b, waktu muat, tiap peran, three.js hanya di login, kasir, dan Beranda), lalu laporan akhir.
 - Bagian ini diperbarui setelah tiap commit (lihat aturan di bawah).
 
 ## Aturan pemilik untuk B4 dan sesudahnya (2 Des 2026)
@@ -108,6 +108,56 @@ Dibaca lewat Kartu Stok (`GET /api/v1/produk/{id}/mutasi`) dan detail penjualan 
   - Semua POST dicegat di browser dan dijawab galat tiruan.
   - Tantangan dua langkah dibuka lewat respons Inertia tiruan, karena tidak ada akun 2FA uji.
 - **Tes:** Pest 619, Vitest 261, tsc, lint, dan format lulus.
+
+### Commit 4: penghapusan konsep lama
+
+- **Bukti sebelum hapus:** tiap berkas dicari di `resources`, `tests`, `app`, dan `docs` (skrip di scratchpad `bukti-hapus.mjs`). Semuanya nol pemakai di kode. Temuan di `docs` hanya kata umum.
+  - Tiga berkas masih dipakai, jadi pemakainya diubah dulu:
+    - `menu.ts` memakai tipe nama ikon dari `pixel-icons.ts`. Tipenya pindah ke `menu.ts` sebagai `MenuIconName`.
+    - `big-portrait.tsx`, `guard-corner.tsx`, dan `post-guard.ts` memakai tipe `PostKey` dari `post-access.ts`. Tipenya pindah ke `lib/post-key.ts`.
+    - `passkey-verify.tsx` memakai `InputError`. Galatnya kini `p role="alert"` bergaya `hd-pesan--galat`.
+  - `app.tsx` tidak lagi memasang tata letak bawaan, karena semua halaman sudah memasang kerangkanya sendiri. Halaman `welcome.tsx` (rute `/`) tidak pernah memakai tata letak itu.
+- **Berkas yang dihapus (54):**
+  - Logika pos lama: `lib/post-access.ts`, `hd2d/beranda/posts.ts`, `hd2d/beranda/feed-logic.ts`.
+  - Tata letak lama: `layouts/app-layout.tsx`, `layouts/app/app-sidebar-layout.tsx`, `layouts/app/app-header-layout.tsx`, `layouts/auth-layout.tsx`, `layouts/auth/auth-card-layout.tsx`, `auth-simple-layout.tsx`, `auth-split-layout.tsx`.
+  - Menu samping kopi dan header piksel: `app-sidebar`, `app-sidebar-header`, `app-shell`, `app-content`, `app-header`, `app-logo`, `app-logo-icon`, `breadcrumbs`, `nav-main`, `nav-footer`, `nav-user`, `user-info`, `user-menu-content`.
+  - Komponen piksel lama: `admin/pixel-table`, `beranda/pixel-icon.tsx`, `beranda/pixel-icons.ts`, `pixel/styles.ts`.
+  - Komponen lain: `api-status`, `heading`, `native-select`, `pagination`, `password-input`, `text-link`, `input-error`.
+  - `components/ui/`: alert, avatar, badge, breadcrumb, card, checkbox, collapsible, dialog, icon, input-otp, label, navigation-menu, placeholder-pattern, select, toggle-group, toggle.
+  - Aset: `resources/images/kopi-serat.svg`, yang hanya dipakai aturan `app.css` yang ikut dihapus.
+  - Tes: `lib/post-access.test.ts`, `beranda/pixel-icons.test.ts`, `layout/kopi-serat.test.ts`.
+- **CSS dan font:**
+  - Dari `app.css` dihapus: `--font-pixel`, semua `--color-px-*` dan `--color-kopi-*`, `--animate-px-bob` beserta keyframes-nya, `--pixel-corners`, `.sidebar-kopi`, `.pixel-form`, latar serat kopi di menu samping, serta utilitas `pixel-frame` dan `pixel-frame-sm`.
+  - Variabel shadcn di `:root` tetap, karena komponen B1 memakainya.
+  - Font Pixelify Sans dihapus dari `vite.config.ts`, karena tidak ada lagi yang memakainya.
+- **Tetap:** semua aset `public/assets/hd2d`, komponen B1 (`components/hd2d/*`), `pixel-glyph.tsx` (dipakai komponen HD), dan `components/ui` yang masih diimpor menu samping HD-2D dan passkey (button, dropdown-menu, input, separator, sheet, sidebar, skeleton, sonner, spinner, tooltip).
+- **Tes yang dihapus (17, satu per satu):**
+  - `post-access.test.ts` (5 tes, seluruh berkas): modul yang diujinya dihapus.
+  - `pixel-icons.test.ts` (2 tes): modulnya dihapus.
+  - `kopi-serat.test.ts` (3 tes): aset dan aturan CSS-nya dihapus.
+  - `beranda.test.ts`, 7 tes milik `feed-logic` dan `posts`:
+    - jeda 5 detik seperti Beranda lama;
+    - kursor hanya maju;
+    - ada perubahan bila ada penjualan atau pembatalan baru;
+    - terbaru di atas, paling banyak lima, tanpa ganda;
+    - pembatalan menandai baris yang sudah ada dan yang datang bersamaan;
+    - ringkasan isi belanja;
+    - dua pos, label dan sapaan sama dengan Beranda lama.
+  - Tes lain di `beranda.test.ts` tetap.
+- **Tes yang diubah (seminimal mungkin):**
+  - `struk.test.ts`: pola kelas kertas cetak kini `w-full max-w-[80mm] font-mono text-xs leading-5`, dan namanya "kertas cetak memakai kelas kertasnya sendiri dan tanpa kelas gulungan". Kelas `px-*` di `receipt-paper.tsx` diganti `print:bg-white print:text-black`. Di layar kertas itu tidak tampil, dan saat cetak `struk-cetak.css` sudah menimpa warna dan latarnya.
+  - `progress-bar.test.ts`: warna latar uji dibaca dari peta `PALETTE` di tes, tidak lagi dari token `--color-px-*`. Nilainya sama.
+- **Bukti tampilan tidak berubah:**
+  - Build commit 3 dibuat di worktree terpisah lalu dipasang sementara di `public/build`. 21 halaman difoto di 1366 dan 390, lalu dibandingkan piksel demi piksel dengan build baru (`.playwright-mcp/b6b-banding-layar.js`): semuanya 0 piksel beda.
+  - Konfirmasi sandi 1366 sempat 63 piksel beda di jalan pertama. Saat diulang hasilnya 0, jadi selisih itu berasal dari waktu animasi ketik penjaga, bukan dari penghapusan.
+  - Struk #10 dan #9: sidik PDF (CSS dan termal) sama persis dengan commit 2.
+- **Pencarian akhir di `resources`, `app`, `tests`, dan `docs/*.md`:** kosong untuk `px-` warna lama, `font-pixel`, `kopi-`, `pixel-frame`, `pixel-form`, `sidebar-kopi`, `Pixelify`, dan impor komponen yang dihapus.
+  - Kata "diorama" masih ada, dan itu disengaja:
+    - mesin adegan `resources/js/diorama/{engine,sprites,three}` yang dipakai adegan HD-2D WebGL;
+    - rute API `api/diorama` dan `SimulateSaleController` (API tidak boleh berubah);
+    - komentar di beberapa berkas dan tes.
+    - Mengganti nama folder itu bukan bagian tahap ini.
+- **Tes:** Pest 619, Vitest 244 (261 dikurangi 17 tes di atas), Pint, tsc, lint, format, dan build lulus.
 
 ---
 

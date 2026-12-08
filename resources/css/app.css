@@ -13,59 +13,6 @@
         'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
         'Noto Color Emoji';
 
-    /* Tahap 5E-1: font pixel (Pixelify Sans) untuk judul, angka besar, dan tombol. */
-    --font-pixel: 'Pixelify Sans', ui-monospace, monospace;
-
-    /* Palet 24 warna diorama (resources/js/diorama/sprites/palette.ts), nama Indonesia. */
-    --color-px-tinta: #2b2a33; /* C1 */
-    --color-px-bayangan: #5b5470; /* C2 */
-    --color-px-logam: #8f88a8; /* C3 */
-    --color-px-sorotan: #fdf8f0; /* C4 */
-    --color-px-krem: #f7f1e3; /* C5 */
-    --color-px-dinding: #efe2c4; /* C6 */
-    --color-px-lantai-terang: #d9c7a3; /* C7 */
-    --color-px-lantai: #c4ad86; /* C8 */
-    --color-px-daun: #a7d7a5; /* C9 */
-    --color-px-daun-tua: #6fae7b; /* C10 */
-    --color-px-lampu: #ffe9a8; /* C11 */
-    --color-px-kunyit: #f6c56b; /* C12 */
-    --color-px-kunyit-tua: #e89b4f; /* C13 */
-    --color-px-bata: #e8907e; /* C14 */
-    --color-px-bata-tua: #c2675a; /* C15 */
-    --color-px-merah-muda: #f4b6c2; /* C16 */
-    --color-px-lavender: #c9b6e4; /* C17 */
-    --color-px-langit: #9fd3e6; /* C18 */
-    --color-px-biru-tua: #6a9fc4; /* C19 */
-    --color-px-kayu: #7a5c4b; /* C20 */
-    --color-px-malam: #3a3d6b; /* C24 */
-
-    /*
-     * Warna tambahan khusus menu samping (izin pemilik, 5E-1): nuansa kafe
-     * cokelat kopi. Bukan bagian palet diorama 24 warna, jangan dipakai di
-     * sprite atau diorama.
-     */
-    --color-kopi: #5a3a2a; /* latar menu */
-    --color-kopi-bingkai: #3b2418; /* bingkai */
-    --color-kopi-krem: #f5e6cf; /* teks dan ikon */
-    --color-kopi-redup: #c9a98a; /* teks sekunder */
-    --color-kopi-karamel: #e0a96d; /* aksen: tanda aktif, fokus */
-    --color-kopi-hover: #6d4733; /* latar saat hover */
-    --color-kopi-aktif: #8a5a3c; /* latar item aktif */
-    --color-kopi-garis: #7a5239; /* garis putus-putus */
-    --color-kopi-gelap: #4a2f22; /* kotak pengguna di bawah */
-
-    /* Item menu naik-turun 2px saat hover (steps(2) dari 0 ke -4px = 0 dan -2px). */
-    --animate-px-bob: px-bob 400ms steps(2) infinite;
-
-    @keyframes px-bob {
-        from {
-            transform: translateY(0);
-        }
-        to {
-            transform: translateY(-4px);
-        }
-    }
-
     --radius-lg: var(--radius);
     --radius-md: calc(var(--radius) - 2px);
     --radius-sm: calc(var(--radius) - 4px);
@@ -116,9 +63,9 @@
 
 :root {
     /*
-     * Tahap 5E-1: tema pixel, selalu terang (keputusan pemilik). Semua warna dari
-     * palet diorama: latar krem C5, panel C4, teks tinta C1, tombol utama kunyit
-     * C12, garis lantai C8, fokus biru tua C19, menu samping kayu C20.
+     * Variabel shadcn bawaan (nilai sejak Tahap 5E-1, tidak diubah). Halaman
+     * HD-2D menimpanya di hd2d-halaman.css. Token warna palet piksel dan menu
+     * kafe lama dihapus di Tahap B6b; nilainya memang sudah ditulis langsung.
      */
     --background: #f7f1e3;
     --foreground: #2b2a33;
@@ -153,30 +100,6 @@
     --sidebar-accent-foreground: #f5e6cf;
     --sidebar-border: #3b2418;
     --sidebar-ring: #e0a96d;
-
-    /* Sudut bertangga dua langkah (6px, anak tangga 3px), khas pixel. */
-    --pixel-corners: polygon(
-        0 6px,
-        3px 6px,
-        3px 3px,
-        6px 3px,
-        6px 0,
-        calc(100% - 6px) 0,
-        calc(100% - 6px) 3px,
-        calc(100% - 3px) 3px,
-        calc(100% - 3px) 6px,
-        100% 6px,
-        100% calc(100% - 6px),
-        calc(100% - 3px) calc(100% - 6px),
-        calc(100% - 3px) calc(100% - 3px),
-        calc(100% - 6px) calc(100% - 3px),
-        calc(100% - 6px) 100%,
-        6px 100%,
-        6px calc(100% - 3px),
-        3px calc(100% - 3px),
-        3px calc(100% - 6px),
-        0 calc(100% - 6px)
-    );
 }
 
 /* Mode gelap tidak dipakai sejak Tahap 5E-1 (tema pixel selalu terang); kelas .dark tidak lagi dipasang. */
@@ -223,83 +146,6 @@
     body {
         @apply bg-background text-foreground;
     }
-}
-
-/*
- * Menu samping bergaya kafe (Tahap 5E-1, referensi pemilik): papan cokelat
- * kopi bersudut bertangga. Bingkai 3px dibuat dengan drop-shadow di wadahnya
- * supaya ikut bertangga (border biasa akan ikut terpotong). Sengaja di luar
- * @layer agar menimpa border dan bayangan bawaan varian "floating". Hanya di
- * layar lebar; di HP menu tetap laci biasa.
- */
-.sidebar-kopi {
-    filter: drop-shadow(3px 0 0 var(--color-kopi-bingkai))
-        drop-shadow(-3px 0 0 var(--color-kopi-bingkai))
-        drop-shadow(0 3px 0 var(--color-kopi-bingkai))
-        drop-shadow(0 -3px 0 var(--color-kopi-bingkai));
-}
-
-/*
- * Form bergaya pixel (Tahap 5E-2): isian di dalam .pixel-form memakai kotak
- * krem bertepi tinta tanpa sudut membulat, sama dengan kolom cari kasir.
- * Sengaja di luar @layer agar menimpa kelas bawaan komponen isian.
- */
-.pixel-form
-    :is(
-        input:not([type='checkbox'], [type='radio'], [type='file']),
-        select,
-        textarea
-    ) {
-    border: 2px solid var(--color-px-tinta);
-    border-radius: 0;
-    background-color: var(--color-px-sorotan);
-    box-shadow: none;
-    color: var(--color-px-tinta);
-}
-
-.pixel-form :is(input, select, textarea):focus-visible {
-    outline: 2px solid var(--color-px-biru-tua);
-    outline-offset: 1px;
-}
-
-.pixel-form :is(input, select, textarea):disabled {
-    border-color: var(--color-px-logam);
-    background-color: var(--color-px-dinding);
-    color: var(--color-px-bayangan);
-}
-
-.pixel-form :is(input[type='checkbox'], input[type='radio']) {
-    accent-color: var(--color-px-kunyit);
-}
-
-.sidebar-kopi > [data-sidebar='sidebar'] {
-    border: 0;
-    box-shadow: none;
-    clip-path: var(--pixel-corners);
-}
-
-/*
- * Serat kayu alami bergaya pixel (revisi pemilik): ubin 64 × 96 dari warna
- * kopi saja, digambar 3× agar tiap piksel sebesar anak tangga sudut. Juga
- * dipakai laci menu di HP.
- */
-[data-sidebar='sidebar'] {
-    background-image: url('../images/kopi-serat.svg');
-    background-size: 192px 288px;
-}
-
-/*
- * Bingkai pixel bersama (Tahap 5E-1): tepi tebal bersudut kotak dengan sisi
- * kanan dan bawah lebih tebal (bayangan keras), warna tinta C1.
- */
-@utility pixel-frame {
-    border: 3px solid var(--color-px-tinta);
-    box-shadow: 4px 4px 0 var(--color-px-tinta);
-}
-
-@utility pixel-frame-sm {
-    border: 2px solid var(--color-px-tinta);
-    box-shadow: 2px 2px 0 var(--color-px-tinta);
 }
 
 /*

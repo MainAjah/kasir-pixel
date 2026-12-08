@@ -180,7 +180,7 @@ describe('isi struk satu sumber', () => {
         }
     });
 
-    it('kertas cetak tetap memakai kelas lama dan tanpa kelas gulungan', () => {
+    it('kertas cetak memakai kelas kertasnya sendiri dan tanpa kelas gulungan', () => {
         const html = render(
             createElement(ReceiptPaper, {
                 store: 'Kasir Koperasi',
@@ -189,7 +189,7 @@ describe('isi struk satu sumber', () => {
         );
 
         expect(html).toMatch(
-            /^<div id="struk" class="w-full max-w-\[80mm\] border-2 border-px-lantai bg-px-sorotan p-4 font-mono text-xs leading-5 text-px-tinta /,
+            /^<div id="struk" class="w-full max-w-\[80mm\] font-mono text-xs leading-5 /,
         );
         expect(html).toContain(
             '<div class="text-center"><div class="text-sm font-bold">Kasir Koperasi</div><div>INV-20261207-0001</div>',
