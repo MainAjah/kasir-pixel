@@ -66,7 +66,9 @@ class DashboardController extends Controller
 
                 return [
                     'label' => $option['label'],
-                    'href' => $note === null ? route($option['route'], absolute: false) : null,
+                    'href' => $note === null
+                        ? route($option['route'], absolute: false).(isset($option['fragment']) ? '#'.$option['fragment'] : '')
+                        : null,
                     'note' => $note,
                 ];
             }, $post->options()),

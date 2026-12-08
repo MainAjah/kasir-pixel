@@ -75,6 +75,7 @@ export default function BerandaKasir({ scene, stageRef, frameRef }: Props) {
             />
 
             <section
+                id="kasir"
                 aria-label="Layar kasir"
                 className="hd-panel hd-kasir__panel"
             >

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vite-plus/test';
 import { MESSAGES, readPostAccess } from './post-access';
 
 const options = [
-    { label: 'Transaksi', href: '/kasir', note: null },
+    { label: 'Transaksi', href: '/dashboard#kasir', note: null },
     { label: 'Laporan penjualan', href: null, note: 'khusus admin' },
 ];
 

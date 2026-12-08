@@ -179,7 +179,7 @@ test('admin membuka kedua pos dan menerima pilihan fiturnya', function () {
         ->assertJson([
             'key' => 'kasir',
             'options' => [
-                ['label' => 'Transaksi', 'href' => '/kasir'],
+                ['label' => 'Transaksi', 'href' => '/dashboard#kasir'],
                 ['label' => 'Riwayat transaksi', 'href' => '/kasir/penjualan'],
                 ['label' => 'Laporan penjualan', 'href' => '/laporan/penjualan', 'note' => null],
             ],
@@ -206,7 +206,7 @@ test('kasir membuka pos Kasir, pos Inventaris ditolak di server dengan pesan sin
     $this->actingAs($kasir)
         ->getJson('/api/v1/beranda/pos/kasir')
         ->assertOk()
-        ->assertJsonPath('options.0.href', '/kasir')
+        ->assertJsonPath('options.0.href', '/dashboard#kasir')
         ->assertJsonPath('options.2', ['label' => 'Laporan penjualan', 'href' => null, 'note' => 'khusus admin'])
         ->assertJsonCount(3, 'options');
 

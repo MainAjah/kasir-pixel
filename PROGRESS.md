@@ -2,7 +2,8 @@
 
 ## Keadaan terakhir dan langkah berikutnya
 
-- **Terakhir:** kasir pindah ke Beranda (7–8 Des 2026, di-commit, belum di-push). Halaman `/kasir` dihapus dan mengarah ke Beranda; kasir dan admin bekerja dari satu kotak di kanan Beranda dengan zoom adegan halaman kasir lama. Rinciannya di bagian "Kasir pindah ke Beranda" di bawah.
+- **Terakhir (8 Des 2026):** pilihan "Transaksi" di pos Kasir kini langsung ke `/dashboard#kasir` (kotak kasir di Beranda diberi `id="kasir"`), tidak lagi lewat `/kasir` yang hanya mengarahkan. Gate `open-post` dan penjaga peran tidak berubah. Tes yang diubah: `DashboardApiTest` (dua harapan `href` dari `/kasir` ke `/dashboard#kasir`) dan `post-access.test.ts` (contoh `href`).
+- **Sebelumnya:** kasir pindah ke Beranda (7–8 Des 2026, commit bd87f23, sudah di-push). Halaman `/kasir` dihapus dan mengarah ke Beranda; kasir dan admin bekerja dari satu kotak di kanan Beranda dengan zoom adegan halaman kasir lama. Rinciannya di bagian "Kasir pindah ke Beranda" di bawah.
   - Sebelumnya: Tahap B6 selesai (langkah 1–6 dan penghapusan diorama lama).
   - Tidak ada data uji baru: keranjang hanya diisi di browser dan bayar dijawab palsu di browser; permintaan tulis diblokir. #9 tetap void; stok air mineral 57, biskuit kelapa 22.
 - **Berikutnya:** menunggu penilaian pemilik. Butir terbuka di bagian "Kasir pindah ke Beranda". Usulan tahap berikut tetap B6b (kelompok B), lalu hapus sisa tampilan lama yang tercatat di "Ringkasan B6".
