@@ -2,7 +2,7 @@
 
 ## Status akhir proyek (8 Des 2026)
 
-Aplikasi tugas kuliah Laravel untuk toko koperasi: kasir, inventaris berbasis ledger, anggota dan simpanan, tiga peran, REST API, dan tampilan HD-2D. Branch kerja: `feature/hd2d-ui`.
+Aplikasi tugas kuliah Laravel untuk toko koperasi: kasir, inventaris berbasis ledger, anggota dan simpanan, tiga peran, REST API, dan tampilan HD-2D. Tampilan HD-2D sudah di-merge ke `main`; Tahap G (animasi greepy) ada di cabang `feature/greepy-anim`.
 
 | Lapis | Tahap | Status |
 | --- | --- | --- |
@@ -12,10 +12,11 @@ Aplikasi tugas kuliah Laravel untuk toko koperasi: kasir, inventaris berbasis le
 | 3, bonus | 9: review ringan, README, bahan presentasi; diperbarui di B7 | Selesai |
 | Tambahan | 10, 11B–11E: REST API, semua halaman membaca dan menulis lewat API | Selesai |
 | Tambahan | Z: waktu disimpan UTC, ditampilkan WITA | Selesai |
+| Tambahan | G: animasi gerak greepy (diam, lari, loncat, menggelinding, berputar) | Selesai di `feature/greepy-anim`, belum di-merge |
 | 3, bonus | 7: SHU dan pinjaman sederhana | Tidak dikerjakan |
 | 3, bonus | 8: Reverb dan layar diorama terpisah | Tidak dikerjakan |
 
-- **Tes (8 Des 2026):** Pest 632 (3.436 assertion), Vitest 248, ditambah Pint, tsc, lint, dan build, semuanya lulus.
+- **Tes (10 Des 2026, Tahap G):** Pest 632 (3.436 assertion), Vitest 291, ditambah Pint, tsc, lint, dan build, semuanya lulus.
 - **Dokumentasi:**
   - `README.md`: cara menjalankan, `APP_LOCALE=id`, WITA, lab, dan port;
   - `docs/hd2d-ringkasan.md`: konsep, teknologi, keputusan, hasil ukur, dan batasan;
@@ -43,12 +44,18 @@ Tidak ada yang wajib. Semua butir di bawah kecil, dan sebagian perlu izin karena
 | Beranda tidak menampilkan penjualan kasir lain secara langsung | Tahap 8 (Reverb), bila dikerjakan |
 | Tahap 7 (SHU dan pinjaman) | Bonus, belum dikerjakan |
 | Kotak centang "Ingat saya" di login masih 18×18 px (Lighthouse login tetap 100 karena jaraknya cukup) | Samakan dengan `HdCheckbox` bila perlu |
+| Greepy di Beranda kasir: jalur lamanya di kiri bawah tertutup menu samping atau dialog penjaga, jadi di 1024–1366 px dengan menu terbuka (dan 1280 px dengan menu diciutkan) greepy disembunyikan; di 1920 px ia hanya bergerak di potongan 2,1 satuan | Jalur khusus Beranda di tengah lantai yang terbuka (Tahap G, butir terbuka) |
 
 ## Keadaan terakhir dan langkah berikutnya
 
-- **Terakhir (10 Des 2026):** Tahap G (animasi greepy), commit (b) di cabang `feature/greepy-anim`: mesin keadaan baru di `critter.ts` (diam, lari pendek/sedang/jauh, loncat, menggelinding, berputar), atlas lewat UV di `HD2DScene`, area aman greepy di Beranda, tombol gerak di lab, dan `greepy.test.ts` (46 tes). Pest 632, Vitest 291, Pint, tsc, lint, dan build lulus.
-- **Sebelumnya (10 Des 2026):** Tahap G commit (a): atlas `public/assets/hd2d/char/greepy-anim.png` (368×294, 8 kolom × 6 baris sel 44×47 px), skrip `docs/referensi-karakter/alat/greepy-anim.cjs`, dan prompt di `docs/hd2d-prompts.txt`. Higgsfield: 12 gambar, 42 kredit (batas tahap 60).
-- **Berikutnya:** commit (c) dokumentasi (catatan Tahap G, `CREDITS.md`), push ke `origin/feature/greepy-anim`, dan draf PR di `tmp/pr-greepy-anim.md`. Tidak membuat PR dan tidak merge.
+- **Terakhir (10 Des 2026):** Tahap G (animasi greepy) selesai dalam tiga commit di cabang `feature/greepy-anim`:
+  - (a) atlas `greepy-anim.png`, skrip pasca-proses, dan prompt;
+  - (b) mesin keadaan gerak, integrasi adegan, tombol lab, dan `greepy.test.ts`;
+  - (c) dokumentasi (catatan ini dan kedua `CREDITS.md`).
+
+  Higgsfield: 12 gambar, 42 kredit (batas tahap 60); total proyek 191,75 dari 300. Rinciannya di arsip "Tahap G".
+- **Berikutnya:** pemilik meninjau cabang `feature/greepy-anim` (judul dan deskripsi PR ada di `tmp/pr-greepy-anim.md`, PR belum dibuat dan tidak di-merge). Butir terbuka: jalur khusus greepy di Beranda kasir.
+  - Saran model: Sonnet dengan upaya sedang untuk jalur Beranda; Opus dengan upaya tinggi bila perlu aset gerak baru.
 - **Sebelumnya (9 Des 2026):** CI GitHub diperbaiki (satu commit sesudah B7b): workflow `tests` kini punya MariaDB, formatter melewati dokumen markdown, dan 98 galat phpstan diperbaiki pada tipe saja. Pull request MainAjah/kasir-pixel#3 (`feature/hd2d-ui` → `main`) terbuka, tidak di-merge. Rinciannya di arsip "Perbaikan CI".
 - **Sebelumnya (9 Des 2026):** Tahap B7b selesai (satu commit): baris barang habis terbaca, area ketuk kotak centang 24 px, bentrok kelas `.hd-centang` diperbaiki, `h1` di kedua lab, `welcome.tsx` dan `docs/prototipe/` dihapus. Rinciannya di arsip "Tahap HD-2D B7b".
 - **Sebelumnya (8 Des 2026):** Tahap B7 selesai, dalam tiga commit:
@@ -76,6 +83,75 @@ Tidak ada yang wajib. Semua butir di bawah kecil, dan sebagian perlu izin karena
 # Arsip catatan tahap
 
 Catatan rinci tiap tahap, yang terbaru di atas. Butir terbuka di dalam catatan lama sudah dirangkum di bagian "Butir terbuka" di atas; yang tidak ada di sana sudah diselesaikan di tahap berikutnya.
+
+## Tahap G: animasi gerak greepy (9–10 Des 2026, selesai)
+
+Animasi jalan greepy yang lama (satu bingkai yang dipelintir, kibas, dan kejar kunang-kunang) diganti empat gerak dari pemilik ditambah gerak diam: **loncat, menggelinding, berputar di tempat, lari pendek/sedang/jauh, dan diam (napas 3 bingkai)**. Tanpa video dan tanpa 3D: lembar sprite Higgsfield, satu atlas, dan bidang yang sama di adegan. Logika bisnis, API, database, dan tampilan halaman lain tidak berubah.
+
+- **Aset** (rincian di `public/assets/hd2d/CREDITS.md`, prompt di `docs/hd2d-prompts.txt`):
+  - `gpt_image_2_6`, xhigh, 2k, latar transparan, acuan `greepy.png` milik pemilik (berkas asli tidak diubah dan tidak di-commit); 2 varian per lembar.
+  - 12 gambar × 3,5 = **42 kredit** (rencana paling banyak 56, batas 60). Saldo 360,25 → 318,25. Lembar diam dibuat ulang sekali (wajah bergeser setelah diperkecil), dengan lembar putar terpilih sebagai acuan ukuran.
+  - Dipilih: diam c, lari a, loncat a, menggelinding a, berputar b.
+  - Atlas `public/assets/hd2d/char/greepy-anim.png`: 368×294, 20.641 byte, 8 kolom × 6 baris sel **44×47 px** dengan celah bening 1 px. Baris: diam 3, lari 8, loncat 7, menggelinding 8, berputar 8, lalu `greepy-40` apa adanya (untuk gerak dikurangi).
+  - Ukuran sel: tinggi pose netral 41 px sama dengan `greepy-40` (40×41); sel lebih besar agar bingkai loncat yang meregang (47 px) dan bola menggelinding muat. Kerapatan tetap 32 texel per satuan.
+- **Pasca-proses** (`docs/referensi-karakter/alat/greepy-anim.cjs`, tanpa paket): alpha biner, potong bingkai dari celah kosong, palet 24 warna dari gambar asli pemilik, perkecil dengan suara warna per blok (gelap berbobot lebih, fase blok terbaik), kontur 1 px, buang serpih, kaki di garis dasar dan pusat massa di tengah sel.
+- **Kendali mutu** (lembar kontak dan pratinjau APNG di `tmp/greepy-anim/`, tidak di-commit):
+  - luas siluet terhadap `greepy-40`: 0,80–0,95; semua bingkai satu palet 24 warna; empat kaki, antena, dan wajah konsisten;
+  - bingkai belakang lembar berputar memang tanpa putih dan merah (wajah tidak terlihat);
+  - perbedaan gaya yang diterima: kontur gelap lebih tegas daripada `greepy-40`, sehingga porsi warna gelap 0,42–0,45 (acuan 0,28).
+- **Mesin keadaan** (`resources/js/hd2d/scene/critter.ts`, murni dan dites):
+  - urutan: gerak → jeda diam 0,5–1,4 detik → gerak berikutnya, dipilih acak berbobot (lari 0,45, loncat 0,2, menggelinding 0,2, berputar 0,15);
+  - lari pendek 1,2–1,8, sedang 3–4, jauh 5,5–7 satuan (bobot 0,4 / 0,35 / 0,25), kecepatan naik sesuai jarak; bingkai lari mengikuti jarak tempuh, jadi kaki tidak meluncur;
+  - loncat: menekuk, lepas landas, busur sinus setinggi 0,55 satuan, mendarat, pulih; maju 0,6–1,2 satuan;
+  - menggelinding: 1–2 putaran penuh mengikuti jalur, melambat di akhir dan berhenti tegak;
+  - berputar: satu putaran penuh di tempat;
+  - lari dan menggelinding mengikuti jalur angka delapan yang sudah ada (sumbu lantai adegan); menghadap arah gerak; percikan di genangan;
+  - `reactToCheckout()` (setelah bayar): loncat tinggi di tempat lalu berputar.
+- **Integrasi** (`HD2DScene`, login, Beranda kasir, lab):
+  - satu bidang dan satu tekstur; bingkai dipilih lewat `offset/repeat` UV, jadi tidak ada draw call baru. Halo pemikat kunang-kunang dibuang (satu geometri lebih sedikit);
+  - bayangan kontak mengikuti posisi, mengecil dan memudar saat melompat;
+  - **area aman:** greepy hanya memakai potongan jalur yang selnya, sampai puncak loncat, utuh di dalam area dengan jarak 24 px dari tepi. Di Beranda areanya dihitung dari menu samping, kotak kasir, dan dialog penjaga (juga saat kotak bertumpuk di layar kecil). Di dalam potongan itu greepy bolak-balik; bila tidak ada potongan yang utuh, greepy disembunyikan, bukan tertutup;
+  - tingkat mutu 3–4: hanya diam, lari, dan loncat; `prefers-reduced-motion`: tetap duduk diam dengan `greepy-40` asli (tidak berubah);
+  - tekstur atlas dibuat lewat `bag`, jadi `dispose()` ikut melepasnya;
+  - lab adegan: bagian "Gerak Greepy" (Diam, Lari pendek/sedang/jauh, Loncat, Gelinding, Putar), dan HUD menampilkan nama gerak.
+- **Panjang jalur yang terlihat** (dari 17,2 satuan):
+
+  | Halaman | Ukuran | Panjang |
+  | --- | --- | --- |
+  | Login | 1920×1080 / 1366×768 / 1280×800 / 1024×768 | 16,8 / 16,1 / 9,3 / 3,5 |
+  | Login, pita adegan | 900×700 / 390×844 | 15,5 / 8,1 |
+  | Beranda kasir, HP | 390×844 | 15,2 |
+  | Beranda kasir, menu terbuka | 1920×1080 / 1366×768 / 1024×768 | 2,1 / tersembunyi / tersembunyi |
+  | Beranda kasir, menu diciutkan | 1920×1080 / 1366×768 / 1280×800 | 7,2 / 3,2 / tersembunyi |
+
+- **Hasil ukur** (Playwright Chromium headless, lab tingkat mutu 0; FPS headless tertahan ±27,5 di kedua versi):
+
+  | Ukuran | Sebelum (9 Des) | Sesudah (10 Des) |
+  | --- | --- | --- |
+  | 1920×1080 FPS | 27,4–27,5 | 26,8–27,5 |
+  | 1920×1080 CPU p50 / p90 | 0,7–0,8 / 0,9–1,2 ms | 1,0–1,3 / 1,7–2,6 ms |
+  | 1366×768 FPS | 27,5 | 26,8–27,5 |
+  | 1366×768 CPU p50 / p90 | 0,7 / 0,9–1,0 ms | 0,8–1,5 / 1,1–2,6 ms |
+  | Draw call per bingkai | 99–139 | 99–139 |
+  | Geometri / tekstur | 82 / 62 | 81 / 62 |
+  | 20× pasang/lepas | sisa 0 geometri, 0 tekstur, heap 27,9 MB | sisa 0 geometri, 0 tekstur, heap 32,2 MB |
+  | Aset greepy yang dimuat | `greepy-40.png` 3.745 B | `greepy-anim.png` 20.641 B |
+
+  - CPU berubah-ubah antarputaran pada build yang sama (1366: 0,8 lalu 1,4 ms). Saat itu memori sistem hampir penuh (sisa commit ±1 GB). Untuk perbandingan yang adil, `Critter.update` lama dan baru diukur langsung di Node, 200.000 panggilan: lama 0,14–0,19 µs, baru 0,11–0,16 µs. Jadi mesin baru tidak lebih berat. `critterVisibility` hanya dihitung saat ukuran atau area berubah.
+- **Tangkapan** (tidak di-commit): `tmp/greepy-anim/tangkap/` (tiap gerak 6–8 bingkai beruntun di 1920×1080 dan 1366×768, login dan Beranda di tiga ukuran, login HP 16 bingkai, gerak dikurangi), lembar gabungan `tmp/greepy-anim/tangkap-1920x1080.png`, `tangkap-1366x768.png`, dan `tangkap-390x844-login.png`. Tanpa galat konsol.
+- **Tes:**
+  - `resources/js/hd2d/scene/greepy.test.ts` (46 tes): transisi dan jeda, jarak lari per jenis, busur loncat, menggelinding berhenti tegak, berputar di tempat, menghadap dan percikan, mode ringan, `reactToCheckout`, `force`, gerak dikurangi, potongan jalur (termasuk yang melintasi titik awal), tata letak login, pita, HP, dan Beranda (kotak greepy selalu di dalam area, tidak menembus panel atau bingkai), serta atlas (ukuran, jumlah bingkai, celah bening, alpha biner, garis dasar, pusat, luas, palet ≤ 24 warna, baris asli = `greepy-40`).
+  - `b2b.test.ts`: tes perilaku lama (kibas, berlari, gerak dikurangi) pindah ke berkas baru. `login.test.ts` memakai `critterScreenBox` yang sama dengan adegan.
+  - Pest 632, Vitest 291, Pint, tsc, lint, format, dan build lulus. Semua berkas LF.
+- **Keputusan yang diambil sendiri:**
+  - greepy disembunyikan bila tidak ada potongan jalur yang utuh di area (lihat butir terbuka);
+  - jarak aman 24 px; kotak greepy dihitung sampai puncak loncat tertinggi (0,8 satuan);
+  - bayangan selebar badan (±36 px), bukan selebar sel;
+  - bingkai lari dan menggelinding mengikuti jarak tempuh; menggelinding selalu 1–2 putaran penuh;
+  - loncat senang setelah bayar di tempat (tanpa maju) agar tidak keluar dari potongan yang sempit;
+  - HUD lab menampilkan nama gerak sebagai teks ("lari sedang", "tersembunyi").
+- **Butir terbuka:** jalur khusus Beranda kasir di bagian lantai yang terbuka, agar greepy juga terlihat di 1024–1366 px dengan menu terbuka (sekarang disembunyikan).
+- **Catatan lingkungan:** `npm run build` sempat gagal karena memori sistem penuh (rolldown "memory allocation failed"); berhasil dengan `RAYON_NUM_THREADS=2`. MariaDB XAMPP dan server Laravel sempat mati dan dinyalakan lagi tanpa mengubah data.
 
 ## Perbaikan CI GitHub (9 Des 2026, selesai)
 

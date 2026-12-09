@@ -53,6 +53,26 @@ Koin, kilau, dan "+XP" digambar dengan CSS. Potret penjaga adalah karakter zombi
 
 Tidak ada aset baru dan tidak ada pemanggilan Higgsfield. Gulungan perkamen (kertas, rol kayu, ujung kuningan, cap DIBATALKAN) digambar seluruhnya dengan CSS dari warna token HD-2D (`resources/css/hd2d-struk.css`).
 
+## Tahap G (9 Desember 2026): greepy bergerak
+
+`char/greepy-anim.png` (368×294, 20.641 byte) dibuat dengan **Higgsfield, model GPT Image 2.6** (`gpt_image_2_6`), **quality xhigh, resolusi 2k, latar transparan**, dibayar kredit akun Plus pemilik (bukan Unlimited). Acuan gambarnya `char/greepy.png` milik pemilik (media `1aa86149-9b7f-4c33-97ff-d5cf11048b04`); berkas aslinya tidak diubah dan tidak di-commit. Prompt tidak menyebut nama game atau merek. Prompt lengkap ada di `docs/hd2d-prompts.txt` (bagian Tahap G).
+
+**Isi atlas:** 8 kolom × 6 baris sel 44×47 px, celah bening 1 px di tiap sisi sel, 32 texel per satuan. Baris 1–5: diam 3, lari 8, loncat 7, menggelinding 8, berputar 8 bingkai. Baris 6: `greepy-40.png` apa adanya.
+
+**Pasca-proses** (`docs/referensi-karakter/alat/greepy-anim.cjs`, tanpa paket tambahan): alpha biner, bingkai dipotong dari celah kosong, palet 24 warna (median cut lalu k-means) dari gambar asli pemilik, diperkecil dengan suara warna per blok (warna gelap berbobot lebih, fase blok terbaik) ke tinggi pose netral 41 px seperti `greepy-40`, kontur 1 px, serpih dibuang, kaki di garis dasar dan pusat massa di tengah sel.
+
+| Lembar | Job Higgsfield (varian) | Dipakai | Kredit |
+| --- | --- | --- | --- |
+| Diam (napas), 3 bingkai | `426619cc-e8b1-49bf-8f10-5023ef8f0582` (a), `222321ec-57fa-4073-ae4f-fa70051a7898` (b) | tidak (wajah bergeser setelah diperkecil) | 7 |
+| Lari, 8 bingkai | `c15ec8b7-964c-4832-a676-4b1b09d5a353` (a), `9fb43d33-7b1f-4ca1-a85a-9de9df413ffa` (b) | a | 7 |
+| Loncat, 7 bingkai | `266a8d7e-0f21-4f3f-86ad-fa5b339e9bb0` (a), `80bf7d10-44c4-4f1d-849e-a0a294a78b5c` (b) | a | 7 |
+| Menggelinding, 8 bingkai | `f7355443-8fec-43eb-93d2-d141a2f5d8dd` (a), `23dc7a64-3a08-45f1-8c31-d448516a1d1f` (b) | a | 7 |
+| Berputar, 8 bingkai | `e77faeb1-068b-4e11-a947-10929b1ced63` (a), `937740c1-2ab1-4970-9665-825b03291910` (b) | b | 7 |
+| Diam ulang, 3 bingkai (acuan tambahan: lembar berputar b) | `482d4675-2c0b-4922-a9bd-649f745e641a` (c), `466baa9e-4254-4cd7-9455-c7f6f3a9e3c8` (d) | c | 7 |
+| **Jumlah** | 12 gambar × 3,5 kredit | | **42** |
+
+Batas tahap ini 60 kredit. Saldo 360,25 sebelum dan 318,25 sesudah. Lembar mentah (`tmp/greepy_raw/`) dan lembar kontak (`tmp/greepy-anim/`) tidak disimpan di repo.
+
 ## Tahap A (27 November 2026): diganti oleh A+
 
 Versi pertama (resolusi 1k, quality high, diperkecil 4× dengan piksel tengah) memakai nama berkas yang sama. Berkasnya disimpan di luar repo (`tmp/hd2d_lama/`) sampai pemilik menyetujui versi A+. Job: concept v2 `68dd4edb-…`, tekstur `90a28ba0-…`, `d607aa5b-…`, `15c6bf09-…`, `c2616cfd-…`, properti `2d00815b-…`, `e621cd39-…`, ikon `21140b76-…` (lengkap di `docs/hd2d-prompts.txt`).
@@ -63,8 +83,10 @@ Karakter penjaga toko (zombie) **bukan** buatan Higgsfield. Itu karakter gambar 
 
 ### Greepy (Tahap B2b, 30 November 2026)
 
+Sejak Tahap G, halaman memuat atlas gerak `char/greepy-anim.png` buatan Higgsfield (lihat bagian "Tahap G" di atas). `greepy-40.png` tetap ada sebagai masukan skrip dan sebagai baris terakhir atlas (pose asli untuk gerak dikurangi).
+
 `char/greepy-40.png` (40×41 px) adalah salinan kecil dari `char/greepy.png` (2048×2048, satu bingkai) milik pemilik proyek. Pada 30 November 2026 pemilik menyatakan gambar ini buatannya sendiri atau berlisensi untuk dipakai di proyek ini. Gambar ini bukan buatan Higgsfield.
 
 - **Pasca-proses:** konten diperkecil nearest ke 40×41 px (faktor ±41,35, piksel tengah tiap blok) dan alpha dibuat biner (ambang 128). Hasilnya 32 texel per satuan dunia, sama dengan properti.
-- **Isi gambar:** tidak digambar ulang, warnanya tidak diubah, dan tidak ada bingkai baru. Semua gerak di adegan dibuat dari transformasi bingkai yang sama.
+- **Isi gambar:** tidak digambar ulang, warnanya tidak diubah, dan tidak ada bingkai baru. Sampai Tahap G, semua gerak di adegan dibuat dari transformasi bingkai yang sama.
 - **Berkas asli:** `char/greepy.png` (4,1 MB) tidak dimuat di halaman dan tidak di-commit.
