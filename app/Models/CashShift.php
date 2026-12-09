@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Database\Factories\CashShiftFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -27,6 +28,7 @@ use LogicException;
 #[Fillable(['user_id', 'opened_at', 'opening_cash', 'closed_at', 'counted_cash', 'expected_cash', 'difference', 'closing_note'])]
 class CashShift extends Model
 {
+    /** @use HasFactory<CashShiftFactory> */
     use HasFactory;
 
     protected static function booted(): void

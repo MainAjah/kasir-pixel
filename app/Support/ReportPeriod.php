@@ -56,18 +56,26 @@ final class ReportPeriod
         };
     }
 
-    /** Batas kueri dalam zona aplikasi (UTC). @return array{0: CarbonImmutable, 1: CarbonImmutable} */
+    /**
+     * Batas kueri dalam zona aplikasi (UTC).
+     *
+     * @return array{0: CarbonImmutable, 1: CarbonImmutable}
+     */
     public function utcRange(): array
     {
         return [StoreTime::storage($this->start), StoreTime::storage($this->end)];
     }
 
-    /** Tanggal-tanggal di periode (zona toko), Y-m-d. @return list<string> */
+    /**
+     * Tanggal-tanggal di periode (zona toko), Y-m-d.
+     *
+     * @return list<string>
+     */
     public function days(): array
     {
         return array_map(
             fn (CarbonInterface $d) => $d->format('Y-m-d'),
-            iterator_to_array(CarbonPeriod::create($this->start->startOfDay(), '1 day', $this->end->startOfDay())),
+            iterator_to_array(CarbonPeriod::create($this->start->startOfDay(), '1 day', $this->end->startOfDay()), false),
         );
     }
 

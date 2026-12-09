@@ -35,7 +35,7 @@ class StockMovementController extends Controller
                 'input_qty' => $m->input_qty,
                 'input_unit' => $m->inputUnit?->name,
                 'balance_after' => $m->balance_after,
-                'document' => $m->stockEntry?->number ?? $m->saleItem?->sale?->number,
+                'document' => $m->stockEntry->number ?? $m->saleItem?->sale?->number,
                 'note' => $m->note,
                 'by' => $m->creator?->name,
                 'is_reversal' => $m->reverses_movement_id !== null,

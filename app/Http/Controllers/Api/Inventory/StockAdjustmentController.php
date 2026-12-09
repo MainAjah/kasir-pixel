@@ -24,8 +24,8 @@ class StockAdjustmentController extends Controller
     {
         $data = $request->validated();
 
-        $product = Product::findOrFail($data['product_id']);
-        $unit = ProductUnit::findOrFail($data['product_unit_id']);
+        $product = Product::findOrFail($request->integer('product_id'));
+        $unit = ProductUnit::findOrFail($request->integer('product_unit_id'));
 
         $type = $data['kind'] === 'opening' ? StockMovementType::Opening : StockMovementType::Adjustment;
         $qty = $data['kind'] === 'decrease' ? -$data['qty'] : $data['qty'];

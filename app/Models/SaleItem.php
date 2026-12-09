@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\AppendOnly;
+use Database\Factories\SaleItemFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -30,6 +31,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 ])]
 class SaleItem extends Model
 {
+    /** @use HasFactory<SaleItemFactory> */
     use AppendOnly, HasFactory;
 
     protected function casts(): array

@@ -20,7 +20,7 @@ class UpdateMember
      */
     public function handle(Member $member, array $data, int $userId): Member
     {
-        $name = trim($data['name'] ?? '');
+        $name = trim($data['name']);
         if ($name === '') {
             throw SavingsException::invalid('Nama anggota wajib diisi.');
         }

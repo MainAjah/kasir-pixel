@@ -69,7 +69,11 @@ final class StoreTime
         return CarbonImmutable::parse($value, self::tz());
     }
 
-    /** Batas satu hari toko dalam UTC: [00.00.00, 23.59.59.999999]. @return array{0: CarbonImmutable, 1: CarbonImmutable} */
+    /**
+     * Batas satu hari toko dalam UTC: [00.00.00, 23.59.59.999999].
+     *
+     * @return array{0: CarbonImmutable, 1: CarbonImmutable}
+     */
     public static function dayRangeUtc(CarbonInterface|string $day): array
     {
         $start = (is_string($day) ? self::parse($day) : self::local($day))->startOfDay();

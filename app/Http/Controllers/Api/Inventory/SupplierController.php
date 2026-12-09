@@ -40,7 +40,7 @@ class SupplierController extends Controller
 
     public function store(SupplierRequest $request, SaveSupplier $action): JsonResponse
     {
-        $supplier = $action->handle(null, $request->validated(), $request->user()->id);
+        $supplier = $action->handle(null, $request->supplierData(), $request->user()->id);
 
         return response()->json([
             'message' => "Supplier {$supplier->name} ditambahkan.",
@@ -51,7 +51,7 @@ class SupplierController extends Controller
 
     public function update(SupplierRequest $request, Supplier $supplier, SaveSupplier $action): JsonResponse
     {
-        $supplier = $action->handle($supplier, $request->validated(), $request->user()->id);
+        $supplier = $action->handle($supplier, $request->supplierData(), $request->user()->id);
 
         return response()->json([
             'message' => "Supplier {$supplier->name} diperbarui.",

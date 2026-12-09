@@ -73,7 +73,7 @@ class InventoryReport
                 'low' => $count('menipis') + $count('kosong'),
                 'value' => (int) $rows->sum('value'),
             ],
-            'products' => $rows->values()->all(),
+            'products' => array_values($rows->all()),
             'movements' => [
                 'in' => (int) $rows->sum('in'),
                 'out' => (int) $rows->sum('out'),
@@ -103,7 +103,13 @@ class InventoryReport
         }
     }
 
-    /** @return Collection<int, array<string, mixed>> */
+    /**
+     * @return Collection<int, array{
+     *     id: int, sku: string, name: string, category: string|null, unit: string|null,
+     *     stock: int, min_stock: int, status: string, price: int, value: int,
+     *     opening: int, in: int, out: int, adjust: int, closing: int
+     * }>
+     */
     private function rows(ReportPeriod $period): Collection
     {
         [$from, $until] = $period->utcRange();
@@ -141,14 +147,14 @@ class InventoryReport
         $moves = [];
 
         foreach ($byType as $m) {
-            $type = $m->type instanceof StockMovementType ? $m->type->value : (string) $m->type;
+            $type = $m->type->value;
             $group = self::GROUPS[$type];
             $moves[$m->product_id][$group] = ($moves[$m->product_id][$group] ?? 0) + (int) $m->qty;
         }
 
         return $products->map(function (Product $p) use ($opening, $closing, $moves) {
             $stock = (int) ($p->stock ?? 0);
-            $price = (int) ($p->baseUnit?->sell_price ?? 0);
+            $price = (int) ($p->baseUnit->sell_price ?? 0);
 
             return [
                 'id' => $p->id,

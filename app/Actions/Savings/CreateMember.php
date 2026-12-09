@@ -22,7 +22,7 @@ class CreateMember
      */
     public function handle(array $data, int $userId): Member
     {
-        $name = trim($data['name'] ?? '');
+        $name = trim($data['name']);
         if ($name === '') {
             throw SavingsException::invalid('Nama anggota wajib diisi.');
         }

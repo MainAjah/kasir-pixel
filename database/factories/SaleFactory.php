@@ -19,7 +19,7 @@ class SaleFactory extends Factory
             'number' => 'INV-TES-'.fake()->unique()->numerify('######'),
             'cash_shift_id' => CashShift::factory(),
             'total' => 1000,
-            'created_by' => fn (array $a) => CashShift::find($a['cash_shift_id'])->user_id,
+            'created_by' => fn (array $a) => CashShift::query()->whereKey($a['cash_shift_id'])->firstOrFail()->user_id,
         ];
     }
 }

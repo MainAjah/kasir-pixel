@@ -35,4 +35,22 @@ class MemberRequest extends FormRequest
             'joined_at' => 'tanggal bergabung',
         ];
     }
+
+    /**
+     * Data tervalidasi untuk CreateMember dan UpdateMember.
+     *
+     * Nilainya sama dengan validated(); hanya dibaca ulang dengan tipe yang jelas
+     * (Tahap B7b, phpstan).
+     *
+     * @return array{name: string, phone: string|null, address: string|null, joined_at: string|null}
+     */
+    public function memberData(): array
+    {
+        return [
+            'name' => $this->string('name')->toString(),
+            'phone' => $this->filled('phone') ? $this->string('phone')->toString() : null,
+            'address' => $this->filled('address') ? $this->string('address')->toString() : null,
+            'joined_at' => $this->filled('joined_at') ? $this->string('joined_at')->toString() : null,
+        ];
+    }
 }

@@ -51,11 +51,14 @@ class ChangeUserRole
      */
     public static function lockActiveAdmins(): int
     {
-        return User::role(Role::Admin->value)
+        // Barisnya diambil (bukan COUNT di database) agar tiap baris admin
+        // terkunci dalam urutan id seperti dijelaskan di atas.
+        $ids = User::role(Role::Admin->value)
             ->where('is_active', true)
             ->orderBy('users.id')
             ->lockForUpdate()
-            ->pluck('users.id')
-            ->count();
+            ->pluck('users.id');
+
+        return $ids->count();
     }
 }

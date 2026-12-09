@@ -39,7 +39,7 @@ class UserController extends Controller
 
     public function store(UserRequest $request, SaveUser $action): JsonResponse
     {
-        $user = $action->handle(null, $request->validated(), $request->user());
+        $user = $action->handle(null, $request->userData(), $request->user());
 
         return response()->json([
             'message' => "Pengguna {$user->name} ditambahkan.",
@@ -50,7 +50,7 @@ class UserController extends Controller
     public function update(UserRequest $request, User $user, SaveUser $action): JsonResponse
     {
         try {
-            $action->handle($user, $request->validated(), $request->user());
+            $action->handle($user, $request->userData(), $request->user());
         } catch (UserException $e) {
             throw ValidationException::withMessages(['role' => $e->getMessage()]);
         }

@@ -50,7 +50,7 @@ class AccessController extends Controller
                 'id' => $u->id,
                 'name' => $u->name,
                 'email' => $u->email,
-                'role' => $u->roles->first()?->name,
+                'role' => $u->getRoleNames()->first(),
                 'is_active' => (bool) $u->is_active,
                 'is_self' => $u->is($request->user()),
             ]);

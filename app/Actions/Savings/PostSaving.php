@@ -180,7 +180,7 @@ class PostSaving
         };
     }
 
-    private function validatePokok(Member $member, int $amount): ?string
+    private function validatePokok(Member $member, int $amount): null
     {
         $rate = (int) config('koperasi.savings.pokok');
 
@@ -241,7 +241,7 @@ class PostSaving
         return $dateString;
     }
 
-    private function validateSukarela(int $amount): ?string
+    private function validateSukarela(int $amount): null
     {
         $min = (int) config('koperasi.savings.sukarela_min');
 

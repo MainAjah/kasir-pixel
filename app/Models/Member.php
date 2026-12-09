@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\MemberStatus;
 use App\Enums\SavingsType;
+use Database\Factories\MemberFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -28,6 +29,7 @@ use Illuminate\Support\Collection;
 #[Fillable(['member_number', 'name', 'phone', 'address', 'joined_at', 'status', 'exited_at'])]
 class Member extends Model
 {
+    /** @use HasFactory<MemberFactory> */
     use HasFactory, SoftDeletes;
 
     protected function casts(): array

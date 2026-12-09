@@ -55,7 +55,11 @@ class SavingsEntry extends Model
         return $this->belongsTo(Member::class)->withTrashed();
     }
 
-    /** Baris pembalik untuk baris ini, bila sudah dibalik. @return HasOne<SavingsEntry, $this> */
+    /**
+     * Baris pembalik untuk baris ini, bila sudah dibalik.
+     *
+     * @return HasOne<SavingsEntry, $this>
+     */
     public function reversedBy(): HasOne
     {
         return $this->hasOne(self::class, 'reverses_entry_id');

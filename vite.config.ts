@@ -59,6 +59,10 @@ export default defineConfig({
     },
     lint: {
         ignorePatterns: [
+            // Skrip rujukan di docs/ dan folder kerja lokal bukan kode aplikasi.
+            'docs/**',
+            'tmp/**',
+            '.playwright-mcp/**',
             'vendor/**',
             'node_modules/**',
             'public/**',
@@ -81,8 +85,15 @@ export default defineConfig({
         semi: true,
         singleAttributePerLine: false,
         htmlWhitespaceSensitivity: 'css',
+        // Dokumen markdown dan bahan rujukan di docs/ ditulis tangan dan tidak
+        // diformat ulang (PROGRESS.md tidak boleh diformat vp). Folder kerja
+        // lokal yang tidak di-commit juga dilewati.
         ignorePatterns: [
             '.github/**',
+            '**/*.md',
+            'docs/**',
+            'tmp/**',
+            '.playwright-mcp/**',
             'composer.json',
             'resources/js/components/ui/*',
             'resources/views/mail/*',

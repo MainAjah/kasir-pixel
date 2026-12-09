@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use RuntimeException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -40,7 +41,7 @@ final class CsvWriter
      */
     public static function toString(array $header, iterable $rows): string
     {
-        $handle = fopen('php://temp', 'r+');
+        $handle = self::open('php://temp', 'r+');
         fwrite($handle, self::BOM);
         self::put($handle, $header);
 
@@ -62,7 +63,7 @@ final class CsvWriter
     public static function download(string $filename, array $header, iterable $rows): StreamedResponse
     {
         return response()->streamDownload(function () use ($header, $rows) {
-            $handle = fopen('php://output', 'w');
+            $handle = self::open('php://output', 'w');
             fwrite($handle, self::BOM);
             self::put($handle, $header);
 
@@ -72,6 +73,18 @@ final class CsvWriter
 
             fclose($handle);
         }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /** @return resource */
+    private static function open(string $stream, string $mode)
+    {
+        $handle = fopen($stream, $mode);
+
+        if ($handle === false) {
+            throw new RuntimeException("Tidak bisa membuka {$stream} untuk CSV.");
+        }
+
+        return $handle;
     }
 
     /**

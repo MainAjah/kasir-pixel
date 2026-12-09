@@ -46,7 +46,7 @@ class PosController extends Controller
      */
     private function catalog(): array
     {
-        return Product::query()
+        return array_values(Product::query()
             ->where('is_active', true)
             ->withStock()
             ->with(['category:id,name', 'units'])
@@ -74,7 +74,6 @@ class PosController extends Controller
                         ->all(),
                 ];
             })
-            ->values()
-            ->all();
+            ->all());
     }
 }

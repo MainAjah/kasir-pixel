@@ -35,7 +35,11 @@ class StockEntry extends Model
         return $this->hasMany(StockMovement::class);
     }
 
-    /** Supplier dari data master (opsional, Tahap 6B). @return BelongsTo<Supplier, $this> */
+    /**
+     * Supplier dari data master (opsional, Tahap 6B).
+     *
+     * @return BelongsTo<Supplier, $this>
+     */
     public function supplier(): BelongsTo
     {
         return $this->belongsTo(Supplier::class)->withTrashed();

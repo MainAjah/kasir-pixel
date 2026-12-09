@@ -63,7 +63,7 @@ class MemberController extends Controller
     public function store(MemberRequest $request, CreateMember $action): JsonResponse
     {
         try {
-            $member = $action->handle($request->validated(), $request->user()->id);
+            $member = $action->handle($request->memberData(), $request->user()->id);
         } catch (SavingsException $e) {
             throw ValidationException::withMessages([$this->field($e) => $e->getMessage()]);
         }
@@ -83,7 +83,7 @@ class MemberController extends Controller
     public function update(MemberRequest $request, Member $member, UpdateMember $action): JsonResponse
     {
         try {
-            $action->handle($member, $request->validated(), $request->user()->id);
+            $action->handle($member, $request->memberData(), $request->user()->id);
         } catch (SavingsException $e) {
             throw ValidationException::withMessages(['name' => $e->getMessage()]);
         }

@@ -46,7 +46,8 @@ Tidak ada yang wajib. Semua butir di bawah kecil, dan sebagian perlu izin karena
 
 ## Keadaan terakhir dan langkah berikutnya
 
-- **Terakhir (9 Des 2026):** Tahap B7b selesai (satu commit): baris barang habis terbaca, area ketuk kotak centang 24 px, bentrok kelas `.hd-centang` diperbaiki, `h1` di kedua lab, `welcome.tsx` dan `docs/prototipe/` dihapus. Pull request `feature/hd2d-ui` → `main` disiapkan, tidak di-merge. Rinciannya di arsip "Tahap HD-2D B7b".
+- **Terakhir (9 Des 2026):** CI GitHub diperbaiki (satu commit sesudah B7b): workflow `tests` kini punya MariaDB, formatter melewati dokumen markdown, dan 98 galat phpstan diperbaiki pada tipe saja. Pull request MainAjah/kasir-pixel#3 (`feature/hd2d-ui` → `main`) terbuka, tidak di-merge. Rinciannya di arsip "Perbaikan CI".
+- **Sebelumnya (9 Des 2026):** Tahap B7b selesai (satu commit): baris barang habis terbaca, area ketuk kotak centang 24 px, bentrok kelas `.hd-centang` diperbaiki, `h1` di kedua lab, `welcome.tsx` dan `docs/prototipe/` dihapus. Rinciannya di arsip "Tahap HD-2D B7b".
 - **Sebelumnya (8 Des 2026):** Tahap B7 selesai, dalam tiga commit:
   - bagian 1: `/` mengalihkan, halaman galat HD-2D, paket radix dicabut, catatan kertas struk;
   - bagian 2: audit akhir dan tiga perbaikan kecil;
@@ -72,6 +73,22 @@ Tidak ada yang wajib. Semua butir di bawah kecil, dan sebagian perlu izin karena
 # Arsip catatan tahap
 
 Catatan rinci tiap tahap, yang terbaru di atas. Butir terbuka di dalam catatan lama sudah dirangkum di bagian "Butir terbuka" di atas; yang tidak ada di sana sudah diselesaikan di tahap berikutnya.
+
+## Perbaikan CI GitHub (9 Des 2026, selesai)
+
+Pemeriksaan `ci` di PR #3 gagal, dan workflow `tests` juga sudah gagal di `main` sejak 25 Nov. Pemilik memilih "Perbaiki semua". Perilaku aplikasi tidak berubah; buktinya Pest 632 tetap lulus tanpa tes yang diubah.
+
+- **Database CI:** `composer setup` menjalankan `migrate`, tetapi runner tidak punya MySQL. `.github/workflows/tests.yml` kini menjalankan layanan MariaDB 11 (seperti XAMPP) dengan database `kasir_test` dan root tanpa sandi, sama dengan `phpunit.xml`, dan `DB_*` diarahkan ke sana.
+- **`vp check`:** formatter kini melewati `**/*.md`, `docs/**`, `tmp/**`, dan `.playwright-mcp/**` (dokumen ditulis tangan; PROGRESS.md memang tidak boleh diformat `vp`). Lint juga melewati `docs/**` (skrip rujukan) dan dua folder kerja lokal.
+- **phpstan (level 7): 98 galat menjadi 0**, tanpa baseline dan tanpa komentar `@phpstan-ignore`:
+  - tag `@return` yang ditulis di tengah komentar satu baris tidak terbaca phpstan; dipecah menjadi komentar biasa (penyebab terbanyak, termasuk `Builder<Sale>` di `SalesReport`);
+  - model: anotasi `@use HasFactory<...Factory>`, tipe relasi `saleItem()`, `@property Carbon $occurred_at` di `StockMovement`, dan `HasApiTokens<PersonalAccessToken|TransientToken>` di `User` (sesi browser memakai `TransientToken`);
+  - nilai yang dijanjikan `list<...>` kini memakai `array_values()`; baris agregat di `SalesReport` dibaca lewat `toBase()`; `InventoryReport::rows()` diberi bentuk baris yang tepat;
+  - `?->` di kiri `??` diganti `->` (hasilnya sama persis), cek `instanceof` dan `?? ''` yang tidak mungkin terjadi dibuang, `validatePokok()` dan `validateSukarela()` bertipe `null`;
+  - empat FormRequest (`UserRequest`, `ProductRequest`, `SupplierRequest`, `MemberRequest`) mendapat metode data bertipe (`userData()` dan seterusnya) yang membaca nilai tervalidasi yang sama, dipakai controller API sebagai ganti `validated()`;
+  - `CsvWriter` melempar galat jelas bila `fopen` gagal; `SaveUser` melempar galat jelas bila pengguna baru tanpa kata sandi (aturan request sudah mewajibkannya);
+  - factory memakai `firstOrFail()`, nama supplier contoh `CV <nama belakang>`, dan seeder data contoh membongkar baris produk di dalam perulangan.
+- **Pemeriksaan lokal:** phpstan 0, Pint, `vp check`, tsc, Pest 632 (3436 asersi), Vitest 248, dan build lulus. Hasil CI di GitHub dilihat setelah push.
 
 ## Tahap HD-2D B7b: perbaikan akhir kecil (9 Des 2026, selesai)
 

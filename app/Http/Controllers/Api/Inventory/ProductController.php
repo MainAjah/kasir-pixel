@@ -61,7 +61,7 @@ class ProductController extends Controller
 
     public function store(ProductRequest $request, SaveProduct $action, SetProductImage $image): JsonResponse
     {
-        $product = $action->handle(null, $request->safe()->except('image'), $request->user()->id);
+        $product = $action->handle(null, $request->productData(), $request->user()->id);
 
         // Tahap 6D: gambar yang dipilih di form tambah dipasang setelah produk tersimpan.
         if ($request->hasFile('image')) {
@@ -77,7 +77,7 @@ class ProductController extends Controller
     public function update(ProductRequest $request, Product $product, SaveProduct $action): JsonResponse
     {
         // Gambar saat mengubah lewat endpoint gambar (ProductImageController).
-        $action->handle($product, $request->safe()->except('image'), $request->user()->id);
+        $action->handle($product, $request->productData(), $request->user()->id);
 
         return response()->json([
             'message' => 'Produk diperbarui.',
