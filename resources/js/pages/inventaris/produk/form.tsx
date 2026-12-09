@@ -1,17 +1,23 @@
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
+import InventoryOptionsController from '@/actions/App/Http/Controllers/Api/Inventory/InventoryOptionsController';
+import ApiProductController from '@/actions/App/Http/Controllers/Api/Inventory/ProductController';
+import ProductImageController from '@/actions/App/Http/Controllers/Api/Inventory/ProductImageController';
 import ProductController from '@/actions/App/Http/Controllers/Inventory/ProductController';
-import ProductImageController from '@/actions/App/Http/Controllers/Inventory/ProductImageController';
-import PixelIcon from '@/components/beranda/pixel-icon';
 import StockAdjustmentController from '@/actions/App/Http/Controllers/Inventory/StockAdjustmentController';
 import StockCardController from '@/actions/App/Http/Controllers/Inventory/StockCardController';
-import PixelPanel from '@/components/pixel/pixel-panel';
-import { PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/pixel/styles';
-import InputError from '@/components/input-error';
-import NativeSelect from '@/components/native-select';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import HdButton from '@/components/hd2d/button';
+import { HdApiError, HdApiLoading } from '@/components/hd2d/halaman/api-status';
+import HdCheckbox from '@/components/hd2d/halaman/checkbox';
+import { HdFormErrors, HdSelect } from '@/components/hd2d/halaman/form';
+import HdTable, { HdTh } from '@/components/hd2d/halaman/table';
+import HdInput from '@/components/hd2d/input';
+import HdPanel from '@/components/hd2d/panel';
+import { FALLBACK_ICON } from '@/components/hd2d/product-icon';
+import { useApi } from '@/hooks/use-api';
+import { useApiForm } from '@/hooks/use-api-form';
+import { hdPageLayout } from '@/layouts/hd2d/page-layout';
+import { toFormData } from '@/lib/api';
 
 type UnitRow = {
     id: number | null;
@@ -35,82 +41,114 @@ type ProductData = {
     units: (Omit<UnitRow, 'barcode'> & { barcode: string | null })[];
 };
 
+type Category = { id: number; name: string };
+
+const IMAGE_TYPES = 'image/png,image/webp,image/gif,image/jpeg';
+
+/** Kotak pratinjau gambar barang; tanpa gambar dipakai peti kayu HD-2D. */
+function ImagePreview({ src, alt }: { src: string | null; alt: string }) {
+    return (
+        <div className="hd-pratinjau-gambar">
+            {src ? (
+                <img src={src} alt={alt} />
+            ) : (
+                <img src={FALLBACK_ICON} alt="" aria-hidden="true" />
+            )}
+        </div>
+    );
+}
+
 /**
  * Gambar barang untuk kartu kasir. Disimpan terpisah dari form
  * utama (unggah langsung), jadi data produk dan satuan tidak ikut terkirim.
  */
-function ProductImageSection({ product }: { product: ProductData }) {
-    const form = useForm<{ image: File | null }>({ image: null });
+function ProductImageSection({
+    product,
+    onChange,
+}: {
+    product: ProductData;
+    onChange: (imageUrl: string | null) => void;
+}) {
+    const form = useApiForm<{ image: File | null }>({ image: null });
+    const remove = useApiForm({});
+    const [inputKey, setInputKey] = useState(0);
 
     return (
-        <section className="space-y-3">
-            <h3 className="font-medium">Gambar barang</h3>
-            <p className="text-sm text-muted-foreground">
+        <section className="hd-formulir__bagian" aria-labelledby="judul-gambar">
+            <h3 id="judul-gambar" className="hd-formulir__judul">
+                Gambar barang
+            </h3>
+            <p className="hd-pesan">
                 Tampil di kartu kasir. Pakai PNG berlatar transparan, paling
-                besar 2 MB. Tanpa gambar, dipakai ikon kardus.
+                besar 2 MB. Tanpa gambar, dipakai ikon peti kayu.
             </p>
-            <div className="flex flex-wrap items-center gap-4">
-                <div className="grid size-20 place-items-center border-2 border-px-tinta bg-px-sorotan">
-                    {product.image_url ? (
-                        <img
-                            src={product.image_url}
-                            alt={`Gambar ${product.name}`}
-                            className="max-h-16 max-w-16 object-contain [image-rendering:pixelated]"
-                        />
-                    ) : (
-                        <PixelIcon name="produk" scale={4} />
-                    )}
-                </div>
-                <div className="grid gap-2">
-                    <Input
+            <div className="flex flex-wrap items-start gap-4">
+                <ImagePreview
+                    src={product.image_url}
+                    alt={`Gambar ${product.name}`}
+                />
+                <div className="grid min-w-0 flex-1 gap-2">
+                    <HdInput
+                        key={inputKey}
+                        label="Pilih gambar barang"
+                        hideLabel
                         type="file"
-                        accept="image/png,image/webp,image/gif,image/jpeg"
-                        aria-label="Pilih gambar barang"
+                        accept={IMAGE_TYPES}
+                        error={form.errors.image}
                         onChange={(e) =>
                             form.setData('image', e.target.files?.[0] ?? null)
                         }
                     />
-                    <InputError message={form.errors.image} />
-                    <div className="flex gap-2">
-                        <Button
-                            type="button"
-                            size="sm"
+                    <div className="flex flex-wrap gap-2">
+                        <HdButton
+                            size="kecil"
                             disabled={
                                 form.processing || form.data.image === null
                             }
                             onClick={() =>
-                                form.post(
+                                form.submit<{
+                                    data: { image_url: string | null };
+                                }>(
+                                    'POST',
                                     ProductImageController.store.url(
                                         product.id,
                                     ),
                                     {
-                                        forceFormData: true,
-                                        preserveScroll: true,
-                                        onSuccess: () => form.reset(),
+                                        body: toFormData(form.data),
+                                        onSuccess: (body) => {
+                                            form.reset();
+                                            setInputKey((k) => k + 1);
+                                            onChange(body.data.image_url);
+                                        },
                                     },
                                 )
                             }
                         >
                             Unggah gambar
-                        </Button>
+                        </HdButton>
                         {product.image_url && (
-                            <Button
-                                type="button"
-                                size="sm"
-                                variant="ghost"
+                            <HdButton
+                                variant="sekunder"
+                                size="kecil"
+                                disabled={remove.processing}
                                 onClick={() =>
-                                    router.delete(
+                                    remove.submit(
+                                        'DELETE',
                                         ProductImageController.destroy.url(
                                             product.id,
                                         ),
-                                        { preserveScroll: true },
+                                        { onSuccess: () => onChange(null) },
                                     )
                                 }
                             >
                                 Lepas gambar
-                            </Button>
+                            </HdButton>
                         )}
                     </div>
+                    <HdFormErrors
+                        errors={form.errors}
+                        title="Gambar belum terunggah"
+                    />
                 </div>
             </div>
         </section>
@@ -147,38 +185,30 @@ function NewImagePicker({
     }, [file]);
 
     return (
-        <section className="space-y-3">
-            <h3 className="font-medium">Gambar barang</h3>
-            <p className="text-sm text-muted-foreground">
+        <section className="hd-formulir__bagian" aria-labelledby="judul-gambar">
+            <h3 id="judul-gambar" className="hd-formulir__judul">
+                Gambar barang
+            </h3>
+            <p className="hd-pesan">
                 Opsional. Tampil di kartu kasir. Pakai PNG berlatar transparan,
-                paling besar 2 MB. Tanpa gambar, dipakai ikon kardus.
+                paling besar 2 MB. Tanpa gambar, dipakai ikon peti kayu.
             </p>
-            <div className="flex flex-wrap items-center gap-4">
-                <div className="grid size-20 place-items-center border-2 border-px-tinta bg-px-sorotan">
-                    {preview ? (
-                        <img
-                            src={preview}
-                            alt="Pratinjau gambar barang"
-                            className="max-h-16 max-w-16 object-contain [image-rendering:pixelated]"
-                        />
-                    ) : (
-                        <PixelIcon name="produk" scale={4} />
-                    )}
-                </div>
-                <div className="grid gap-2">
-                    <Input
+            <div className="flex flex-wrap items-start gap-4">
+                <ImagePreview src={preview} alt="Pratinjau gambar barang" />
+                <div className="grid min-w-0 flex-1 gap-2">
+                    <HdInput
                         key={inputKey}
+                        label="Pilih gambar barang"
+                        hideLabel
                         type="file"
-                        accept="image/png,image/webp,image/gif,image/jpeg"
-                        aria-label="Pilih gambar barang"
+                        accept={IMAGE_TYPES}
+                        error={error}
                         onChange={(e) => onChange(e.target.files?.[0] ?? null)}
                     />
-                    <InputError message={error} />
                     {file && (
-                        <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
+                        <HdButton
+                            variant="sekunder"
+                            size="kecil"
                             className="justify-self-start"
                             onClick={() => {
                                 onChange(null);
@@ -186,7 +216,7 @@ function NewImagePicker({
                             }}
                         >
                             Batal pilih gambar
-                        </Button>
+                        </HdButton>
                     )}
                 </div>
             </div>
@@ -203,14 +233,75 @@ const emptyUnit = (isBase: boolean): UnitRow => ({
     is_base: isBase,
 });
 
+/**
+ * Formulir tambah dan ubah produk. Sejak Tahap 11B halaman ini kerangka:
+ * kategori dari `GET /api/v1/inventaris/opsi`, isi produk dari
+ * `GET /api/v1/inventaris/produk/{id}`, dan simpan lewat REST API.
+ * Tahap B6: tampilan HD-2D; isian tiap satuan kini berlabel nomor barisnya.
+ */
 export default function ProdukForm({
+    productId,
+}: {
+    productId: number | null;
+}) {
+    const title = productId ? 'Ubah produk' : 'Produk baru';
+    const options = useApi<{ data: { categories: Category[] } }>(
+        InventoryOptionsController.url(),
+    );
+    const loaded = useApi<{ data: ProductData } | null>(
+        productId ? ApiProductController.show.url(productId) : null,
+    );
+    // Hasil simpan terakhir (satuan baru sudah ber-id) menggantikan isi awal.
+    const [saved, setSaved] = useState<ProductData | null>(null);
+    const product = productId ? (saved ?? loaded.data?.data ?? null) : null;
+    const categories = options.data?.data.categories ?? null;
+    const error = options.error ?? (productId ? loaded.error : null);
+
+    if (error) {
+        return (
+            <>
+                <Head title={title} />
+                <HdApiError
+                    error={error}
+                    onRetry={() => {
+                        options.reload();
+                        loaded.reload();
+                    }}
+                />
+            </>
+        );
+    }
+
+    if (!categories || (productId && !product)) {
+        return (
+            <>
+                <Head title={title} />
+                <HdApiLoading label="Memuat formulir produk" />
+            </>
+        );
+    }
+
+    return (
+        <ProductFormBody
+            key={product ? product.units.map((u) => u.id).join('-') : 'baru'}
+            product={product}
+            categories={categories}
+            onSaved={setSaved}
+        />
+    );
+}
+
+function ProductFormBody({
     product,
     categories,
+    onSaved,
 }: {
     product: ProductData | null;
-    categories: { id: number; name: string }[];
+    categories: Category[];
+    onSaved: (product: ProductData) => void;
 }) {
-    const form = useForm({
+    const [imageUrl, setImageUrl] = useState(product?.image_url ?? null);
+    const form = useApiForm({
         sku: product?.sku ?? '',
         name: product?.name ?? '',
         category_id: product?.category_id ? String(product.category_id) : '',
@@ -225,8 +316,7 @@ export default function ProdukForm({
     });
 
     const locked = product?.has_movements ?? false;
-    const err = (key: string) =>
-        (form.errors as Record<string, string | undefined>)[key];
+    const err = (key: string) => form.errors[key];
 
     function setUnit(index: number, patch: Partial<UnitRow>) {
         form.setData(
@@ -250,17 +340,29 @@ export default function ProdukForm({
 
     function submit(e: React.FormEvent) {
         e.preventDefault();
-        form.transform(({ image, ...data }) => ({
-            ...data,
-            category_id: data.category_id || null,
+        const { image, ...data } = form.data;
+        const payload = { ...data, category_id: data.category_id || null };
+
+        if (product) {
             // Saat mengubah, gambar lewat bagian "Gambar barang" tersendiri.
-            ...(product ? {} : { image }),
-        }));
-        form.submit(
-            product
-                ? ProductController.update(product.id)
-                : ProductController.store(),
-            { preserveScroll: true },
+            void form.submit<{ data: ProductData }>(
+                'PUT',
+                ApiProductController.update.url(product.id),
+                { body: payload, onSuccess: (body) => onSaved(body.data) },
+            );
+
+            return;
+        }
+
+        void form.submit<{ data: ProductData }>(
+            'POST',
+            ApiProductController.store.url(),
+            {
+                // Tahap 6D: gambar ikut dikirim (multipart) bila dipilih.
+                body: image ? toFormData({ ...payload, image }) : payload,
+                onSuccess: (body) =>
+                    router.visit(ProductController.edit.url(body.data.id)),
+            },
         );
     }
 
@@ -268,105 +370,98 @@ export default function ProdukForm({
         <>
             <Head title={product ? 'Ubah produk' : 'Produk baru'} />
 
-            <form onSubmit={submit} className="pixel-form max-w-4xl p-4">
-                <PixelPanel
-                    title={product ? `Ubah ${product.name}` : 'Produk baru'}
-                    description="Stok tidak diisi di sini: gunakan Penerimaan barang atau Koreksi stok."
-                    actions={
-                        product && (
-                            <div className="flex flex-wrap gap-2">
-                                <Link
-                                    className={SECONDARY_BUTTON}
-                                    href={StockCardController.show(product.id)}
-                                >
-                                    Kartu stok
-                                </Link>
-                                <Link
-                                    className={SECONDARY_BUTTON}
-                                    href={StockAdjustmentController.create({
-                                        query: { produk: product.id },
-                                    })}
-                                >
-                                    Koreksi stok
-                                </Link>
-                            </div>
-                        )
-                    }
-                >
-                    <div className="grid gap-4 sm:grid-cols-2">
-                        <div className="grid gap-2">
-                            <Label htmlFor="sku">SKU</Label>
-                            <Input
-                                id="sku"
-                                value={form.data.sku}
-                                onChange={(e) =>
-                                    form.setData('sku', e.target.value)
-                                }
-                            />
-                            <InputError message={form.errors.sku} />
-                        </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="name">Nama</Label>
-                            <Input
-                                id="name"
-                                value={form.data.name}
-                                onChange={(e) =>
-                                    form.setData('name', e.target.value)
-                                }
-                            />
-                            <InputError message={form.errors.name} />
-                        </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="category">Kategori</Label>
-                            <NativeSelect
-                                id="category"
-                                value={form.data.category_id}
-                                onChange={(e) =>
-                                    form.setData('category_id', e.target.value)
-                                }
+            <HdPanel
+                className="max-w-4xl"
+                title={product ? `Ubah ${product.name}` : 'Produk baru'}
+                description="Stok tidak diisi di sini: gunakan Penerimaan barang atau Koreksi stok."
+                actions={
+                    product && (
+                        <div className="flex flex-wrap gap-2">
+                            <Link
+                                className="hd-tombol hd-tombol--sekunder"
+                                href={StockCardController.show(product.id)}
                             >
-                                <option value="">Tanpa kategori</option>
-                                {categories.map((c) => (
-                                    <option key={c.id} value={c.id}>
-                                        {c.name}
-                                    </option>
-                                ))}
-                            </NativeSelect>
-                            <InputError message={form.errors.category_id} />
+                                Kartu stok
+                            </Link>
+                            <Link
+                                className="hd-tombol hd-tombol--sekunder"
+                                href={StockAdjustmentController.create({
+                                    query: { produk: product.id },
+                                })}
+                            >
+                                Koreksi stok
+                            </Link>
                         </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="min_stock">
-                                Stok minimum (satuan dasar)
-                            </Label>
-                            <Input
-                                id="min_stock"
-                                type="number"
-                                min={0}
-                                value={form.data.min_stock}
-                                onChange={(e) =>
-                                    form.setData(
-                                        'min_stock',
-                                        Number(e.target.value),
-                                    )
-                                }
-                            />
-                            <InputError message={form.errors.min_stock} />
-                        </div>
-                    </div>
-
-                    <label className="flex items-center gap-2 text-sm">
-                        <input
-                            type="checkbox"
-                            checked={form.data.is_active}
+                    )
+                }
+            >
+                <form onSubmit={submit} className="hd-formulir">
+                    <div className="hd-formulir__baris">
+                        <HdInput
+                            id="sku"
+                            label="SKU"
+                            value={form.data.sku}
+                            error={form.errors.sku}
                             onChange={(e) =>
-                                form.setData('is_active', e.target.checked)
+                                form.setData('sku', e.target.value)
                             }
                         />
-                        Aktif (muncul di kasir)
-                    </label>
+                        <HdInput
+                            id="name"
+                            label="Nama"
+                            value={form.data.name}
+                            error={form.errors.name}
+                            onChange={(e) =>
+                                form.setData('name', e.target.value)
+                            }
+                        />
+                        <HdSelect
+                            id="category"
+                            label="Kategori"
+                            value={form.data.category_id}
+                            error={form.errors.category_id}
+                            onChange={(e) =>
+                                form.setData('category_id', e.target.value)
+                            }
+                        >
+                            <option value="">Tanpa kategori</option>
+                            {categories.map((c) => (
+                                <option key={c.id} value={c.id}>
+                                    {c.name}
+                                </option>
+                            ))}
+                        </HdSelect>
+                        <HdInput
+                            id="min_stock"
+                            label="Stok minimum (satuan dasar)"
+                            type="number"
+                            min={0}
+                            numeric
+                            value={form.data.min_stock}
+                            error={form.errors.min_stock}
+                            onChange={(e) =>
+                                form.setData(
+                                    'min_stock',
+                                    Number(e.target.value),
+                                )
+                            }
+                        />
+                    </div>
+
+                    <HdCheckbox
+                        label="Aktif (muncul di kasir)"
+                        className="justify-self-start"
+                        checked={form.data.is_active}
+                        onChange={(e) =>
+                            form.setData('is_active', e.target.checked)
+                        }
+                    />
 
                     {product ? (
-                        <ProductImageSection product={product} />
+                        <ProductImageSection
+                            product={{ ...product, image_url: imageUrl }}
+                            onChange={setImageUrl}
+                        />
                     ) : (
                         <NewImagePicker
                             file={form.data.image}
@@ -375,39 +470,53 @@ export default function ProdukForm({
                         />
                     )}
 
-                    <section className="space-y-3">
-                        <h3 className="font-medium">Satuan</h3>
-                        <p className="text-sm text-muted-foreground">
+                    <section
+                        className="hd-formulir__bagian"
+                        aria-labelledby="judul-satuan"
+                    >
+                        <h3 id="judul-satuan" className="hd-formulir__judul">
+                            Satuan
+                        </h3>
+                        <p className="hd-pesan">
                             Satu satuan dasar berisi 1. Satuan lain berisi
                             jumlah satuan dasar (dus = 24 pcs). Isi satuan yang
                             sudah dipakai di mutasi tidak bisa diubah, dan
                             satuan dasar tidak bisa diganti setelah ada mutasi.
                         </p>
-                        <InputError message={form.errors.units} />
+                        {form.errors.units && (
+                            <p className="hd-pesan hd-pesan--galat">
+                                {form.errors.units}
+                            </p>
+                        )}
 
-                        <div className="overflow-x-auto">
-                            <table className="w-full min-w-[640px] text-sm">
-                                <thead className="text-left">
-                                    <tr>
-                                        <th className="p-2">Dasar</th>
-                                        <th className="p-2">Nama</th>
-                                        <th className="p-2">Isi</th>
-                                        <th className="p-2">Harga jual (Rp)</th>
-                                        <th className="p-2">Barcode</th>
-                                        <th className="p-2" />
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {form.data.units.map((u, i) => (
-                                        <tr
-                                            key={u.id ?? `baru-${i}`}
-                                            className="align-top"
-                                        >
-                                            <td className="p-2">
+                        <HdTable
+                            caption="Satuan produk"
+                            className="hd-tabel-isian"
+                        >
+                            <thead>
+                                <tr>
+                                    <HdTh align="tengah">Dasar</HdTh>
+                                    <HdTh>Nama</HdTh>
+                                    <HdTh align="kanan">Isi</HdTh>
+                                    <HdTh align="kanan">Harga jual (Rp)</HdTh>
+                                    <HdTh>Barcode</HdTh>
+                                    <HdTh>
+                                        <span className="sr-only">Aksi</span>
+                                    </HdTh>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {form.data.units.map((u, i) => {
+                                    const row = i + 1;
+
+                                    return (
+                                        <tr key={u.id ?? `baru-${i}`}>
+                                            <td className="hd-tabel__tengah">
                                                 <input
                                                     type="radio"
                                                     name="base"
-                                                    aria-label="Satuan dasar"
+                                                    className="hd-radio mx-auto mt-2.5"
+                                                    aria-label={`Satuan dasar baris ${row}`}
                                                     checked={u.is_base}
                                                     disabled={locked}
                                                     onChange={() =>
@@ -415,9 +524,14 @@ export default function ProdukForm({
                                                     }
                                                 />
                                             </td>
-                                            <td className="p-2">
-                                                <Input
+                                            <td className="min-w-36">
+                                                <HdInput
+                                                    label={`Nama satuan baris ${row}`}
+                                                    hideLabel
                                                     value={u.name}
+                                                    error={err(
+                                                        `units.${i}.name`,
+                                                    )}
                                                     onChange={(e) =>
                                                         setUnit(i, {
                                                             name: e.target
@@ -425,21 +539,22 @@ export default function ProdukForm({
                                                         })
                                                     }
                                                 />
-                                                <InputError
-                                                    message={err(
-                                                        `units.${i}.name`,
-                                                    )}
-                                                />
                                             </td>
-                                            <td className="p-2">
-                                                <Input
+                                            <td>
+                                                <HdInput
+                                                    label={`Isi satuan baris ${row}`}
+                                                    hideLabel
                                                     type="number"
                                                     min={1}
+                                                    numeric
                                                     className="w-24"
                                                     value={u.conversion}
                                                     disabled={
                                                         u.is_base || u.in_use
                                                     }
+                                                    error={err(
+                                                        `units.${i}.conversion`,
+                                                    )}
                                                     onChange={(e) =>
                                                         setUnit(i, {
                                                             conversion:
@@ -447,18 +562,20 @@ export default function ProdukForm({
                                                         })
                                                     }
                                                 />
-                                                <InputError
-                                                    message={err(
-                                                        `units.${i}.conversion`,
-                                                    )}
-                                                />
                                             </td>
-                                            <td className="p-2">
-                                                <Input
+                                            <td>
+                                                <HdInput
+                                                    label={`Harga jual baris ${row}`}
+                                                    hideLabel
                                                     type="number"
                                                     min={0}
-                                                    className="w-36"
+                                                    numeric
+                                                    leading="Rp"
+                                                    className="w-40"
                                                     value={u.sell_price}
+                                                    error={err(
+                                                        `units.${i}.sell_price`,
+                                                    )}
                                                     onChange={(e) =>
                                                         setUnit(i, {
                                                             sell_price:
@@ -466,15 +583,15 @@ export default function ProdukForm({
                                                         })
                                                     }
                                                 />
-                                                <InputError
-                                                    message={err(
-                                                        `units.${i}.sell_price`,
-                                                    )}
-                                                />
                                             </td>
-                                            <td className="p-2">
-                                                <Input
+                                            <td className="min-w-40">
+                                                <HdInput
+                                                    label={`Barcode baris ${row}`}
+                                                    hideLabel
                                                     value={u.barcode}
+                                                    error={err(
+                                                        `units.${i}.barcode`,
+                                                    )}
                                                     onChange={(e) =>
                                                         setUnit(i, {
                                                             barcode:
@@ -482,17 +599,12 @@ export default function ProdukForm({
                                                         })
                                                     }
                                                 />
-                                                <InputError
-                                                    message={err(
-                                                        `units.${i}.barcode`,
-                                                    )}
-                                                />
                                             </td>
-                                            <td className="p-2">
-                                                <Button
-                                                    type="button"
-                                                    variant="ghost"
-                                                    size="sm"
+                                            <td>
+                                                <HdButton
+                                                    variant="sekunder"
+                                                    size="kecil"
+                                                    aria-label={`Hapus satuan baris ${row}`}
                                                     disabled={
                                                         form.data.units
                                                             .length === 1 ||
@@ -510,52 +622,50 @@ export default function ProdukForm({
                                                     }
                                                 >
                                                     Hapus
-                                                </Button>
+                                                </HdButton>
                                             </td>
                                         </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
+                                    );
+                                })}
+                            </tbody>
+                        </HdTable>
 
-                        <Button
-                            type="button"
-                            variant="secondary"
-                            size="sm"
-                            onClick={() =>
-                                form.setData('units', [
-                                    ...form.data.units,
-                                    emptyUnit(false),
-                                ])
-                            }
-                        >
-                            Tambah satuan
-                        </Button>
+                        <div>
+                            <HdButton
+                                variant="sekunder"
+                                size="kecil"
+                                onClick={() =>
+                                    form.setData('units', [
+                                        ...form.data.units,
+                                        emptyUnit(false),
+                                    ])
+                                }
+                            >
+                                Tambah satuan
+                            </HdButton>
+                        </div>
                     </section>
 
-                    <div className="flex items-center gap-3">
-                        <button
-                            className={PRIMARY_BUTTON}
-                            disabled={form.processing}
-                        >
+                    <HdFormErrors errors={form.errors} />
+
+                    <div className="hd-formulir__kaki">
+                        <HdButton submit disabled={form.processing}>
                             Simpan
-                        </button>
+                        </HdButton>
                         <Link
                             href={ProductController.index()}
-                            className={SECONDARY_BUTTON}
+                            className="hd-tombol hd-tombol--sekunder"
                         >
                             Kembali
                         </Link>
                     </div>
-                </PixelPanel>
-            </form>
+                </form>
+            </HdPanel>
         </>
     );
 }
 
-ProdukForm.layout = {
-    breadcrumbs: [
-        { title: 'Produk', href: ProductController.index() },
-        { title: 'Formulir', href: ProductController.index() },
-    ],
-};
+ProdukForm.layout = hdPageLayout([
+    { title: 'Produk', href: ProductController.index() },
+    { title: 'Formulir', href: ProductController.index() },
+]);

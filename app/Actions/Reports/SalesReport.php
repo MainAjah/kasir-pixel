@@ -8,6 +8,7 @@ use App\Models\SaleItem;
 use App\Models\SaleVoid;
 use App\Models\User;
 use App\Support\ReportPeriod;
+use App\Support\StoreTime;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -16,7 +17,7 @@ use Illuminate\Database\Eloquent\Builder;
  * Penjualan sah = penjualan di periode yang TIDAK punya baris sale_voids.
  * Penjualan yang dibatalkan tidak dihitung di angka mana pun (total, per hari,
  * produk terlaris, per kasir) dan tampil terpisah. Penjualan dihitung menurut
- * tanggal penjualan (zona tampilan). Uang selalu bilangan bulat rupiah.
+ * tanggal penjualan (zona toko). Uang selalu bilangan bulat rupiah.
  *
  * `summary()` juga dipakai kartu "Hari Ini" di Beranda (TodaySummary), jadi
  * angkanya tidak pernah berbeda dengan laporan.
@@ -60,17 +61,21 @@ class SalesReport
         ];
     }
 
-    /** Pengguna yang pernah membuat penjualan (untuk filter kasir). @return list<array{id: int, name: string}> */
+    /**
+     * Pengguna yang pernah membuat penjualan (untuk filter kasir).
+     *
+     * @return list<array{id: int, name: string}>
+     */
     public function cashierOptions(): array
     {
         $ids = Sale::query()->distinct()->pluck('created_by');
 
-        return User::withTrashed()
+        return array_values(User::withTrashed()
             ->whereIn('id', $ids)
             ->orderBy('name')
             ->get(['id', 'name'])
             ->map(fn (User $u) => ['id' => $u->id, 'name' => $u->name])
-            ->all();
+            ->all());
     }
 
     /**
@@ -80,7 +85,7 @@ class SalesReport
      */
     public function csvRows(ReportPeriod $period, ?int $cashierId = null): iterable
     {
-        $tz = ReportPeriod::tz();
+        $tz = StoreTime::tz();
 
         $sales = $this->base($period, $cashierId)
             ->with(['cashier' => fn ($q) => $q->withTrashed()->select('id', 'name'), 'void:id,sale_id,reason'])
@@ -113,7 +118,11 @@ class SalesReport
 
     // ---- Bagian dalam -------------------------------------------------------
 
-    /** Semua penjualan di periode (sah dan dibatalkan). @return Builder<Sale> */
+    /**
+     * Semua penjualan di periode (sah dan dibatalkan).
+     *
+     * @return Builder<Sale>
+     */
     private function base(ReportPeriod $period, ?int $cashierId): Builder
     {
         return Sale::query()
@@ -121,7 +130,11 @@ class SalesReport
             ->when($cashierId !== null, fn (Builder $q) => $q->where('created_by', $cashierId));
     }
 
-    /** Penjualan sah: tanpa pembatalan. @return Builder<Sale> */
+    /**
+     * Penjualan sah: tanpa pembatalan.
+     *
+     * @return Builder<Sale>
+     */
     private function valid(ReportPeriod $period, ?int $cashierId): Builder
     {
         return $this->base($period, $cashierId)->whereDoesntHave('void');
@@ -130,13 +143,13 @@ class SalesReport
     /** @return list<array{date: string, total: int, count: int}> */
     private function daily(ReportPeriod $period, ?int $cashierId): array
     {
-        $tz = ReportPeriod::tz();
+        $tz = StoreTime::tz();
         $days = array_fill_keys($period->days(), ['total' => 0, 'count' => 0]);
 
         foreach ($this->valid($period, $cashierId)->get(['id', 'total', 'created_at']) as $sale) {
             $date = $sale->created_at->timezone($tz)->format('Y-m-d');
-            $days[$date]['total'] += $sale->total;
-            $days[$date]['count'] += 1;
+            $day = $days[$date] ?? ['total' => 0, 'count' => 0];
+            $days[$date] = ['total' => $day['total'] + $sale->total, 'count' => $day['count'] + 1];
         }
 
         return array_map(
@@ -150,7 +163,9 @@ class SalesReport
     {
         $validIds = $this->valid($period, $cashierId)->select('id');
 
+        // Baris agregat, bukan model: dibaca lewat query dasar (stdClass).
         $rows = SaleItem::query()
+            ->toBase()
             ->whereIn('sale_id', $validIds)
             ->selectRaw('product_id, SUM(base_qty) AS qty, SUM(line_total) AS revenue, COUNT(DISTINCT sale_id) AS sales')
             ->groupBy('product_id')
@@ -166,40 +181,40 @@ class SalesReport
             ->get(['id', 'name'])
             ->keyBy('id');
 
-        return $rows->map(fn ($r) => [
+        return array_values($rows->map(fn ($r) => [
             'product_id' => (int) $r->product_id,
-            'name' => $products->get($r->product_id)?->name ?? '-',
+            'name' => $products->get($r->product_id)->name ?? '-',
             'unit' => $products->get($r->product_id)?->baseUnit?->name,
             'qty' => (int) $r->qty,
             'revenue' => (int) $r->revenue,
             'sales' => (int) $r->sales,
-        ])->values()->all();
+        ])->all());
     }
 
     /** @return list<array{user_id: int, name: string, count: int, total: int}> */
     private function cashiers(ReportPeriod $period, ?int $cashierId): array
     {
+        // Baris agregat, bukan model: dibaca lewat query dasar (stdClass).
         $rows = $this->valid($period, $cashierId)
+            ->toBase()
             ->selectRaw('created_by, COUNT(*) AS sales_count, SUM(total) AS sales_total')
             ->groupBy('created_by')
             ->orderByDesc('sales_total')
             ->get();
 
-        $names = User::withTrashed()->whereIn('id', $rows->pluck('created_by'))->pluck('name', 'id');
+        $users = User::withTrashed()->whereIn('id', $rows->pluck('created_by'))->get(['id', 'name'])->keyBy('id');
 
-        return $rows->map(fn ($r) => [
+        return array_values($rows->map(fn ($r) => [
             'user_id' => (int) $r->created_by,
-            'name' => $names->get($r->created_by) ?? '-',
+            'name' => $users->get($r->created_by)->name ?? '-',
             'count' => (int) $r->sales_count,
             'total' => (int) $r->sales_total,
-        ])->values()->all();
+        ])->all());
     }
 
     /** @return array{count: int, total: int, rows: list<array<string, mixed>>} */
     private function voided(ReportPeriod $period, ?int $cashierId): array
     {
-        $tz = ReportPeriod::tz();
-
         $sales = $this->base($period, $cashierId)
             ->whereHas('void')
             ->with([
@@ -212,20 +227,20 @@ class SalesReport
         return [
             'count' => $sales->count(),
             'total' => (int) $sales->sum('total'),
-            'rows' => $sales->map(function (Sale $s) use ($tz) {
+            'rows' => array_values($sales->map(function (Sale $s) {
                 /** @var SaleVoid $void */
                 $void = $s->void;
 
                 return [
                     'number' => $s->number,
-                    'sold_at' => $s->created_at->timezone($tz)->format('d/m/Y H:i'),
+                    'sold_at' => StoreTime::iso($s->created_at),
                     'cashier' => $s->cashier?->name,
                     'total' => $s->total,
                     'reason' => $void->reason,
                     'voided_by' => $void->creator?->name,
-                    'voided_at' => $void->created_at?->timezone($tz)->format('d/m/Y H:i'),
+                    'voided_at' => StoreTime::iso($void->created_at),
                 ];
-            })->all(),
+            })->all()),
         ];
     }
 }

@@ -7,6 +7,7 @@ use App\Models\Concerns\AppendOnly;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /**
  * Ledger stok. Ditulis hanya lewat App\Actions\Inventory\AdjustStock.
@@ -19,6 +20,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $input_unit_id
  * @property int $input_qty
  * @property int|null $reverses_movement_id
+ * @property Carbon $occurred_at
  */
 #[Fillable([
     'product_id', 'type', 'qty', 'balance_after', 'input_unit_id', 'input_qty',
@@ -59,7 +61,11 @@ class StockMovement extends Model
         return $this->belongsTo(StockEntry::class);
     }
 
-    /** Baris penjualan asal mutasi `sale` (untuk nomor nota di daftar Stok keluar). */
+    /**
+     * Baris penjualan asal mutasi `sale` (untuk nomor nota di daftar Stok keluar).
+     *
+     * @return BelongsTo<SaleItem, $this>
+     */
     public function saleItem(): BelongsTo
     {
         return $this->belongsTo(SaleItem::class);

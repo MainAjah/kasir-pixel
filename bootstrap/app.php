@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\ErrorPage;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
@@ -11,6 +12,7 @@ use Illuminate\Http\Request;
 use Spatie\Permission\Middleware\PermissionMiddleware;
 use Spatie\Permission\Middleware\RoleMiddleware;
 use Spatie\Permission\Middleware\RoleOrPermissionMiddleware;
+use Symfony\Component\HttpFoundation\Response;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -43,4 +45,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+
+        // Tahap B7: halaman galat HD-2D untuk permintaan web. Kode status tidak
+        // berubah dan API tetap JSON. 500 dan 503 memakai halaman ini hanya bila
+        // APP_DEBUG mati, agar jejak galat tetap terlihat saat pengembangan.
+        $exceptions->respond(fn (Response $response, Throwable $e, Request $request) => ErrorPage::render($response, $request));
     })->create();

@@ -27,6 +27,8 @@ type Props = Omit<ComponentPropsWithRef<'section'>, 'title'> & {
     actions?: ReactNode;
     /** Latar lebih pekat (modal, dialog di atas adegan ramai). */
     solid?: boolean;
+    /** Tingkat judul; `h1` untuk halaman tanpa kepala halaman (lab, Tahap B7b). */
+    titleAs?: 'h1' | 'h2';
 };
 
 /**
@@ -38,6 +40,7 @@ export default function HdPanel({
     description,
     actions,
     solid = false,
+    titleAs: Title = 'h2',
     className,
     children,
     ...rest
@@ -56,12 +59,12 @@ export default function HdPanel({
                 <header className="hd-panel__kepala">
                     <div className="min-w-0">
                         {title && (
-                            <h2
+                            <Title
                                 id={titleId}
                                 className="hd-judul hd-panel__judul"
                             >
                                 {title}
-                            </h2>
+                            </Title>
                         )}
                         {description && (
                             <p className="hd-panel__keterangan">

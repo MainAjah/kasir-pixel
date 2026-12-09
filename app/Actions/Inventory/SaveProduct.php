@@ -28,7 +28,7 @@ class SaveProduct
      */
     public function handle(?Product $product, array $data, int $userId): Product
     {
-        $units = $this->normalizeUnits($data['units'] ?? []);
+        $units = $this->normalizeUnits($data['units']);
 
         return DB::transaction(function () use ($product, $data, $units, $userId) {
             $isNew = $product === null;
@@ -53,7 +53,10 @@ class SaveProduct
         });
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @param  array{sku: string, name: string, category_id?: int|null, min_stock?: int, is_active?: bool, units: array<int, array{id?: int|null, name: string, conversion: int, sell_price: int, barcode?: string|null, is_base?: bool}>}  $data
+     * @return array<string, mixed>
+     */
     private function productAttributes(array $data): array
     {
         return [

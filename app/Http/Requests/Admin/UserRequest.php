@@ -44,4 +44,22 @@ class UserRequest extends FormRequest
             'password' => 'kata sandi',
         ];
     }
+
+    /**
+     * Data tervalidasi untuk SaveUser.
+     *
+     * Nilainya sama dengan validated(); hanya dibaca ulang dengan tipe yang jelas
+     * (Tahap B7b, phpstan).
+     *
+     * @return array{name: string, email: string, role: string, password: string|null}
+     */
+    public function userData(): array
+    {
+        return [
+            'name' => $this->string('name')->toString(),
+            'email' => $this->string('email')->toString(),
+            'role' => $this->string('role')->toString(),
+            'password' => $this->filled('password') ? $this->string('password')->toString() : null,
+        ];
+    }
 }

@@ -25,8 +25,8 @@ class AccessMap
 
         return [
             self::row('beranda', 'Beranda dan diorama', $all, 'dashboard'),
-            self::row('pos-kasir', 'Pos Kasir di Beranda', Post::Kasir->roles(), 'dashboard.post', ['post' => 'kasir']),
-            self::row('pos-inventaris', 'Pos Inventaris di Beranda', Post::Inventaris->roles(), 'dashboard.post', ['post' => 'inventaris']),
+            self::row('pos-kasir', 'Pos Kasir di Beranda', Post::Kasir->roles(), 'api.dashboard.post', ['post' => 'kasir']),
+            self::row('pos-inventaris', 'Pos Inventaris di Beranda', Post::Inventaris->roles(), 'api.dashboard.post', ['post' => 'inventaris']),
             self::row('transaksi', 'Transaksi kasir', [Role::Admin, Role::Kasir], 'pos.index'),
             self::row('riwayat', 'Riwayat penjualan', [Role::Admin, Role::Kasir], 'pos.sales.index'),
             self::row('batal', 'Batalkan penjualan', $admin, null),
@@ -42,7 +42,8 @@ class AccessMap
             self::row('hak-akses', 'Hak akses', $admin, 'access.index'),
             self::row('laporan-penjualan', 'Laporan penjualan', $admin, 'reports.sales'),
             self::row('laporan-inventaris', 'Laporan inventaris', $admin, 'reports.inventory'),
-            self::row('lab', 'Diorama lab dan simulasi pesanan', $admin, 'diorama.lab'),
+            // Tahap HD-2D B6: lab diorama lama dihapus; simulasi pesanan pindah ke Beranda (admin).
+            self::row('lab', 'Lab pratinjau HD-2D dan simulasi pesanan', $admin, 'hd2d.lab'),
         ];
     }
 

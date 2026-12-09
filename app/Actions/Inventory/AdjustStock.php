@@ -94,7 +94,7 @@ class AdjustStock
             $locked = Product::whereKey($product->id)->lockForUpdate()->firstOrFail();
 
             $last = StockMovement::where('product_id', $locked->id)->orderByDesc('id')->first();
-            $previous = $last?->balance_after ?? 0;
+            $previous = $last->balance_after ?? 0;
 
             if ($type === StockMovementType::Opening && $last !== null) {
                 throw StockException::invalid("Saldo awal hanya boleh untuk produk yang belum punya mutasi ({$locked->name}).");

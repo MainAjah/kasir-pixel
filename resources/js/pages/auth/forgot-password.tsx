@@ -1,69 +1,88 @@
-// Components
-import { Form, Head } from '@inertiajs/react';
-import { LoaderCircle } from 'lucide-react';
-import InputError from '@/components/input-error';
-import TextLink from '@/components/text-link';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { Form, Head, Link } from '@inertiajs/react';
+import HdButton from '@/components/hd2d/button';
+import HdInput from '@/components/hd2d/input';
+import { loginDialogLine } from '@/components/hd2d/login-logic';
+import { Spinner } from '@/components/ui/spinner';
+import {
+    HdAuthDialog,
+    HdAuthPanel,
+    hdAuthLayout,
+} from '@/layouts/hd2d/auth-layout';
 import { login } from '@/routes';
 import { email } from '@/routes/password';
 
+/**
+ * Lupa kata sandi (Tahap B6b: HD-2D seperti login B3). Form, rute, dan pesan
+ * status tetap milik Fortify; hanya tampilan yang berubah.
+ */
 export default function ForgotPassword({ status }: { status?: string }) {
     return (
         <>
-            <Head title="Forgot password" />
+            <Head title="Lupa kata sandi" />
 
-            {status && (
-                <div className="mb-4 text-center text-sm font-medium text-green-600">
-                    {status}
-                </div>
-            )}
+            <Form {...email.form()} className="hd-login__kolom">
+                {({ processing, errors }) => {
+                    const line = loginDialogLine({
+                        processing,
+                        errors,
+                        status,
+                        sapaan: 'Lupa kata sandi? Tulis emailmu, nanti kukirim tautan untuk membuat yang baru.',
+                    });
 
-            <div className="space-y-6">
-                <Form {...email.form()}>
-                    {({ processing, errors }) => (
+                    return (
                         <>
-                            <div className="grid gap-2">
-                                <Label htmlFor="email">Email address</Label>
-                                <Input
+                            <HdAuthPanel
+                                title="Lupa kata sandi"
+                                description="Masukkan email akun untuk menerima tautan atur ulang kata sandi."
+                            >
+                                <HdInput
                                     id="email"
                                     type="email"
                                     name="email"
+                                    label="Email"
+                                    required
                                     autoComplete="off"
                                     autoFocus
-                                    placeholder="email@example.com"
+                                    placeholder="nama@contoh.id"
+                                    error={errors.email}
                                 />
 
-                                <InputError message={errors.email} />
-                            </div>
-
-                            <div className="my-6 flex items-center justify-start">
-                                <Button
-                                    className="w-full"
+                                <HdButton
+                                    submit
+                                    size="besar"
+                                    block
+                                    className="hd-login__tombol"
                                     disabled={processing}
+                                    aria-busy={processing || undefined}
                                     data-test="email-password-reset-link-button"
                                 >
                                     {processing && (
-                                        <LoaderCircle className="h-4 w-4 animate-spin" />
+                                        <Spinner aria-hidden="true" />
                                     )}
-                                    Email password reset link
-                                </Button>
-                            </div>
-                        </>
-                    )}
-                </Form>
+                                    Kirim tautan atur ulang
+                                </HdButton>
 
-                <div className="space-x-1 text-center text-sm text-muted-foreground">
-                    <span>Or, return to</span>
-                    <TextLink href={login()}>log in</TextLink>
-                </div>
-            </div>
+                                <p className="hd-login__keterangan text-center">
+                                    Sudah ingat?{' '}
+                                    <Link
+                                        href={login()}
+                                        className="hd-login__tautan"
+                                    >
+                                        Kembali ke halaman masuk
+                                    </Link>
+                                </p>
+                            </HdAuthPanel>
+
+                            <HdAuthDialog
+                                message={line.message}
+                                tone={line.tone}
+                            />
+                        </>
+                    );
+                }}
+            </Form>
         </>
     );
 }
 
-ForgotPassword.layout = {
-    title: 'Forgot password',
-    description: 'Enter your email to receive a password reset link',
-};
+ForgotPassword.layout = hdAuthLayout;

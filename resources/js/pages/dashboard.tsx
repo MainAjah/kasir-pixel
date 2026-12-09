@@ -1,139 +1,47 @@
-import { Head } from '@inertiajs/react';
-import { Fragment, useCallback, useMemo, useState } from 'react';
-import CustomerCard from '@/components/beranda/customer-card';
-import PostButton from '@/components/beranda/post-button';
-import PostNotice from '@/components/beranda/post-notice';
-import PostPanel from '@/components/beranda/post-panel';
-import { POSTS } from '@/components/beranda/posts';
-import SideMenu from '@/components/beranda/side-menu';
-import TodayCard from '@/components/beranda/today-card';
-import type { TodaySummary } from '@/components/beranda/today-card';
-import { useCustomerPick } from '@/components/beranda/use-customer-pick';
-import { useDashboardFeed } from '@/components/beranda/use-dashboard-feed';
-import { usePostAccess } from '@/components/beranda/use-post-access';
-import { useSceneSound } from '@/components/beranda/use-scene-sound';
-import { useTimeOfDay } from '@/components/beranda/use-time-of-day';
-import DioramaCanvas from '@/components/diorama/diorama-canvas';
-import { useDiorama } from '@/components/diorama/use-diorama';
-import type { FeedCursor, FeedPayload } from '@/diorama/engine/poll';
-import { POST_KEYS, postAnchor } from '@/diorama/engine/posts';
-import { shelfFills } from '@/diorama/engine/shelves';
-import type { ShelfLevels } from '@/diorama/engine/shelves';
-import type { RenderOptions } from '@/diorama/render/placeholder-renderer';
-
-type Props = {
-    today: TodaySummary;
-    shelves: ShelfLevels;
-    cursor: FeedCursor;
-};
-
-/** Ganti state hanya bila isinya berubah, supaya polling tidak memicu render sia-sia. */
-function keepIfSame<T>(previous: T, next: T): T {
-    return JSON.stringify(previous) === JSON.stringify(next) ? previous : next;
-}
+import { Head, usePage } from '@inertiajs/react';
+import { useRef, useState } from 'react';
+import BerandaKasir, { canUseKasir } from '@/components/hd2d/beranda/kasir';
+import BerandaScene from '@/components/hd2d/beranda/scene';
+import type { HD2DScene, ViewFrame } from '@/hd2d/scene/hd2d-scene';
+import { hdPageLayout } from '@/layouts/hd2d/page-layout';
+import { dashboard } from '@/routes';
+import '../../css/hd2d-beranda.css';
 
 /**
- * Beranda (Tahap 5D-1): diorama toko memenuhi layar, tanpa bar atas dan bawah.
- * Kartu "Hari Ini" melayang di kiri atas, menu ikon di sisi kiri. Polling tiap
- * 5 detik memutar penjualan baru dan memperbarui angka serta isi rak. Diorama
- * hanya membaca; tidak ada data yang ditulis dari halaman ini.
+ * Beranda (Tahap B6, diubah 7 Des 2026): adegan HD-2D memenuhi layar di
+ * belakang kepala halaman. Atas permintaan pemilik halaman kasir dihapus dan
+ * layar jual pindah ke sini: kasir dan admin melihat satu kotak kerja di
+ * kanan setinggi layar dan dialog penjaga toko di kiri bawah, dengan zoom
+ * adegan sama dengan halaman kasir lama. Bendahara hanya melihat adegan layar
+ * penuh. Data kasir dari REST API yang dijaga peran di server.
  */
-export default function Dashboard(props: Props) {
-    const [today, setToday] = useState(props.today);
-    const [shelves, setShelves] = useState(props.shelves);
-    // Pos dibuka lewat server (Gate open-post); ditolak = pesan singkat di diorama.
-    const posts = usePostAccess();
-
-    // Figuran dan peristiwa acak (rombongan, kabur dikejar penjaga) hanya animasi:
-    // tidak menulis data dan tidak mengubah angka total.
-    const { world, feed } = useDiorama({
-        autoBackground: true,
-        ambient: true,
-        dailyTotal: props.today.sales_total,
-    });
-
-    const onData = useCallback((payload: FeedPayload) => {
-        setToday((t) => keepIfSame(t, payload.today));
-        setShelves((s) => keepIfSame(s, payload.shelves));
-    }, []);
-
-    useDashboardFeed({ cursor: props.cursor, feed, world, onData });
-
-    // Bunyi selalu menyala (mulai setelah interaksi pertama); klik pelanggan melihat barangnya.
-    const onFrame = useSceneSound();
-    const customers = useCustomerPick(world);
-
-    // Siang, senja, malam mengikuti jam browser.
-    const timeOfDay = useTimeOfDay();
-
-    // Rak dan vending terisi sesuai stok nyata.
-    const options = useMemo<RenderOptions>(
-        () => ({ fills: shelfFills(shelves, world.scene), timeOfDay }),
-        [shelves, world, timeOfDay],
-    );
-
-    // Tombol berlabel tiap pos, di depan mejanya (5D-2).
-    const anchors = useMemo(
-        () =>
-            POST_KEYS.map((key) => ({ key, at: postAnchor(world.scene, key) })),
-        [world],
-    );
+export default function Dashboard() {
+    const kasir = canUseKasir(usePage().props.auth.roles);
+    const [scene, setScene] = useState<HD2DScene | null>(null);
+    const stageRef = useRef<HTMLDivElement>(null);
+    const frameRef = useRef<ViewFrame | null>(null);
 
     return (
         <>
             <Head title="Beranda" />
-
-            <main className="relative h-dvh w-full overflow-hidden">
-                <DioramaCanvas
-                    world={world}
-                    options={options}
-                    fit="screen"
-                    className="absolute inset-0"
-                    onFrame={onFrame}
-                    onCanvasClick={customers.pick}
-                    isClickable={customers.isClickable}
-                    overlay={(scale) => [
-                        ...anchors.map(({ key, at }) => (
-                            <Fragment key={key}>
-                                <PostButton
-                                    post={POSTS[key]}
-                                    anchor={at}
-                                    scale={scale}
-                                    onOpen={() => void posts.open(key)}
-                                />
-                                {posts.notice?.key === key && (
-                                    <PostNotice
-                                        message={posts.notice.message}
-                                        anchor={at}
-                                        scale={scale}
-                                    />
-                                )}
-                            </Fragment>
-                        )),
-                        customers.card && (
-                            <CustomerCard
-                                key="pelanggan"
-                                info={customers.card.info}
-                                anchor={customers.card.anchor}
-                                scale={scale}
-                                onClose={customers.close}
-                            />
-                        ),
-                    ]}
+            <BerandaScene
+                onScene={setScene}
+                stageRef={stageRef}
+                frameRef={frameRef}
+                kasir={kasir}
+            />
+            {kasir && (
+                <BerandaKasir
+                    scene={scene}
+                    stageRef={stageRef}
+                    frameRef={frameRef}
                 />
-
-                <div className="pointer-events-none absolute inset-y-0 left-0 flex flex-col gap-5 p-4 [@media(max-height:680px)]:gap-3">
-                    {/* Layar pendek (1093 × 614 di skala Windows 125%): jarak lebih rapat, menu tetap utuh. */}
-                    <div className="pointer-events-auto">
-                        <TodayCard today={today} />
-                    </div>
-                    <div className="pointer-events-auto">
-                        <SideMenu />
-                    </div>
-                </div>
-            </main>
-
-            <PostPanel open={posts.panel} onClose={posts.close} />
+            )}
         </>
     );
 }
+
+Dashboard.layout = hdPageLayout(
+    [{ title: 'Beranda', href: dashboard() }],
+    'adegan',
+);

@@ -1,20 +1,19 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import UserController from '@/actions/App/Http/Controllers/Admin/UserController';
-import PixelTable, {
-    ActiveBadge,
-    RoleBadge,
-} from '@/components/admin/pixel-table';
-import Pagination from '@/components/pagination';
+import ApiUserController from '@/actions/App/Http/Controllers/Api/Admin/UserController';
+import HdButton from '@/components/hd2d/button';
+import { HdApiError, HdApiLoading } from '@/components/hd2d/halaman/api-status';
+import HdBadge, { roleTone } from '@/components/hd2d/halaman/badge';
+import { HdFormErrors } from '@/components/hd2d/halaman/form';
+import HdPagination from '@/components/hd2d/halaman/pagination';
+import HdTable, { HdTh, useTableSort } from '@/components/hd2d/halaman/table';
+import type { SortColumns } from '@/components/hd2d/halaman/table';
+import { PAGE_SORT_NOTE } from '@/components/hd2d/halaman/table-logic';
 import PixelGlyph, { GLYPHS } from '@/components/pixel/pixel-glyph';
-import {
-    ICON_BUTTON,
-    PRIMARY_BUTTON,
-    ROW,
-    TBODY,
-    THEAD,
-    TOGGLE_BUTTON,
-} from '@/components/pixel/styles';
-import { cn } from '@/lib/utils';
+import { useApi } from '@/hooks/use-api';
+import { useApiForm } from '@/hooks/use-api-form';
+import { hdPageLayout } from '@/layouts/hd2d/page-layout';
+import { pageQuery, toPageLinks } from '@/lib/api';
 import type { Paginated } from '@/types';
 
 type UserRow = {
@@ -27,15 +26,32 @@ type UserRow = {
     is_self: boolean;
 };
 
+const COLUMNS: SortColumns<UserRow> = {
+    nama: { label: 'Nama', value: (u) => u.name },
+    email: { label: 'Email', value: (u) => u.email },
+    peran: { label: 'Peran', value: (u) => u.role_label },
+    status: { label: 'Status', value: (u) => u.is_active },
+};
+
 /**
- * Kelola pengguna (Tahap 6B, admin; gaya pixel 5E-2). Pengguna dinonaktifkan,
- * tidak dihapus.
+ * Kelola pengguna (Tahap 6B, admin). Pengguna dinonaktifkan, tidak dihapus.
+ * Sejak Tahap 11E halaman ini kerangka: daftar dari `GET /api/v1/pengguna`,
+ * aktif/nonaktif lewat REST API (aturan di SetUserActive). Tahap B6: HD-2D.
  */
-export default function PenggunaIndex({
-    users,
-}: {
-    users: Paginated<UserRow>;
-}) {
+export default function PenggunaIndex() {
+    const page = usePage();
+    const {
+        data: users,
+        error,
+        loading,
+        reload,
+    } = useApi<Paginated<UserRow>>(ApiUserController.index.url(), {
+        page: pageQuery(page.url).page,
+    });
+    // Penolakan server (akun sendiri, admin terakhir) tampil sebagai toast.
+    const active = useApiForm({});
+    const sort = useTableSort(users?.data ?? [], COLUMNS);
+
     function toggle(user: UserRow) {
         if (
             user.is_active &&
@@ -46,12 +62,12 @@ export default function PenggunaIndex({
             return;
         }
 
-        router.post(
+        void active.submit(
+            'POST',
             user.is_active
-                ? UserController.deactivate.url(user.id)
-                : UserController.activate.url(user.id),
-            {},
-            { preserveScroll: true },
+                ? ApiUserController.deactivate.url(user.id)
+                : ApiUserController.activate.url(user.id),
+            { onSuccess: reload },
         );
     }
 
@@ -59,71 +75,89 @@ export default function PenggunaIndex({
         <>
             <Head title="Pengguna" />
 
-            <div className="space-y-4 p-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                    <p className="max-w-prose text-sm text-px-bayangan">
-                        Akun yang bisa masuk ke aplikasi. Pengguna
-                        dinonaktifkan, tidak dihapus; selalu harus ada minimal
-                        satu admin aktif.
-                    </p>
-                    <Link
-                        href={UserController.create()}
-                        className={PRIMARY_BUTTON}
-                    >
-                        <PixelGlyph rows={GLYPHS.tambah} />
-                        Tambah pengguna
-                    </Link>
-                </div>
+            <div className="hd-alat">
+                <p className="hd-pengantar">
+                    Akun yang bisa masuk ke aplikasi. Pengguna dinonaktifkan,
+                    tidak dihapus; selalu harus ada minimal satu admin aktif.
+                </p>
+                <Link
+                    href={UserController.create()}
+                    className="hd-tombol hd-tombol--primer"
+                >
+                    <PixelGlyph rows={GLYPHS.tambah} />
+                    Tambah pengguna
+                </Link>
+            </div>
 
-                <PixelTable>
-                    <thead className={THEAD}>
+            {error && <HdApiError error={error} onRetry={reload} />}
+            {!users && loading && <HdApiLoading label="Memuat pengguna" />}
+            <HdFormErrors
+                errors={{ is_active: active.errors.is_active }}
+                title="Status tidak diubah"
+            />
+
+            {users && (
+                <HdTable
+                    caption="Daftar pengguna"
+                    note={users.data.length > 1 ? PAGE_SORT_NOTE : undefined}
+                    sortMessage={sort.message}
+                    busy={loading}
+                >
+                    <thead>
                         <tr>
-                            <th className="p-3">Nama</th>
-                            <th className="p-3">Email</th>
-                            <th className="p-3">Peran</th>
-                            <th className="p-3">Status</th>
-                            <th className="p-3 text-right">Aksi</th>
+                            <HdTh col="nama" sort={sort}>
+                                Nama
+                            </HdTh>
+                            <HdTh col="email" sort={sort}>
+                                Email
+                            </HdTh>
+                            <HdTh col="peran" sort={sort}>
+                                Peran
+                            </HdTh>
+                            <HdTh col="status" sort={sort}>
+                                Status
+                            </HdTh>
+                            <HdTh align="kanan">Aksi</HdTh>
                         </tr>
                     </thead>
-                    <tbody className={TBODY}>
-                        {users.data.map((u) => (
-                            <tr key={u.id} className={ROW}>
-                                <td className="p-3 font-semibold">
+                    <tbody>
+                        {sort.rows.map((u) => (
+                            <tr key={u.id}>
+                                <td className="font-semibold">
                                     {u.name}
                                     {u.is_self && (
-                                        <span className="ml-2 text-xs font-normal text-px-bayangan">
+                                        <span className="hd-tabel__redup ml-2 font-normal">
                                             (Anda)
                                         </span>
                                     )}
                                 </td>
-                                <td className="p-3">{u.email}</td>
-                                <td className="p-3">
-                                    <RoleBadge
-                                        role={u.role}
-                                        label={u.role_label}
-                                    />
+                                <td>{u.email}</td>
+                                <td>
+                                    <HdBadge tone={roleTone(u.role)}>
+                                        {u.role_label}
+                                    </HdBadge>
                                 </td>
-                                <td className="p-3">
-                                    <ActiveBadge active={u.is_active} />
+                                <td>
+                                    <HdBadge
+                                        tone={u.is_active ? 'hijau' : 'redup'}
+                                    >
+                                        {u.is_active ? 'Aktif' : 'Nonaktif'}
+                                    </HdBadge>
                                 </td>
-                                <td className="p-3">
-                                    <div className="flex justify-end gap-1.5">
+                                <td className="hd-tabel__kanan">
+                                    <span className="inline-flex items-center gap-1.5">
                                         <Link
                                             href={UserController.edit(u.id)}
-                                            className={ICON_BUTTON}
+                                            className="hd-tombol-ikon"
                                             aria-label={`Ubah ${u.name}`}
                                             title="Ubah"
                                         >
                                             <PixelGlyph rows={GLYPHS.ubah} />
                                         </Link>
-                                        <button
-                                            type="button"
-                                            className={cn(
-                                                TOGGLE_BUTTON,
-                                                u.is_active
-                                                    ? 'bg-px-sorotan hover:bg-px-bata'
-                                                    : 'bg-px-daun hover:bg-px-lampu',
-                                            )}
+                                        <HdButton
+                                            variant="sekunder"
+                                            size="kecil"
+                                            aria-label={`${u.is_active ? 'Nonaktifkan' : 'Aktifkan'} ${u.name}`}
                                             disabled={u.is_self}
                                             title={
                                                 u.is_self
@@ -135,25 +169,27 @@ export default function PenggunaIndex({
                                             {u.is_active
                                                 ? 'Nonaktifkan'
                                                 : 'Aktifkan'}
-                                        </button>
-                                    </div>
+                                        </HdButton>
+                                    </span>
                                 </td>
                             </tr>
                         ))}
                     </tbody>
-                </PixelTable>
+                </HdTable>
+            )}
 
-                <Pagination
-                    links={users.links}
+            {users && (
+                <HdPagination
+                    links={toPageLinks(users.links, page.url)}
                     from={users.from}
                     to={users.to}
                     total={users.total}
                 />
-            </div>
+            )}
         </>
     );
 }
 
-PenggunaIndex.layout = {
-    breadcrumbs: [{ title: 'Pengguna', href: UserController.index() }],
-};
+PenggunaIndex.layout = hdPageLayout([
+    { title: 'Pengguna', href: UserController.index() },
+]);

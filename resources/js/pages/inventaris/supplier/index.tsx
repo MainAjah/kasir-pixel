@@ -1,18 +1,19 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
+import ApiSupplierController from '@/actions/App/Http/Controllers/Api/Inventory/SupplierController';
 import SupplierController from '@/actions/App/Http/Controllers/Inventory/SupplierController';
-import PixelTable, { ActiveBadge } from '@/components/admin/pixel-table';
-import Pagination from '@/components/pagination';
-import GuardCorner from '@/components/pixel/guard-corner';
+import HdButton from '@/components/hd2d/button';
+import { HdApiError, HdApiLoading } from '@/components/hd2d/halaman/api-status';
+import HdBadge from '@/components/hd2d/halaman/badge';
+import HdGuardCorner from '@/components/hd2d/halaman/guard-corner';
+import HdPagination from '@/components/hd2d/halaman/pagination';
+import HdTable, { HdTh, useTableSort } from '@/components/hd2d/halaman/table';
+import type { SortColumns } from '@/components/hd2d/halaman/table';
+import { PAGE_SORT_NOTE } from '@/components/hd2d/halaman/table-logic';
 import PixelGlyph, { GLYPHS } from '@/components/pixel/pixel-glyph';
-import {
-    ICON_BUTTON,
-    PRIMARY_BUTTON,
-    ROW,
-    TBODY,
-    THEAD,
-    TOGGLE_BUTTON,
-} from '@/components/pixel/styles';
-import { cn } from '@/lib/utils';
+import { useApi } from '@/hooks/use-api';
+import { useApiForm } from '@/hooks/use-api-form';
+import { hdPageLayout } from '@/layouts/hd2d/page-layout';
+import { pageQuery, toPageLinks } from '@/lib/api';
 import type { Paginated } from '@/types';
 
 type SupplierRow = {
@@ -25,133 +26,172 @@ type SupplierRow = {
     entries: number;
 };
 
+const COLUMNS: SortColumns<SupplierRow> = {
+    nama: { label: 'Nama', value: (s) => s.name },
+    kontak: { label: 'Kontak', value: (s) => s.contact },
+    alamat: { label: 'Alamat', value: (s) => s.address },
+    penerimaan: { label: 'Penerimaan', value: (s) => s.entries },
+    status: { label: 'Status', value: (s) => s.is_active },
+};
+
 /**
- * Supplier (Tahap 6B, admin; gaya pixel 5E-2): data master, dinonaktifkan
- * bukan dihapus.
+ * Supplier (Tahap 6B, admin): data master, dinonaktifkan bukan dihapus. Sejak
+ * Tahap 11B datanya dari `GET /api/v1/supplier`, dan aktif/nonaktif lewat
+ * REST API. Tahap B6: tampilan HD-2D.
  */
-export default function SupplierIndex({
-    suppliers,
-}: {
-    suppliers: Paginated<SupplierRow>;
-}) {
+export default function SupplierIndex() {
+    const page = usePage();
+    const {
+        data: suppliers,
+        error,
+        loading,
+        reload,
+    } = useApi<Paginated<SupplierRow>>(ApiSupplierController.index.url(), {
+        page: pageQuery(page.url).page,
+    });
+    const toggle = useApiForm({});
+    const sort = useTableSort(suppliers?.data ?? [], COLUMNS);
+
     return (
         <>
             <Head title="Supplier" />
 
-            <div className="space-y-4 p-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                    <p className="max-w-prose text-sm text-px-bayangan">
-                        Pemasok barang. Supplier aktif bisa dipilih saat
-                        mencatat barang masuk; yang nonaktif tetap tercatat di
-                        penerimaan lama.
-                    </p>
-                    <Link
-                        href={SupplierController.create()}
-                        className={PRIMARY_BUTTON}
-                    >
-                        <PixelGlyph rows={GLYPHS.tambah} />
-                        Tambah supplier
-                    </Link>
-                </div>
+            <div className="hd-alat">
+                <p className="hd-pengantar">
+                    Pemasok barang. Supplier aktif bisa dipilih saat mencatat
+                    barang masuk; yang nonaktif tetap tercatat di penerimaan
+                    lama.
+                </p>
+                <Link
+                    href={SupplierController.create()}
+                    className="hd-tombol hd-tombol--primer"
+                >
+                    <PixelGlyph rows={GLYPHS.tambah} />
+                    Tambah supplier
+                </Link>
+            </div>
 
-                <PixelTable>
-                    <thead className={THEAD}>
+            {error && <HdApiError error={error} onRetry={reload} />}
+            {!suppliers && loading && <HdApiLoading label="Memuat supplier" />}
+
+            {suppliers && (
+                <HdTable
+                    caption="Daftar supplier"
+                    note={
+                        suppliers.data.length > 1 ? PAGE_SORT_NOTE : undefined
+                    }
+                    sortMessage={sort.message}
+                    busy={loading}
+                >
+                    <thead>
                         <tr>
-                            <th className="p-3">Nama</th>
-                            <th className="p-3">Kontak</th>
-                            <th className="p-3">Alamat</th>
-                            <th className="p-3 text-right">Penerimaan</th>
-                            <th className="p-3">Status</th>
-                            <th className="p-3 text-right">Aksi</th>
+                            <HdTh col="nama" sort={sort}>
+                                Nama
+                            </HdTh>
+                            <HdTh col="kontak" sort={sort}>
+                                Kontak
+                            </HdTh>
+                            <HdTh col="alamat" sort={sort}>
+                                Alamat
+                            </HdTh>
+                            <HdTh col="penerimaan" sort={sort} align="kanan">
+                                Penerimaan
+                            </HdTh>
+                            <HdTh col="status" sort={sort}>
+                                Status
+                            </HdTh>
+                            <HdTh align="kanan">Aksi</HdTh>
                         </tr>
                     </thead>
-                    <tbody className={TBODY}>
+                    <tbody>
                         {suppliers.data.length === 0 && (
                             <tr>
-                                <td
-                                    colSpan={6}
-                                    className="p-8 text-center text-px-bayangan"
-                                >
+                                <td colSpan={6} className="hd-tabel__kosong">
                                     Belum ada supplier. Tambahkan pemasok
                                     pertama.
                                 </td>
                             </tr>
                         )}
-                        {suppliers.data.map((s) => (
-                            <tr key={s.id} className={ROW}>
-                                <td className="p-3 font-semibold">
+                        {sort.rows.map((s) => (
+                            <tr key={s.id}>
+                                <td className="font-semibold">
                                     {s.name}
                                     {s.note && (
-                                        <span className="block text-xs font-normal text-px-bayangan">
+                                        <span className="hd-tabel__redup block font-normal">
                                             {s.note}
                                         </span>
                                     )}
                                 </td>
-                                <td className="p-3">{s.contact ?? '-'}</td>
-                                <td className="p-3">{s.address ?? '-'}</td>
-                                <td className="p-3 text-right font-pixel">
+                                <td>{s.contact ?? '-'}</td>
+                                <td>{s.address ?? '-'}</td>
+                                <td className="hd-tabel__kanan hd-tabel__angka font-semibold">
                                     {s.entries}
                                 </td>
-                                <td className="p-3">
-                                    <ActiveBadge active={s.is_active} />
+                                <td>
+                                    <HdBadge
+                                        tone={s.is_active ? 'hijau' : 'redup'}
+                                    >
+                                        {s.is_active ? 'Aktif' : 'Nonaktif'}
+                                    </HdBadge>
                                 </td>
-                                <td className="p-3">
-                                    <div className="flex justify-end gap-1.5">
+                                <td className="hd-tabel__kanan">
+                                    <span className="inline-flex items-center gap-1.5">
                                         <Link
                                             href={SupplierController.edit(s.id)}
-                                            className={ICON_BUTTON}
+                                            className="hd-tombol-ikon"
                                             aria-label={`Ubah ${s.name}`}
                                             title="Ubah"
                                         >
                                             <PixelGlyph rows={GLYPHS.ubah} />
                                         </Link>
-                                        <button
-                                            type="button"
-                                            className={cn(
-                                                TOGGLE_BUTTON,
-                                                s.is_active
-                                                    ? 'bg-px-sorotan hover:bg-px-bata'
-                                                    : 'bg-px-daun hover:bg-px-lampu',
-                                            )}
+                                        <HdButton
+                                            variant="sekunder"
+                                            size="kecil"
+                                            aria-label={`${s.is_active ? 'Nonaktifkan' : 'Aktifkan'} ${s.name}`}
+                                            disabled={toggle.processing}
                                             onClick={() =>
-                                                router.post(
+                                                toggle.submit(
+                                                    'POST',
                                                     s.is_active
-                                                        ? SupplierController.deactivate.url(
+                                                        ? ApiSupplierController.deactivate.url(
                                                               s.id,
                                                           )
-                                                        : SupplierController.activate.url(
+                                                        : ApiSupplierController.activate.url(
                                                               s.id,
                                                           ),
-                                                    {},
-                                                    { preserveScroll: true },
+                                                    { onSuccess: reload },
                                                 )
                                             }
                                         >
                                             {s.is_active
                                                 ? 'Nonaktifkan'
                                                 : 'Aktifkan'}
-                                        </button>
-                                    </div>
+                                        </HdButton>
+                                    </span>
                                 </td>
                             </tr>
                         ))}
                     </tbody>
-                </PixelTable>
+                </HdTable>
+            )}
 
-                <div className="flex items-end justify-between gap-4">
-                    <Pagination
-                        links={suppliers.links}
+            <div className="flex items-end justify-between gap-4">
+                {suppliers ? (
+                    <HdPagination
+                        links={toPageLinks(suppliers.links, page.url)}
                         from={suppliers.from}
                         to={suppliers.to}
                         total={suppliers.total}
                     />
-                    <GuardCorner post="inventaris" />
-                </div>
+                ) : (
+                    <span />
+                )}
+                <HdGuardCorner post="inventaris" />
             </div>
         </>
     );
 }
 
-SupplierIndex.layout = {
-    breadcrumbs: [{ title: 'Supplier', href: SupplierController.index() }],
-};
+SupplierIndex.layout = hdPageLayout([
+    { title: 'Supplier', href: SupplierController.index() },
+]);

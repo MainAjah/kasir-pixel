@@ -6,21 +6,18 @@ use App\Http\Controllers\Reports\InventoryReportController;
 use App\Http\Controllers\Reports\SalesReportController;
 use Illuminate\Support\Facades\Route;
 
-// Tahap 6B dan 6C: kelola pengguna, hak akses, dan laporan; hanya admin (pengelola koperasi).
+/*
+| Tahap 6B dan 6C: kelola pengguna, hak akses, dan laporan; hanya admin (pengelola
+| koperasi). Sejak Tahap 11A (laporan) dan 11E (pengguna, hak akses) rute di sini
+| hanya kerangka halaman (GET); data dan semua tulisan lewat REST API /api/v1.
+*/
 Route::middleware(['auth', 'role:admin'])->group(function () {
     Route::get('pengguna', [UserController::class, 'index'])->name('users.index');
     Route::get('pengguna/baru', [UserController::class, 'create'])->name('users.create');
-    Route::post('pengguna', [UserController::class, 'store'])->name('users.store');
     Route::get('pengguna/{user}/ubah', [UserController::class, 'edit'])->name('users.edit');
-    Route::put('pengguna/{user}', [UserController::class, 'update'])->name('users.update');
-    Route::post('pengguna/{user}/nonaktifkan', [UserController::class, 'deactivate'])->name('users.deactivate');
-    Route::post('pengguna/{user}/aktifkan', [UserController::class, 'activate'])->name('users.activate');
 
     Route::get('hak-akses', [AccessController::class, 'index'])->name('access.index');
-    Route::put('hak-akses/pengguna/{user}', [AccessController::class, 'update'])->name('access.update');
 
-    // Tahap 6C: laporan penjualan dan inventaris. Sejak Tahap 11A hanya kerangka
-    // halaman; data dan CSV lewat REST API (/api/v1/laporan/...).
     Route::get('laporan/penjualan', [SalesReportController::class, 'index'])->name('reports.sales');
     Route::get('laporan/inventaris', [InventoryReportController::class, 'index'])->name('reports.inventory');
 });

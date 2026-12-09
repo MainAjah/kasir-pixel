@@ -9,7 +9,7 @@ use Carbon\CarbonPeriod;
 /**
  * Periode laporan (Tahap 6C): hari ini, 7 hari, bulan ini, atau rentang bebas.
  *
- * Tanggal ditafsirkan di zona tampilan (app.display_timezone, WIB): dari pukul
+ * Tanggal ditafsirkan di zona toko (StoreTime, WITA): dari pukul
  * 00.00.00 hari pertama sampai 23.59.59 hari terakhir. Kueri memakai rentang
  * yang sama dalam zona aplikasi (UTC). "Hari ini" di sini sama persis dengan
  * kartu "Hari Ini" di Beranda (TodaySummary memakai ReportPeriod::today()).
@@ -23,9 +23,9 @@ final class ReportPeriod
 
     private function __construct(
         public readonly string $preset,
-        /** Hari pertama, 00.00 di zona tampilan. */
+        /** Hari pertama, 00.00 di zona toko. */
         public readonly CarbonImmutable $start,
-        /** Hari terakhir, 23.59.59 di zona tampilan. */
+        /** Hari terakhir, 23.59.59 di zona toko. */
         public readonly CarbonImmutable $end,
     ) {}
 
@@ -56,20 +56,26 @@ final class ReportPeriod
         };
     }
 
-    /** Batas kueri dalam zona aplikasi (UTC). @return array{0: CarbonImmutable, 1: CarbonImmutable} */
+    /**
+     * Batas kueri dalam zona aplikasi (UTC).
+     *
+     * @return array{0: CarbonImmutable, 1: CarbonImmutable}
+     */
     public function utcRange(): array
     {
-        $appTz = config('app.timezone');
-
-        return [$this->start->setTimezone($appTz), $this->end->setTimezone($appTz)];
+        return [StoreTime::storage($this->start), StoreTime::storage($this->end)];
     }
 
-    /** Tanggal-tanggal di periode (zona tampilan), Y-m-d. @return list<string> */
+    /**
+     * Tanggal-tanggal di periode (zona toko), Y-m-d.
+     *
+     * @return list<string>
+     */
     public function days(): array
     {
         return array_map(
             fn (CarbonInterface $d) => $d->format('Y-m-d'),
-            iterator_to_array(CarbonPeriod::create($this->start->startOfDay(), '1 day', $this->end->startOfDay())),
+            iterator_to_array(CarbonPeriod::create($this->start->startOfDay(), '1 day', $this->end->startOfDay()), false),
         );
     }
 
@@ -85,7 +91,7 @@ final class ReportPeriod
 
     public static function tz(): string
     {
-        return (string) config('app.display_timezone');
+        return StoreTime::tz();
     }
 
     private static function now(?CarbonInterface $now): CarbonImmutable

@@ -9,6 +9,7 @@ use App\Models\Product;
 use App\Models\ProductUnit;
 use App\Models\StockEntry;
 use App\Models\Supplier;
+use App\Support\StoreTime;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 
@@ -91,7 +92,7 @@ class ReceiveStock
     /** Nomor BM-20261121-0001: urut per hari, dihitung di dalam transaksi. */
     private function nextNumber(CarbonInterface $date): string
     {
-        $prefix = 'BM-'.$date->copy()->timezone(config('app.display_timezone'))->format('Ymd').'-';
+        $prefix = 'BM-'.StoreTime::dateCode($date).'-';
 
         $last = StockEntry::where('number', 'like', $prefix.'%')
             ->orderByDesc('number')

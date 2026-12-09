@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\AppendOnly;
+use Database\Factories\SaleFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -25,6 +26,7 @@ use Illuminate\Support\Carbon;
 #[Fillable(['number', 'cash_shift_id', 'member_id', 'total', 'created_by'])]
 class Sale extends Model
 {
+    /** @use HasFactory<SaleFactory> */
     use AppendOnly, HasFactory;
 
     protected function casts(): array
@@ -38,7 +40,11 @@ class Sale extends Model
         return $this->belongsTo(CashShift::class);
     }
 
-    /** Anggota pembeli (opsional, hanya penanda). @return BelongsTo<Member, $this> */
+    /**
+     * Anggota pembeli (opsional, hanya penanda).
+     *
+     * @return BelongsTo<Member, $this>
+     */
     public function member(): BelongsTo
     {
         return $this->belongsTo(Member::class)->withTrashed();

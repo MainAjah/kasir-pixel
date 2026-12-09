@@ -32,15 +32,17 @@ type RowProps = {
     name: ReactNode;
     /** Nama bergaya RPG: hiasan kecil miring emas, tidak mengubah data. */
     rpgName?: ReactNode;
+    /** Keterangan kecil di bawah nama, mis. satuan dan SKU (Tahap B4). */
+    detail?: ReactNode;
     price: ReactNode;
     stock?: ReactNode;
-    /** Stok habis: teks stok merah lembut. */
+    /** Stok habis: teks stok menjadi lencana merah ("Habis"). */
     stockOut?: boolean;
     /** Gambar atau ikon 40 px (gambar piksel tetap tajam). */
     icon?: ReactNode;
     /** Baris aktif: kursor berlian emas berkedip. */
     selected?: boolean;
-    /** Tidak bisa ditambah (mis. stok habis): baris redup, kursor dilarang. */
+    /** Tidak bisa ditambah (mis. stok habis): ikon dan latar redup, teks tetap terbaca, kursor dilarang. */
     disabled?: boolean;
     onActivate?: () => void;
     onPointerEnter?: () => void;
@@ -59,6 +61,7 @@ export default function HdListRow({
     id,
     name,
     rpgName,
+    detail,
     price,
     stock,
     stockOut = false,
@@ -89,14 +92,18 @@ export default function HdListRow({
                 {rpgName && (
                     <span className="hd-baris__rpg block">{rpgName}</span>
                 )}
+                {detail && (
+                    <span className="hd-baris__detail block">{detail}</span>
+                )}
             </span>
             <span className="hd-baris__kanan">
                 <span className="hd-baris__harga block">{price}</span>
                 {stock !== undefined && (
                     <span
                         className={cn(
-                            'hd-baris__stok block',
-                            stockOut && 'hd-baris__stok--habis',
+                            'hd-baris__stok',
+                            // Habis: lencana sebaris (bukan blok selebar kolom).
+                            stockOut ? 'hd-baris__stok--habis' : 'block',
                         )}
                     >
                         {stock}

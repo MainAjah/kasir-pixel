@@ -19,8 +19,8 @@ class SaleItemFactory extends Factory
         return [
             'sale_id' => Sale::factory(),
             'product_id' => Product::factory(),
-            'product_unit_id' => fn (array $a) => Product::find($a['product_id'])->baseUnit->id,
-            'product_name' => fn (array $a) => Product::find($a['product_id'])->name,
+            'product_unit_id' => fn (array $a) => Product::query()->whereKey($a['product_id'])->firstOrFail()->baseUnit->id,
+            'product_name' => fn (array $a) => Product::query()->whereKey($a['product_id'])->firstOrFail()->name,
             'unit_name' => 'pcs',
             'conversion' => 1,
             'qty' => 1,

@@ -9,7 +9,7 @@
  * Potret besar di panel memakai gambar yang sama, diperbesar skala bulat, tanpa
  * ekspresi tambahan. Murni kecuali `referenceMatrix` (peta gambar yang dimuat).
  */
-import type { PostKey } from '../scenes/store-scene';
+import type { PostKey } from '@/lib/post-key';
 import { buildCustomerFrame } from './customer-sprite';
 import type { CustomerVariant } from './customer-sprite';
 import { mirror } from './pixels';

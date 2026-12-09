@@ -1,24 +1,65 @@
-import { Head, Link, useForm } from '@inertiajs/react';
-import PixelPanel from '@/components/pixel/pixel-panel';
-import { PRIMARY_BUTTON, SECONDARY_BUTTON } from '@/components/pixel/styles';
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import InventoryOptionsController from '@/actions/App/Http/Controllers/Api/Inventory/InventoryOptionsController';
+import ApiStockAdjustmentController from '@/actions/App/Http/Controllers/Api/Inventory/StockAdjustmentController';
 import ProductController from '@/actions/App/Http/Controllers/Inventory/ProductController';
 import StockAdjustmentController from '@/actions/App/Http/Controllers/Inventory/StockAdjustmentController';
-import InputError from '@/components/input-error';
-import NativeSelect from '@/components/native-select';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import StockCardController from '@/actions/App/Http/Controllers/Inventory/StockCardController';
+import HdButton from '@/components/hd2d/button';
+import { HdApiError, HdApiLoading } from '@/components/hd2d/halaman/api-status';
+import { HdFormErrors, HdSelect } from '@/components/hd2d/halaman/form';
+import HdGuardCorner from '@/components/hd2d/halaman/guard-corner';
+import HdInput from '@/components/hd2d/input';
+import HdPanel from '@/components/hd2d/panel';
+import { useApi } from '@/hooks/use-api';
+import { useApiForm } from '@/hooks/use-api-form';
+import { hdPageLayout } from '@/layouts/hd2d/page-layout';
+import { pageQuery } from '@/lib/api';
 import type { ProductOption } from '@/types';
 
-export default function KoreksiStokCreate({
+/**
+ * Penyesuaian stok: saldo awal, koreksi tambah, atau koreksi kurang. Sejak
+ * Tahap 11B pilihan produk dari `GET /api/v1/inventaris/opsi`, produk terpilih
+ * dari `?produk=` di alamat halaman, dan simpan lewat `POST /api/v1/koreksi-stok`.
+ * Tahap B6: tampilan HD-2D; isi dan aturan form tidak berubah.
+ */
+export default function KoreksiStokCreate() {
+    const page = usePage();
+    const selected = Number(pageQuery(page.url).produk) || null;
+    const { data, error, reload } = useApi<{
+        data: { products: ProductOption[] };
+    }>(InventoryOptionsController.url());
+
+    if (!data) {
+        return (
+            <>
+                <Head title="Koreksi stok" />
+                {error ? (
+                    <HdApiError error={error} onRetry={reload} />
+                ) : (
+                    <HdApiLoading label="Memuat pilihan produk" />
+                )}
+            </>
+        );
+    }
+
+    return (
+        <KoreksiStokForm
+            products={data.data.products}
+            selectedProductId={selected}
+        />
+    );
+}
+
+function KoreksiStokForm({
     products,
-    selected_product_id,
+    selectedProductId,
 }: {
     products: ProductOption[];
-    selected_product_id: number | null;
+    selectedProductId: number | null;
 }) {
-    const initial = products.find((p) => p.id === selected_product_id);
+    const initial = products.find((p) => p.id === selectedProductId);
 
-    const form = useForm({
+    const form = useApiForm({
         product_id: initial ? String(initial.id) : '',
         product_unit_id: initial ? String(initial.units[0]?.id ?? '') : '',
         kind: 'decrease',
@@ -31,35 +72,43 @@ export default function KoreksiStokCreate({
 
     function submit(e: React.FormEvent) {
         e.preventDefault();
-        form.transform((data) => ({
-            ...data,
-            cost_total:
-                data.kind === 'opening' && data.cost_total !== ''
-                    ? data.cost_total
-                    : null,
-        }));
-        form.submit(StockAdjustmentController.store());
+        const data = form.data;
+        void form.submit('POST', ApiStockAdjustmentController.store.url(), {
+            body: {
+                ...data,
+                cost_total:
+                    data.kind === 'opening' && data.cost_total !== ''
+                        ? data.cost_total
+                        : null,
+            },
+            onSuccess: () =>
+                router.visit(
+                    StockCardController.show.url(Number(data.product_id)),
+                ),
+        });
     }
 
     return (
         <>
             <Head title="Koreksi stok" />
 
-            <form onSubmit={submit} className="pixel-form max-w-xl p-4">
-                <PixelPanel
+            <div className="flex flex-wrap items-end justify-between gap-4">
+                <HdPanel
+                    className="w-full max-w-xl"
                     title="Penyesuaian stok"
                     description="Mutasi baru ditambahkan ke ledger; baris lama tidak diubah. Saldo tidak boleh menjadi minus."
                 >
-                    <div className="grid gap-2">
-                        <Label htmlFor="product">Produk</Label>
-                        <NativeSelect
+                    <form onSubmit={submit} className="hd-formulir">
+                        <HdSelect
                             id="product"
+                            label="Produk"
                             value={form.data.product_id}
+                            error={form.errors.product_id}
                             onChange={(e) => {
                                 const p = products.find(
                                     (x) => String(x.id) === e.target.value,
                                 );
-                                form.setData((d) => ({
+                                form.setAll((d) => ({
                                     ...d,
                                     product_id: e.target.value,
                                     product_unit_id: p
@@ -74,15 +123,13 @@ export default function KoreksiStokCreate({
                                     {p.sku} · {p.name}
                                 </option>
                             ))}
-                        </NativeSelect>
-                        <InputError message={form.errors.product_id} />
-                    </div>
+                        </HdSelect>
 
-                    <div className="grid gap-2">
-                        <Label htmlFor="kind">Jenis</Label>
-                        <NativeSelect
+                        <HdSelect
                             id="kind"
+                            label="Jenis"
                             value={form.data.kind}
+                            error={form.errors.kind}
                             onChange={(e) =>
                                 form.setData('kind', e.target.value)
                             }
@@ -96,29 +143,26 @@ export default function KoreksiStokCreate({
                             <option value="opening">
                                 Saldo awal (hanya produk tanpa mutasi)
                             </option>
-                        </NativeSelect>
-                        <InputError message={form.errors.kind} />
-                    </div>
+                        </HdSelect>
 
-                    <div className="grid gap-4 sm:grid-cols-2">
-                        <div className="grid gap-2">
-                            <Label htmlFor="qty">Jumlah</Label>
-                            <Input
+                        <div className="hd-formulir__baris">
+                            <HdInput
                                 id="qty"
+                                label="Jumlah"
                                 type="number"
                                 min={1}
+                                numeric
                                 value={form.data.qty}
+                                error={form.errors.qty}
                                 onChange={(e) =>
                                     form.setData('qty', e.target.value)
                                 }
                             />
-                            <InputError message={form.errors.qty} />
-                        </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="unit">Satuan</Label>
-                            <NativeSelect
+                            <HdSelect
                                 id="unit"
+                                label="Satuan"
                                 value={form.data.product_unit_id}
+                                error={form.errors.product_unit_id}
                                 onChange={(e) =>
                                     form.setData(
                                         'product_unit_id',
@@ -134,67 +178,57 @@ export default function KoreksiStokCreate({
                                             : ''}
                                     </option>
                                 ))}
-                            </NativeSelect>
-                            <InputError message={form.errors.product_unit_id} />
+                            </HdSelect>
                         </div>
-                    </div>
 
-                    {form.data.kind === 'opening' && (
-                        <div className="grid gap-2">
-                            <Label htmlFor="cost">
-                                Harga beli total (Rp, opsional)
-                            </Label>
-                            <Input
+                        {form.data.kind === 'opening' && (
+                            <HdInput
                                 id="cost"
+                                label="Harga beli total (Rp, opsional)"
                                 type="number"
                                 min={0}
+                                numeric
+                                leading="Rp"
                                 value={form.data.cost_total}
+                                error={form.errors.cost_total}
                                 onChange={(e) =>
                                     form.setData('cost_total', e.target.value)
                                 }
                             />
-                            <InputError message={form.errors.cost_total} />
-                        </div>
-                    )}
+                        )}
 
-                    <div className="grid gap-2">
-                        <Label htmlFor="note">
-                            Alasan
-                            {form.data.kind === 'opening' ? ' (opsional)' : ''}
-                        </Label>
-                        <Input
+                        <HdInput
                             id="note"
+                            label={`Alasan${form.data.kind === 'opening' ? ' (opsional)' : ''}`}
                             value={form.data.note}
+                            error={form.errors.note}
                             onChange={(e) =>
                                 form.setData('note', e.target.value)
                             }
                         />
-                        <InputError message={form.errors.note} />
-                    </div>
 
-                    <div className="flex items-center gap-3">
-                        <button
-                            className={PRIMARY_BUTTON}
-                            disabled={form.processing}
-                        >
-                            Simpan
-                        </button>
-                        <Link
-                            href={ProductController.index()}
-                            className={SECONDARY_BUTTON}
-                        >
-                            Batal
-                        </Link>
-                    </div>
-                </PixelPanel>
-            </form>
+                        <HdFormErrors errors={form.errors} />
+
+                        <div className="hd-formulir__kaki">
+                            <HdButton submit disabled={form.processing}>
+                                Simpan
+                            </HdButton>
+                            <Link
+                                href={ProductController.index()}
+                                className="hd-tombol hd-tombol--sekunder"
+                            >
+                                Batal
+                            </Link>
+                        </div>
+                    </form>
+                </HdPanel>
+                <HdGuardCorner post="inventaris" />
+            </div>
         </>
     );
 }
 
-KoreksiStokCreate.layout = {
-    breadcrumbs: [
-        { title: 'Produk', href: ProductController.index() },
-        { title: 'Penyesuaian stok', href: StockAdjustmentController.create() },
-    ],
-};
+KoreksiStokCreate.layout = hdPageLayout([
+    { title: 'Produk', href: ProductController.index() },
+    { title: 'Penyesuaian stok', href: StockAdjustmentController.create() },
+]);

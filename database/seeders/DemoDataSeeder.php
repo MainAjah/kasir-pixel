@@ -15,6 +15,7 @@ use App\Models\Category;
 use App\Models\Member;
 use App\Models\Product;
 use App\Models\User;
+use App\Support\StoreTime;
 use Illuminate\Database\Seeder;
 use Illuminate\Http\File;
 use RuntimeException;
@@ -47,7 +48,7 @@ class DemoDataSeeder extends Seeder
      * Produk contoh: sku, nama, kategori, satuan dasar, harga satuan dasar, tingkat isi,
      * satuan lain (nama, isi, harga) atau null.
      *
-     * @var array<int, array{string, string, string, string, int, string, array{string, int, int}|null}>
+     * @var array<int, array{string, string, string, string, int, key-of<self::LEVELS>, array{string, int, int}|null}>
      */
     private const PRODUCTS = [
         ['DM-101', 'Air mineral 600 ml', 'Minuman', 'botol', 3500, 'penuh', ['dus', 24, 80000]],
@@ -91,7 +92,9 @@ class DemoDataSeeder extends Seeder
         $adjust = app(AdjustStock::class);
         $categories = [];
 
-        foreach (self::PRODUCTS as $i => [$sku, $name, $category, $unit, $price, $level, $extra]) {
+        foreach (self::PRODUCTS as $i => $row) {
+            [$sku, $name, $category, $unit, $price, $level, $extra] = $row;
+
             if ($existing = Product::withTrashed()->where('sku', $sku)->first()) {
                 $this->attachImage($existing, $admin);
 
@@ -151,7 +154,7 @@ class DemoDataSeeder extends Seeder
     {
         $create = app(CreateMember::class);
         $post = app(PostSaving::class);
-        $tz = config('app.display_timezone');
+        $tz = StoreTime::tz();
         $pokok = (int) config('koperasi.savings.pokok');
         $wajib = (int) config('koperasi.savings.wajib');
 

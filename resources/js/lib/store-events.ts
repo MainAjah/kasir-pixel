@@ -5,9 +5,10 @@
  *
  * Nama peristiwa sama dengan kelas Laravel di app/Events (StoreEvent::name()).
  * "sale.opened" dan "item.scanned" juga dikirim ke server (fire-and-forget) supaya
- * layar lain bisa menerimanya lewat Reverb di Tahap 8.
+ * layar lain bisa menerimanya lewat Reverb di Tahap 8. Sejak Tahap 11C relainya
+ * lewat `POST /api/v1/kasir/peristiwa`.
  */
-import StoreEventController from '@/actions/App/Http/Controllers/Pos/StoreEventController';
+import StoreEventController from '@/actions/App/Http/Controllers/Api/Pos/StoreEventController';
 
 export type StoreEventMap = {
     'sale.opened': { cashier: string };
@@ -38,6 +39,29 @@ export function emitStoreEvent<K extends StoreEventName>(
             ...(detail as StoreEventMap['item.scanned']),
         });
     }
+}
+
+/** Peristiwa yang disusun server: flash Inertia `store_event` atau `store_event` di jawaban API. */
+export type ServerStoreEvent = { name: StoreEventName; detail: unknown };
+
+/**
+ * Teruskan peristiwa susunan server ke pemancar di browser, tanpa mengubah isinya.
+ * Hanya "selesai" dan "batal" yang datang dari server; yang lain diabaikan.
+ * Mengembalikan true bila diteruskan.
+ */
+export function relayServerEvent(
+    event: ServerStoreEvent | null | undefined,
+): boolean {
+    if (event?.name === 'sale.completed' || event?.name === 'sale.voided') {
+        emitStoreEvent(
+            event.name,
+            event.detail as StoreEventMap[typeof event.name],
+        );
+
+        return true;
+    }
+
+    return false;
 }
 
 export function onStoreEvent<K extends StoreEventName>(

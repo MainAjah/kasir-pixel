@@ -1,29 +1,26 @@
-import { SAVINGS_TYPES } from '@/lib/savings';
+import HdStat from '@/components/hd2d/halaman/stat';
 import { formatRupiah } from '@/lib/format';
+import { SAVINGS_TYPES } from '@/lib/savings';
 import type { Balances } from '@/types';
 
-/** Saldo per jenis simpanan. Hanya tampilan. */
+/** Saldo per jenis simpanan. Hanya tampilan. Tahap B6b: kartu angka HD-2D. */
 export default function SaldoCards({ balances }: { balances: Balances }) {
     const total = balances.pokok + balances.wajib + balances.sukarela;
 
     return (
-        <div className="grid gap-3 sm:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {SAVINGS_TYPES.map((t) => (
-                <div key={t.value} className="rounded-md border p-4">
-                    <div className="text-sm text-muted-foreground">
-                        {t.label}
-                    </div>
-                    <div className="text-xl font-semibold">
-                        {formatRupiah(balances[t.value])}
-                    </div>
-                </div>
+                <HdStat
+                    key={t.value}
+                    label={t.label}
+                    value={formatRupiah(balances[t.value])}
+                />
             ))}
-            <div className="rounded-md border bg-muted/40 p-4">
-                <div className="text-sm text-muted-foreground">Total</div>
-                <div className="text-xl font-semibold">
-                    {formatRupiah(total)}
-                </div>
-            </div>
+            <HdStat
+                label="Total simpanan"
+                value={formatRupiah(total)}
+                tone="hijau"
+            />
         </div>
     );
 }

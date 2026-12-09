@@ -202,6 +202,24 @@ export class Puddles {
         this.mirror.aspect = camera.aspect;
         this.mirror.near = camera.near;
         this.mirror.far = camera.far;
+        // Geseran gambar (view offset, Tahap B5) ikut: cermin di y = 0 hanya
+        // membalik arah tegak, jadi geseran mendatar tetap sama dan geseran
+        // tegak dibalik (jendela cermin menutupi titik genangan yang tampil).
+        const view = camera.view;
+
+        if (view?.enabled) {
+            this.mirror.setViewOffset(
+                view.fullWidth,
+                view.fullHeight,
+                view.offsetX,
+                view.fullHeight - view.offsetY - view.height,
+                view.width,
+                view.height,
+            );
+        } else if (this.mirror.view) {
+            this.mirror.clearViewOffset();
+        }
+
         this.mirror.updateProjectionMatrix();
         camera.getWorldDirection(this.direction);
         this.mirror.position.set(

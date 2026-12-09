@@ -1,0 +1,1323 @@
+/*
+ * Kasir HD-2D di Beranda (Tahap B4; sejak 7 Des 2026 di Beranda, halaman
+ * /kasir dihapus). Hanya dimuat oleh components/hd2d/beranda/kasir.tsx, jadi
+ * CSS halaman lain tidak bertambah. Memakai token dan komponen B1 (hd2d.css);
+ * di sini tata letak, bilah status, daftar barang, keranjang, dan pembayaran
+ * khusus kasir.
+ *
+ * Sengaja di luar @layer (sama dengan hd2d-login.css): penyesuaian komponen
+ * B1 di sini harus menang dari @layer components.
+ *
+ * Ukuran kotak sama dengan KASIR_PANEL di components/hd2d/kasir-logic.ts
+ * (dicek tes): mulai 768 px satu kotak kerja (cari, daftar barang, keranjang,
+ * bayar) di kanan setinggi isi halaman, selebar
+ * clamp(400px, calc(24vw + 220px), 640px) seperti panel halaman kasir lama,
+ * dan dialog penjaga di kiri bawah. Adegan Beranda di belakang memenuhi layar
+ * dengan zoom halaman kasir lama; lapak digeser ke kiri bila tertutup kotak.
+ */
+
+/* ---- Kerangka: layar kecil lebih dulu ---------------------------------- */
+
+/*
+ * Isi halaman Beranda dengan kasir mengisi sisa layar di bawah kepala halaman
+ * (tinggi kepala mengikuti isinya, jadi tidak ditulis sebagai angka): kasir
+ * satu-satunya baris kisi dan meregang setinggi baris itu.
+ */
+.hd-halaman__konten:has(> .hd-kasir) {
+    flex: 1 1 auto;
+    grid-template-rows: minmax(0, 1fr);
+    align-content: stretch;
+}
+
+/*
+ * Layar kecil: pita adegan di atas, dialog penjaga, lalu kotak kerja mengisi
+ * sisa layar (paling pendek 480 px; di bawah itu halaman bergulir).
+ */
+.hd-kasir {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 480px;
+    padding-top: clamp(80px, 16svh, 160px);
+}
+
+.hd-kasir__penjaga.hd-panel {
+    z-index: 2;
+    flex: none;
+    margin: 0;
+    padding: 8px 12px;
+}
+
+/* Layar kecil: adegan tepat di atas sudah menampilkan zombie. */
+.hd-kasir__penjaga .hd-penjaga__potret {
+    display: none;
+}
+
+.hd-kasir__penjaga .hd-penjaga__nama {
+    margin-bottom: 2px;
+    font-size: 0.75rem;
+}
+
+.hd-kasir__penjaga .hd-penjaga__teks {
+    min-height: 3em;
+    font-size: 0.875rem;
+    line-height: 1.5;
+}
+
+/* Satu kotak kerja: bilah status, barang, lalu bilah keranjang. */
+.hd-kasir__panel.hd-panel {
+    z-index: 2;
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+    padding: 12px;
+}
+
+/* Isi kotak yang bukan layar jual (buka shift, memuat, galat). */
+.hd-kasir__isi {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.hd-kasir__buka,
+.hd-kasir__tunggu {
+    display: grid;
+    align-content: start;
+    gap: 16px;
+}
+
+/* ---- Bilah status ------------------------------------------------------ */
+
+/*
+ * Bilah status di kepala kotak (dirapikan 7 Des 2026): tiap sel sama
+ * bentuknya (label kecil di atas, nilai setinggi 20 px di bawah), dipisah
+ * garis tegak tipis. Riwayat dan Tutup shift rata kanan.
+ */
+.hd-kasir__bilah {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+}
+
+.hd-kasir__statistik {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    min-width: 0;
+}
+
+.hd-kasir__stat {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+    padding: 0 12px;
+    line-height: 1.2;
+}
+
+.hd-kasir__stat:first-child {
+    padding-left: 0;
+}
+
+.hd-kasir__stat + .hd-kasir__stat {
+    border-left: 1px solid rgb(184 149 79 / 0.45);
+}
+
+.hd-kasir__stat dt {
+    overflow: hidden;
+    font-size: 0.6875rem;
+    letter-spacing: 0.06em;
+    color: var(--hd-krem-redup);
+    text-overflow: ellipsis;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.hd-kasir__stat dd {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 20px;
+    min-width: 0;
+    font-size: 0.875rem;
+    color: var(--hd-krem);
+    white-space: nowrap;
+}
+
+/*
+ * "sejak …" dipotong lebih dulu bila bilah sempit (sel Shift menyusut jauh
+ * lebih cepat dari sel Kasir), "Buka" dan lampunya tetap terlihat.
+ */
+.hd-kasir__stat[data-shift] {
+    flex-shrink: 8;
+    min-width: 4.5rem;
+}
+
+.hd-kasir__stat[data-shift] dd > .hd-kasir__redup {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.hd-kasir__stat--kasir {
+    max-width: 10rem;
+}
+
+.hd-kasir__stat--level {
+    display: none;
+}
+
+.hd-kasir__redup {
+    color: var(--hd-krem-redup);
+}
+
+/* Lampu shift: hijau buka, merah tutup. Teksnya tetap ditulis di sebelahnya. */
+.hd-kasir__lampu {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    background: var(--hd-krem-redup);
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.6);
+}
+
+[data-shift='buka'] .hd-kasir__lampu {
+    background: var(--hd-hijau);
+    box-shadow:
+        0 0 0 1px rgb(0 0 0 / 0.6),
+        0 0 8px rgb(159 211 154 / 0.8);
+}
+
+[data-shift='tutup'] .hd-kasir__lampu {
+    background: var(--hd-merah);
+}
+
+.hd-kasir__xp {
+    position: relative;
+    display: block;
+    width: 96px;
+    height: 8px;
+    overflow: hidden;
+    background: rgb(5 6 16 / 0.9);
+    border: 1px solid var(--hd-emas-tua);
+}
+
+.hd-kasir__xp-isi {
+    position: absolute;
+    inset: 0 auto 0 0;
+    background: linear-gradient(
+        180deg,
+        #f3dca6,
+        var(--hd-emas) 50%,
+        var(--hd-emas-tua)
+    );
+    transition: width var(--hd-lambat) var(--hd-pegas);
+}
+
+.hd-kasir__nav {
+    display: flex;
+    flex: 1 0 100%;
+    gap: 6px;
+}
+
+.hd-kasir__nav .hd-tombol {
+    flex: 1 1 0;
+    padding: 0 8px;
+}
+
+/* ---- Daftar barang ----------------------------------------------------- */
+
+.hd-kasir__barang {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 180px;
+}
+
+.hd-kasir__cari .hd-kolom {
+    height: 44px;
+}
+
+.hd-kasir__cari .hd-kolom__awalan {
+    display: grid;
+    color: var(--hd-emas);
+}
+
+.hd-kasir__cari .hd-pesan {
+    overflow: hidden;
+    font-size: 0.75rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.hd-kasir .hd-tab-daftar {
+    flex: none;
+}
+
+/* Wadah gulir daftar: hanya bagian ini yang bergulir, kolom pindai tetap. */
+.hd-kasir__gulir {
+    flex: 1 1 auto;
+    min-height: 0;
+    margin-right: -6px;
+    padding-right: 6px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-color: var(--hd-emas-tua) transparent;
+    scrollbar-width: thin;
+}
+
+.hd-kasir .hd-baris {
+    min-height: 50px;
+    padding-block: 4px;
+}
+
+/* Satuan besar (dus, pak) di bawah satuan dasarnya: ikon redup, menjorok. */
+.hd-kasir .hd-kasir__satuan {
+    padding-left: 40px;
+}
+
+.hd-kasir .hd-kasir__satuan .hd-baris__ikon {
+    width: 28px;
+    opacity: 0.55;
+}
+
+.hd-kasir .hd-kasir__satuan .hd-baris__ikon img {
+    width: 28px;
+    height: 28px;
+}
+
+.hd-kasir__kosong {
+    display: grid;
+    justify-items: center;
+    gap: 10px;
+    padding: 24px 8px;
+    font-size: 0.875rem;
+    text-align: center;
+    color: var(--hd-krem-redup);
+}
+
+/* ---- Keranjang dan pembayaran ------------------------------------------ */
+
+.hd-kasir__keranjang {
+    position: relative;
+    display: flex;
+    flex: 0 1 auto;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+    padding-top: 10px;
+    background: linear-gradient(
+            90deg,
+            transparent,
+            var(--hd-emas-tua) 10%,
+            var(--hd-emas-tua) 90%,
+            transparent
+        )
+        top / 100% 1px no-repeat;
+}
+
+.hd-kasir__keranjang-kepala {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.hd-kasir__keranjang-judul {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 1rem;
+}
+
+/*
+ * Isi keranjang (baris, anggota, total, bayar). Mulai 768 px pembungkusnya
+ * "hilang" (display: contents) sehingga anak-anaknya tetap ikut kolom flex
+ * keranjang: keranjang dan pembayaran selalu terlihat di kotak kanan. Tombol
+ * buka, total ringkas, dan struk ringkas khusus layar kecil.
+ */
+.hd-kasir__keranjang-isi {
+    display: contents;
+}
+
+.hd-kasir__buka-keranjang,
+.hd-kasir__total-ringkas,
+.hd-kasir__hanya-hp {
+    display: none;
+}
+
+/*
+ * Layar kecil (< 768 px): keranjang jadi bilah di dasar kotak (judul, jumlah,
+ * total, tombol Bayar). Bayar membuka lembar bawah berisi keranjang dan
+ * pembayaran; F8 membukanya juga, Esc atau Tutup menutupnya.
+ */
+@media (max-width: 767.98px) {
+    .hd-kasir__keranjang-isi {
+        display: none;
+    }
+
+    .hd-kasir__buka-keranjang,
+    .hd-kasir__total-ringkas {
+        display: inline-flex;
+    }
+
+    .hd-kasir__hanya-hp {
+        display: block;
+    }
+
+    .hd-kasir__total-ringkas {
+        margin-left: auto;
+        font-family: var(--hd-font-judul);
+        font-size: 1.0625rem;
+        font-weight: 700;
+        color: var(--hd-emas);
+        white-space: nowrap;
+    }
+
+    .hd-kasir__keranjang:not([data-terbuka]) .hd-kasir__batal,
+    .hd-kasir__keranjang[data-terbuka] .hd-kasir__total-ringkas {
+        display: none;
+    }
+
+    .hd-kasir__buka-keranjang {
+        min-width: 76px;
+        justify-content: center;
+    }
+
+    .hd-kasir__keranjang[data-terbuka] {
+        position: fixed;
+        inset: auto 0 0;
+        z-index: 20;
+        max-height: 82dvh;
+        margin: 0;
+        padding: 0 12px 12px;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        background: var(--hd-panel);
+        border-top: 1px solid var(--hd-emas-tua);
+        box-shadow:
+            inset 0 3px 0 -2px var(--hd-garis-dalam),
+            0 -12px 28px rgb(0 0 0 / 0.6);
+    }
+
+    .hd-kasir__keranjang[data-terbuka] .hd-kasir__keranjang-kepala {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        padding: 10px 0 8px;
+        background: var(--hd-panel);
+        border-bottom: 1px solid rgb(184 149 79 / 0.35);
+    }
+
+    .hd-kasir__keranjang[data-terbuka] .hd-kasir__keranjang-isi {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    /* Di lembar bawah seluruh lembar yang bergulir, bukan daftar barangnya. */
+    .hd-kasir__keranjang[data-terbuka] .hd-kasir__isi-keranjang {
+        flex: none;
+        overflow: visible;
+    }
+}
+
+.hd-kasir__lencana {
+    display: inline-grid;
+    place-items: center;
+    min-width: 24px;
+    height: 22px;
+    padding: 0 6px;
+    font-family: var(--hd-font-isi);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    /*
+     * Baris teks jauh di dalam lencana: di letak setengah piksel (isi kotak
+     * kanan dibagi flex) angkanya tidak pernah menyentuh tepi lencana.
+     */
+    line-height: 1;
+    letter-spacing: 0;
+    color: var(--hd-tinta);
+    text-shadow: none;
+    background: var(--hd-emas);
+}
+
+.hd-kasir__kosong-keranjang {
+    flex: none;
+    padding: 10px 4px;
+    font-size: 0.875rem;
+    color: var(--hd-krem-redup);
+}
+
+.hd-kasir__isi-keranjang {
+    flex: 0 1 auto;
+    min-height: 50px;
+    margin-right: -6px;
+    padding-right: 6px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-color: var(--hd-emas-tua) transparent;
+    scrollbar-width: thin;
+}
+
+.hd-kasir__item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    align-items: center;
+    gap: 4px 8px;
+    padding: 6px 4px;
+    border-bottom: 1px dashed rgb(184 149 79 / 0.35);
+}
+
+.hd-kasir__item:last-child {
+    border-bottom: 0;
+}
+
+/* Barang yang membatalkan checkout: garis merah dan latar merah lembut. */
+.hd-kasir__item[data-gagal] {
+    background: rgb(229 122 106 / 0.12);
+    box-shadow: inset 3px 0 0 var(--hd-merah);
+}
+
+.hd-kasir__item-nama {
+    overflow: hidden;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.25;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.hd-kasir__item-detail {
+    overflow: hidden;
+    font-size: 0.75rem;
+    color: var(--hd-krem-redup);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.hd-kasir__jumlah {
+    display: flex;
+    align-items: center;
+}
+
+.hd-kasir__mini {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    font-family: var(--hd-font-judul);
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--hd-emas);
+    cursor: pointer;
+    background: rgb(12 13 28 / 0.8);
+    border: 1px solid var(--hd-emas-tua);
+}
+
+.hd-kasir__mini:hover {
+    color: #fff8e8;
+    background: rgb(227 194 122 / 0.16);
+}
+
+.hd-kasir__mini:focus-visible,
+.hd-kasir__qty:focus-visible {
+    position: relative;
+    z-index: 1;
+    outline: 2px solid var(--hd-emas);
+    outline-offset: 1px;
+}
+
+.hd-kasir__hapus {
+    color: var(--hd-krem-redup);
+}
+
+.hd-kasir__hapus:hover {
+    color: var(--hd-merah);
+}
+
+.hd-kasir__qty {
+    width: 40px;
+    height: 28px;
+    color: var(--hd-krem);
+    font-family: var(--hd-font-isi);
+    font-size: 0.9375rem;
+    text-align: center;
+    background: rgb(5 6 16 / 0.85);
+    border: 1px solid var(--hd-emas-tua);
+    border-inline: 0;
+    outline: none;
+    appearance: textfield;
+}
+
+.hd-kasir__qty::-webkit-inner-spin-button,
+.hd-kasir__qty::-webkit-outer-spin-button {
+    margin: 0;
+    appearance: none;
+}
+
+.hd-kasir__item-subtotal {
+    min-width: 5.5rem;
+    font-weight: 600;
+    text-align: right;
+}
+
+.hd-kasir__peringatan {
+    grid-column: 1 / -1;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--hd-merah);
+}
+
+.hd-kasir__label-kecil {
+    font-size: 0.75rem;
+    letter-spacing: 0.06em;
+    color: var(--hd-krem-redup);
+    text-transform: uppercase;
+}
+
+/* Anggota dan cara bayar satu baris; turun ke dua baris bila panel sempit. */
+.hd-kasir__baris-anggota {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+/* Anggota opsional: satu baris, hasil cari muncul ke atas. */
+.hd-kasir__anggota {
+    position: relative;
+    display: flex;
+    flex: 1 1 210px;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.hd-kasir__anggota .hd-kolom {
+    height: 36px;
+}
+
+/* Isian boleh menyempit di bawah lebar bawaan input: tidak menimpa Tunai. */
+.hd-kasir__anggota .hd-isian {
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+}
+
+.hd-kasir__anggota .hd-kolom__awalan {
+    font-size: 0.8125rem;
+}
+
+.hd-kasir__anggota--terpilih {
+    min-height: 36px;
+    padding: 0 0 0 10px;
+    font-size: 0.9375rem;
+    border-left: 2px solid var(--hd-emas);
+}
+
+.hd-kasir__hasil.hd-panel {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 4px);
+    left: 0;
+    z-index: 5;
+    padding: 6px;
+}
+
+.hd-kasir__hasil-pilih {
+    display: block;
+    width: 100%;
+    padding: 8px 10px;
+    color: var(--hd-krem);
+    text-align: left;
+    cursor: pointer;
+}
+
+.hd-kasir__hasil-pilih:hover,
+.hd-kasir__hasil-pilih:focus-visible {
+    background: rgb(227 194 122 / 0.16);
+    outline: 1px solid var(--hd-emas);
+}
+
+.hd-kasir__total {
+    display: flex;
+    flex: none;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.hd-kasir__total-label {
+    font-size: 1rem;
+}
+
+.hd-kasir__total-angka {
+    font-family: var(--hd-font-judul);
+    font-size: 1.75rem;
+    font-weight: 700;
+    line-height: 1.1;
+    color: var(--hd-emas);
+    text-shadow: 0 1px 0 rgb(0 0 0 / 0.6);
+}
+
+.hd-kasir__cara {
+    display: flex;
+    flex: 0 0 auto;
+    gap: 6px;
+    min-width: 0;
+    margin-left: auto;
+}
+
+.hd-kasir__pilihan.hd-tombol {
+    gap: 6px;
+    padding: 0 8px;
+}
+
+.hd-kasir__pilihan[aria-pressed='true'] {
+    color: var(--hd-emas);
+    border-color: var(--hd-emas);
+    box-shadow:
+        inset 0 0 0 2px rgb(12 13 28 / 0.9),
+        inset 0 0 0 3px var(--hd-emas-tua),
+        inset 0 -14px 18px -12px rgb(227 194 122 / 0.35);
+}
+
+.hd-kasir__pilihan[aria-pressed='true']::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    background: var(--hd-emas);
+    transform: rotate(45deg);
+}
+
+.hd-kasir__segera {
+    font-family: var(--hd-font-isi);
+    font-size: 0.6875rem;
+    font-weight: 400;
+    letter-spacing: 0;
+}
+
+.hd-kasir__uang {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 6px;
+}
+
+.hd-kasir__uang-isian {
+    flex: 1 1 190px;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+}
+
+.hd-kasir__uang .hd-kolom__awalan {
+    font-size: 0.8125rem;
+    white-space: nowrap;
+}
+
+.hd-kasir__uang .hd-kolom input {
+    font-family: var(--hd-font-judul);
+    font-size: 1.0625rem;
+    font-weight: 600;
+}
+
+.hd-kasir__cepat {
+    display: flex;
+    gap: 4px;
+}
+
+.hd-kasir__cepat .hd-tombol {
+    padding: 0 8px;
+}
+
+.hd-kasir__bayar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 12px;
+}
+
+.hd-kasir__kembalian {
+    display: grid;
+    min-width: 7.5rem;
+}
+
+.hd-kasir__kembalian-angka {
+    font-family: var(--hd-font-judul);
+    font-size: 1.25rem;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--hd-krem);
+}
+
+/* Uang kurang: perubahan warna statis, tidak bergantung pada efek adegan. */
+.hd-kasir__kembalian[data-kurang] .hd-kasir__kembalian-angka,
+.hd-kasir__kembalian[data-kurang] .hd-kasir__label-kecil {
+    color: var(--hd-merah);
+}
+
+.hd-kasir__proses.hd-tombol {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0 14px;
+}
+
+/* ---- Panel struk setelah bayar ----------------------------------------- */
+
+.hd-kasir__struk {
+    display: grid;
+    flex: none;
+    gap: 10px;
+    padding: 12px 14px;
+    background: linear-gradient(
+        180deg,
+        rgb(159 211 154 / 0.1),
+        rgb(159 211 154 / 0.02)
+    );
+    border: 1px solid rgb(159 211 154 / 0.55);
+    box-shadow: inset 0 0 0 3px rgb(12 13 28 / 0.6);
+}
+
+.hd-kasir__struk-judul {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 1.25rem;
+    color: var(--hd-hijau);
+}
+
+.hd-kasir__struk-centang {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    color: var(--hd-tinta);
+    background: var(--hd-hijau);
+}
+
+/* Ringkasan di gulungan perkamen (Tahap B5): tinta di atas kertas krem. */
+.hd-kasir__struk-nota {
+    font-size: 0.875rem;
+    color: var(--hd-tinta-redup);
+}
+
+.hd-kasir__struk-rincian {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1.3fr;
+    gap: 8px;
+    padding: 8px 0 0;
+    margin-top: 6px;
+    border-top: 1px solid rgb(26 20 8 / 0.28);
+}
+
+.hd-kasir__struk-rincian dt {
+    font-size: 0.75rem;
+    letter-spacing: 0.06em;
+    color: var(--hd-tinta-redup);
+    text-transform: uppercase;
+}
+
+.hd-kasir__struk-rincian dd {
+    font-size: 1.0625rem;
+    font-weight: 600;
+    font-variant-numeric: lining-nums tabular-nums;
+    color: var(--hd-tinta);
+}
+
+.hd-kasir__struk-kembali dd {
+    font-size: 1.375rem;
+    font-weight: 700;
+    line-height: 1.1;
+    color: var(--hd-daun);
+}
+
+.hd-kasir__struk-aksi {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.hd-kasir__struk-aksi .hd-tombol {
+    flex: 1 1 140px;
+}
+
+.hd-kasir__struk-ringkas {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 4px 4px 8px;
+    font-size: 0.8125rem;
+    color: var(--hd-krem);
+    background: rgb(159 211 154 / 0.08);
+    border-left: 2px solid var(--hd-hijau);
+}
+
+.hd-kasir__struk-ringkas .hd-kasir__struk-centang {
+    width: 18px;
+    height: 18px;
+}
+
+.hd-kasir__struk-ringkas svg {
+    width: 12px;
+    height: 12px;
+}
+
+/* Kertas cetak transaksi terakhir: hanya untuk printer (struk-cetak.css). */
+.hd-kertas-cetak {
+    display: none;
+}
+
+@media print {
+    .hd-kertas-cetak {
+        display: block;
+    }
+}
+
+/* ---- Efek adegan (hiasan, tidak menangkap klik) ------------------------- */
+
+.hd-kasir__efek {
+    position: fixed;
+    inset: 0;
+    z-index: 4;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.hd-efek {
+    position: absolute;
+    top: 0;
+    left: 0;
+    pointer-events: none;
+    will-change: transform, opacity;
+}
+
+/* Kilau empat sudut: titik terang dan dua sinar silang. */
+.hd-efek-kilau {
+    width: 40px;
+    height: 40px;
+    margin: -20px 0 0 -20px;
+    background: radial-gradient(
+        circle,
+        #fff8e8 0 2px,
+        rgb(243 220 166 / 0.9) 3px,
+        transparent 8px
+    );
+}
+
+.hd-efek-kilau::before,
+.hd-efek-kilau::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 40px;
+    height: 2px;
+    margin: -1px 0 0 -20px;
+    background: linear-gradient(
+        90deg,
+        transparent,
+        #fff3c4 40%,
+        #fff3c4 60%,
+        transparent
+    );
+}
+
+.hd-efek-kilau::after {
+    transform: rotate(90deg);
+}
+
+.hd-efek-barang {
+    width: 32px;
+    height: 32px;
+    margin: -16px 0 0 -16px;
+    filter: drop-shadow(0 0 6px rgb(227 194 122 / 0.8));
+}
+
+.hd-efek-barang img {
+    width: 32px;
+    height: 32px;
+    image-rendering: pixelated;
+}
+
+.hd-efek-koin {
+    width: 18px;
+    height: 18px;
+    margin: -9px 0 0 -9px;
+    background: radial-gradient(
+        circle at 35% 30%,
+        #fff3c4 0 2px,
+        #f3dca6 4px,
+        var(--hd-emas) 6px,
+        var(--hd-emas-tua) 9px
+    );
+    border-radius: 50%;
+    box-shadow:
+        0 0 0 1px #5e4720,
+        0 0 8px rgb(227 194 122 / 0.7);
+}
+
+.hd-efek-xp {
+    width: 64px;
+    margin: -10px 0 0 -32px;
+    font-family: var(--hd-font-judul);
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--hd-emas);
+    text-align: center;
+    text-shadow:
+        0 1px 0 rgb(0 0 0 / 0.8),
+        0 0 8px rgb(227 194 122 / 0.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .hd-kasir__efek {
+        display: none;
+    }
+}
+
+/* ---- Dialog konfirmasi bergaya JRPG (di portal, di luar .hd-kasir) ------ */
+
+.hd-tanya.hd-modal {
+    display: grid;
+    gap: 16px;
+    width: min(560px, calc(100vw - 32px));
+}
+
+.hd-tanya__judul {
+    margin-bottom: 4px;
+    font-size: 1.125rem;
+}
+
+.hd-tanya__pilihan {
+    display: grid;
+    gap: 2px;
+    justify-self: end;
+    min-width: 220px;
+    padding: 8px;
+    background: rgb(5 6 16 / 0.6);
+    border: 1px solid var(--hd-emas-tua);
+    box-shadow: inset 0 0 0 2px rgb(12 13 28 / 0.9);
+}
+
+.hd-tanya__opsi {
+    position: relative;
+    padding: 8px 14px 8px 30px;
+    font-family: var(--hd-font-judul);
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--hd-krem);
+    text-align: left;
+    cursor: pointer;
+    border: 1px solid transparent;
+}
+
+.hd-tanya__opsi:hover,
+.hd-tanya__opsi:focus-visible,
+.hd-tanya__opsi:focus {
+    color: #fff8e8;
+    background: linear-gradient(
+        90deg,
+        rgb(227 194 122 / 0.22),
+        rgb(227 194 122 / 0.04) 80%,
+        transparent
+    );
+    border-color: rgb(227 194 122 / 0.4);
+    outline: none;
+}
+
+/* Kursor berlian emas di pilihan yang sedang fokus. */
+.hd-tanya__opsi:focus::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 11px;
+    width: 8px;
+    height: 8px;
+    margin-top: -4px;
+    background: var(--hd-emas);
+    box-shadow: 0 0 6px rgb(227 194 122 / 0.6);
+    transform: rotate(45deg);
+    animation: hd-kedip 1s steps(2, jump-none) infinite;
+}
+
+.hd-tanya__opsi[data-bahaya] {
+    color: var(--hd-merah);
+}
+
+.hd-tanya__opsi[data-bahaya]:focus,
+.hd-tanya__opsi[data-bahaya]:hover {
+    color: #f3a294;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .hd-tanya__opsi:focus::before {
+        animation: none;
+    }
+}
+
+/* ---- Mulai 768 px: satu kotak kerja di kanan setinggi layar ----------- */
+
+@media (min-width: 768px) {
+    .hd-kasir {
+        /*
+         * Lebar kotak kerja (sama dengan KASIR_PANEL): sama dengan panel
+         * halaman kasir lama, tetapi tidak pernah lebih lebar dari isi halaman
+         * (menu samping terbuka di layar sempit).
+         */
+        --hd-kotak-lebar: min(
+            round(down, clamp(400px, calc(24vw + 220px), 640px), 1px),
+            100%
+        );
+
+        display: block;
+        min-height: 0;
+        padding-top: 0;
+    }
+
+    /*
+     * Jarak kotak dari kepala halaman dan dasar layar seperti halaman lama.
+     * Isi halaman jadi wadah ukuran: bila terlalu sempit untuk kotak di
+     * samping, kasir ditumpuk (lihat @container kasir-isi di bawah).
+     */
+    .hd-halaman__konten:has(> .hd-kasir) {
+        container: kasir-isi / inline-size;
+        padding-block: 12px 16px;
+    }
+
+    /* Satu kotak di kanan, dari bawah kepala halaman sampai dasar isi. */
+    .hd-kasir__panel.hd-panel {
+        position: absolute;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        width: var(--hd-kotak-lebar);
+        margin: 0;
+        padding: 14px 18px 16px;
+    }
+
+    /* Dialog penjaga di kiri bawah, tidak pernah menutupi kotak. */
+    .hd-kasir__penjaga.hd-panel {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        width: min(420px, calc(100% - var(--hd-kotak-lebar) - 24px));
+        padding: 14px 16px;
+    }
+
+    .hd-kasir__penjaga .hd-penjaga__potret {
+        display: grid;
+    }
+
+    .hd-kasir__penjaga .hd-penjaga__nama {
+        margin-bottom: 4px;
+        font-size: 0.8125rem;
+    }
+
+    .hd-kasir__penjaga .hd-penjaga__teks {
+        font-size: 1rem;
+    }
+
+    /* Riwayat dan Tutup shift rata kanan; turun ke baris sendiri bila sempit. */
+    .hd-kasir__nav {
+        flex: none;
+        margin-left: auto;
+    }
+
+    .hd-kasir__nav .hd-tombol {
+        flex: none;
+        padding: 0 12px;
+    }
+}
+
+/*
+ * Ruang kiri sempit (isi halaman < 780 px, mis. 768 px, atau menu samping
+ * terbuka di 1024 px): potret penjaga disembunyikan, teks dialog tetap lega.
+ */
+@container kasir-isi (width < 780px) {
+    .hd-kasir__penjaga .hd-penjaga__potret {
+        display: none;
+    }
+}
+
+/*
+ * Isi halaman terlalu sempit untuk kotak di samping dan dialog penjaga
+ * (menu samping terbuka di layar sempit, mis. admin di 900 px): dialog
+ * penjaga di atas, kotak kerja mengisi sisa layar di bawahnya dan bergulir
+ * sendiri bila isinya lebih tinggi (halaman dan kepala halaman tetap diam).
+ * Keranjang dan pembayaran tetap terbuka di kotak. Batasnya 400 px kotak +
+ * 24 px jarak + 236 px dialog.
+ */
+@container kasir-isi (width < 660px) {
+    .hd-kasir {
+        display: flex;
+    }
+
+    .hd-kasir__panel.hd-panel,
+    .hd-kasir__penjaga.hd-panel {
+        position: relative;
+        inset: auto;
+        width: auto;
+    }
+
+    /* Dasar 0: tinggi isi kotak tidak memanjangkan halaman. */
+    .hd-kasir__panel.hd-panel {
+        flex: 1 1 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
+    .hd-kasir__penjaga.hd-panel {
+        padding: 8px 12px;
+    }
+}
+
+/*
+ * Layar pendek (mis. 1366 × 768): petunjuk papan ketik hanya untuk pembaca
+ * layar (tetap lewat aria-describedby), supaya daftar barang muat lebih banyak.
+ */
+@media (min-width: 768px) and (max-height: 899px) {
+    .hd-kasir__cari .hd-pesan {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+}
+
+/*
+ * Kotak sempit (768–1099 px, mis. 900 × 700; Tahap B6): tab kategori, baris
+ * anggota dan cara bayar, serta baris uang diterima dan nominal cepat masing-
+ * masing muat satu baris, supaya daftar barang mendapat lebih banyak baris.
+ * Lebar kotak, keranjang, total, dan tombol bayar tidak berubah.
+ */
+@media (min-width: 768px) and (max-width: 1099.98px) {
+    .hd-kasir .hd-tab {
+        gap: 6px;
+        padding: 0 8px 0 20px;
+    }
+
+    .hd-kasir .hd-tab::before {
+        left: 7px;
+    }
+
+    .hd-kasir__anggota {
+        flex-basis: 200px;
+    }
+
+    .hd-kasir__anggota input {
+        text-overflow: ellipsis;
+    }
+
+    .hd-kasir__anggota input::placeholder {
+        font-size: 0.8125rem;
+    }
+
+    .hd-kasir__pilihan.hd-tombol {
+        padding: 0 6px;
+    }
+
+    /* "segera hadir" di bawah "Simpanan"; setinggi isian anggota (36 px). */
+    .hd-kasir__pilihan:has(.hd-kasir__segera) {
+        flex-direction: column;
+        gap: 2px;
+        height: 36px;
+        line-height: 1.1;
+    }
+
+    .hd-kasir__uang-isian {
+        flex-basis: 170px;
+    }
+
+    /* Label "Uang diterima" dua baris agar angka tetap lega. */
+    .hd-kasir__uang .hd-kolom__awalan {
+        max-width: 5.5em;
+        line-height: 1.1;
+        white-space: normal;
+    }
+
+    .hd-kasir__cepat .hd-tombol {
+        padding: 0 6px;
+    }
+}
+
+/*
+ * Layar pendek (mis. 1366 × 768, 900 × 700): bilah status satu baris (waktu
+ * buka shift dipotong lebih dulu) supaya daftar barang mendapat lebih banyak
+ * baris.
+ */
+@media (min-width: 768px) and (max-height: 899px) {
+    .hd-kasir__bilah {
+        flex-wrap: nowrap;
+    }
+}
+
+/* Layar pendek (mis. 900 × 700, 1366 × 768): jarak antarbagian dirapatkan. */
+@media (min-width: 768px) and (max-height: 799px) {
+    .hd-kasir__panel.hd-panel {
+        gap: 8px;
+        padding-block: 12px;
+    }
+
+    .hd-kasir__barang {
+        gap: 4px;
+    }
+
+    .hd-kasir__cari .hd-kolom {
+        height: 42px;
+    }
+
+    .hd-kasir .hd-tab {
+        height: 34px;
+    }
+
+    .hd-kasir__keranjang {
+        padding-top: 8px;
+    }
+}
+
+/* Kotak pendek (mis. 1246 × 674, 900 × 700): panel struk tetap muat. */
+@media (min-width: 768px) and (max-height: 739px) {
+    /* Petunjuk di panel struk hanya untuk pembaca layar. */
+    .hd-kasir__struk .hd-pesan {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+}
+
+/* Mulai 1100 px dan layar cukup tinggi: level dan XP tampil. */
+@media (min-width: 1100px) and (min-height: 900px) {
+    .hd-kasir__stat--level {
+        display: grid;
+    }
+
+    .hd-kasir__stat--kasir {
+        max-width: 12rem;
+    }
+}
+
+/* Gerak dikurangi: tanpa transisi XP (adegan sudah diam di HD2DScene). */
+@media (prefers-reduced-motion: reduce) {
+    .hd-kasir__xp-isi {
+        transition: none;
+    }
+}

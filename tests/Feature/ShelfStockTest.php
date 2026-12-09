@@ -6,7 +6,6 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
-use Inertia\Testing\AssertableInertia as Assert;
 
 function produkRak(string $nama, int $stok, int $min = 10, ?Category $kategori = null, bool $aktif = true): Product
 {
@@ -85,9 +84,10 @@ test('Beranda mengirim isi rak untuk semua peran', function (string $role) {
     $this->seed(RoleSeeder::class);
     produkRak('Beras', 6, 10);
 
+    // Sejak Tahap 11C isi rak Beranda dibaca dari GET /api/v1/beranda.
     $this->actingAs(User::factory()->create()->assignRole($role))
-        ->get(route('dashboard'))
-        ->assertInertia(fn (Assert $page) => $page
-            ->where('shelves.rak', ['sedikit'])
-            ->where('shelves.vending', []));
+        ->getJson(route('api.dashboard.index'))
+        ->assertOk()
+        ->assertJsonPath('data.shelves.rak', ['sedikit'])
+        ->assertJsonPath('data.shelves.vending', []);
 })->with(['admin', 'kasir', 'bendahara']);

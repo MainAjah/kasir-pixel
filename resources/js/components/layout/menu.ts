@@ -1,7 +1,8 @@
 /**
- * Susunan menu samping (Tahap 5E-1, disetujui pemilik): Beranda; Kasir;
- * Inventaris; Laporan; Anggota; Admin. Tiap peran hanya melihat yang boleh
- * dibukanya; penjaga sebenarnya tetap middleware di server.
+ * Susunan menu samping (Tahap 5E-1, disetujui pemilik): Beranda; Inventaris;
+ * Laporan; Anggota; Admin. Grup Kasir dihapus 7 Des 2026: layar jual ada di
+ * Beranda, dan Riwayat dibuka dari kotak kasir. Tiap peran hanya melihat yang
+ * boleh dibukanya; penjaga sebenarnya tetap middleware di server.
  */
 import AccessController from '@/actions/App/Http/Controllers/Admin/AccessController';
 import UserController from '@/actions/App/Http/Controllers/Admin/UserController';
@@ -11,20 +12,39 @@ import StockAdjustmentController from '@/actions/App/Http/Controllers/Inventory/
 import StockReceiptController from '@/actions/App/Http/Controllers/Inventory/StockReceiptController';
 import SupplierController from '@/actions/App/Http/Controllers/Inventory/SupplierController';
 import MemberController from '@/actions/App/Http/Controllers/Members/MemberController';
-import PosController from '@/actions/App/Http/Controllers/Pos/PosController';
-import SaleController from '@/actions/App/Http/Controllers/Pos/SaleController';
 import InventoryReportController from '@/actions/App/Http/Controllers/Reports/InventoryReportController';
 import SalesReportController from '@/actions/App/Http/Controllers/Reports/SalesReportController';
-import type { PixelIconName } from '@/components/beranda/pixel-icons';
 import { dashboard } from '@/routes';
-import { lab as dioramaLab } from '@/routes/diorama';
 // Ikon gambar pemilik (latar dibuang, kisi paling besar 36 piksel), dipakai menu samping.
 import berandaImage from '../../../images/menu/beranda.png';
 import inventarisImage from '../../../images/menu/inventaris.png';
-import kasirImage from '../../../images/menu/kasir.png';
 import laporanImage from '../../../images/menu/laporan.png';
 
 export type Role = 'admin' | 'kasir' | 'bendahara';
+
+/**
+ * Nama ikon grup menu. Dipindah dari `beranda/pixel-icons.ts` di Tahap B6b
+ * saat ikon pixel menu kopi lama dihapus; menu HD-2D memakai gambar pemilik
+ * (`image`) atau ikon lucide untuk Anggota dan Hak akses.
+ */
+export type MenuIconName =
+    | 'produk'
+    | 'stok'
+    | 'laporan'
+    | 'pengguna'
+    | 'kasir'
+    | 'anggota'
+    | 'keluar'
+    | 'hak-akses'
+    | 'beranda'
+    | 'toko';
+
+/** Nama peran di layar (dipindah dari admin/pixel-table.tsx di Tahap B6). */
+export const ROLE_LABELS: Record<string, string> = {
+    admin: 'Admin',
+    kasir: 'Kasir',
+    bendahara: 'Bendahara',
+};
 
 export type MenuLink = {
     title: string;
@@ -36,8 +56,8 @@ export type MenuLink = {
 
 export type MenuGroup = {
     title: string;
-    icon: PixelIconName;
-    /** Ikon gambar dari pemilik; bila ada, dipakai menggantikan ikon pixel. */
+    icon: MenuIconName;
+    /** Ikon gambar dari pemilik; bila ada, dipakai menggantikan ikon bawaan. */
     image?: string;
     /** Grup satu tautan (Beranda, Anggota) memakai `href`; grup lain punya `items`. */
     href?: string;
@@ -57,28 +77,8 @@ export const MENU: MenuGroup[] = [
         icon: 'beranda',
         image: berandaImage,
         href: dashboard.url(),
-        subtitle: 'Diorama toko',
+        subtitle: 'Suasana toko hari ini',
         roles: ALL,
-    },
-    {
-        title: 'Kasir',
-        icon: 'kasir',
-        image: kasirImage,
-        roles: ['admin', 'kasir'],
-        items: [
-            {
-                title: 'Transaksi',
-                subtitle: 'Transaksi penjualan',
-                href: PosController.index.url(),
-                roles: ['admin', 'kasir'],
-            },
-            {
-                title: 'Riwayat transaksi',
-                subtitle: 'Penjualan selesai dan dibatalkan',
-                href: SaleController.index.url(),
-                roles: ['admin', 'kasir'],
-            },
-        ],
     },
     {
         title: 'Inventaris',
@@ -162,12 +162,6 @@ export const MENU: MenuGroup[] = [
                 title: 'Hak akses',
                 subtitle: 'Halaman yang bisa dibuka tiap peran',
                 href: AccessController.index.url(),
-                roles: ADMIN,
-            },
-            {
-                title: 'Diorama lab',
-                subtitle: 'Pratinjau diorama',
-                href: dioramaLab.url(),
                 roles: ADMIN,
             },
         ],

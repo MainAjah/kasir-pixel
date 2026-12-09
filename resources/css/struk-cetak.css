@@ -1,0 +1,50 @@
+/*
+ * Lembar gaya cetak struk (Tahap B5). Terpisah dari gaya layar: dimuat
+ * mentah (?raw) lalu dipasang sebagai <style media="print"> hanya selama
+ * struk terpasang (halaman struk, layar kasir setelah bayar), jadi cetak
+ * halaman lain tidak terpengaruh.
+ *
+ * Isinya aturan kertas struk sejak Tahap 5E-1 (kertas termal 80 mm, hanya
+ * #struk yang tercetak), ditambah: hitam di atas putih tanpa gambar latar,
+ * bayangan, atau gerak, dan gulungan perkamen (.struk-layar) tidak ikut
+ * tercetak maupun memakan tinggi halaman.
+ */
+
+@page {
+    size: 80mm auto;
+    margin: 4mm;
+}
+
+body * {
+    visibility: hidden !important;
+}
+
+.struk-layar {
+    display: none !important;
+}
+
+#struk,
+#struk * {
+    visibility: visible !important;
+}
+
+#struk {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    max-width: none;
+    box-shadow: none;
+    border: 0;
+    padding: 0;
+    color: #000 !important;
+    background: #fff !important;
+}
+
+#struk * {
+    color: #000 !important;
+    background: none !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    animation: none !important;
+    transition: none !important;
+}

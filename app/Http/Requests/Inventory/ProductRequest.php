@@ -55,4 +55,40 @@ class ProductRequest extends FormRequest
             'image' => 'gambar',
         ];
     }
+
+    /**
+     * Data tervalidasi untuk SaveProduct (tanpa gambar, yang diurus SetProductImage).
+     *
+     * Nilainya sama dengan validated(); hanya dibaca ulang dengan tipe yang jelas
+     * (Tahap B7b, phpstan).
+     *
+     * @return array{
+     *     sku: string, name: string, category_id: int|null, min_stock: int, is_active: bool,
+     *     units: list<array{id: int|null, name: string, conversion: int, sell_price: int, barcode: string|null, is_base: bool}>
+     * }
+     */
+    public function productData(): array
+    {
+        $units = [];
+
+        foreach (array_keys($this->array('units')) as $i) {
+            $units[] = [
+                'id' => $this->filled("units.$i.id") ? $this->integer("units.$i.id") : null,
+                'name' => $this->string("units.$i.name")->toString(),
+                'conversion' => $this->integer("units.$i.conversion"),
+                'sell_price' => $this->integer("units.$i.sell_price"),
+                'barcode' => $this->filled("units.$i.barcode") ? $this->string("units.$i.barcode")->toString() : null,
+                'is_base' => $this->boolean("units.$i.is_base"),
+            ];
+        }
+
+        return [
+            'sku' => $this->string('sku')->toString(),
+            'name' => $this->string('name')->toString(),
+            'category_id' => $this->filled('category_id') ? $this->integer('category_id') : null,
+            'min_stock' => $this->integer('min_stock'),
+            'is_active' => $this->boolean('is_active'),
+            'units' => $units,
+        ];
+    }
 }

@@ -129,12 +129,10 @@ test('filter kasir hanya menghitung penjualan kasir itu', function () {
         ->and($report['cashiers'][0]['user_id'])->toBe($kasir2->id);
 });
 
-test('batas hari mengikuti zona tampilan: 00.30 WIB masuk tanggal baru', function () {
-    config(['app.display_timezone' => 'Asia/Jakarta']);
-
-    $this->travelTo(Carbon::parse('2026-11-22 23:50', 'Asia/Jakarta'));
+test('batas hari mengikuti zona toko: 00.30 WITA masuk tanggal baru', function () {
+    $this->travelTo(Carbon::parse('2026-11-22 23:50', 'Asia/Makassar'));
     jualLaporan($this->kasir, [[$this->mie, 1]]);
-    $this->travelTo(Carbon::parse('2026-11-23 00:30', 'Asia/Jakarta'));
+    $this->travelTo(Carbon::parse('2026-11-23 00:30', 'Asia/Makassar'));
     jualLaporan($this->kasir, [[$this->teh, 1]]);
 
     $report = laporan(ReportPeriod::make('rentang', '2026-11-23', '2026-11-23'));
@@ -157,8 +155,8 @@ test('kartu Hari Ini di Beranda sama dengan laporan "hari ini"', function () {
         ->and($today['sales_count'])->toBe($summary['count'])
         ->and($today['low_stock'])->toBe(app(InventoryReport::class)->lowStockCount());
 
-    // Lewat HTTP pun sama: properti Beranda = isi REST API laporan (Tahap 11A).
-    $beranda = $this->actingAs($this->admin)->get(route('dashboard'))->viewData('page')['props']['today'];
+    // Lewat HTTP pun sama: data Beranda (REST API sejak 11C) = isi REST API laporan (Tahap 11A).
+    $beranda = $this->actingAs($this->admin)->getJson(route('api.dashboard.index'))->json('data.today');
     $halaman = $this->actingAs($this->admin)->getJson(route('api.reports.sales'))->json('data.report.summary');
 
     expect($beranda['sales_total'])->toBe($halaman['total'])

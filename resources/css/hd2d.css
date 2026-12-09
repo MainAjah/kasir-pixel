@@ -249,9 +249,12 @@
         );
     }
 
+    /* Tahap B6: teks #8a8273 (4,03:1) dinaikkan ke #a39a86 (±5,5:1) agar
+       tombol nonaktif tetap terbaca; tetap beda dari tombol aktif lewat
+       latar abu, garis redup, dan kursor. */
     .hd-tombol:disabled {
         cursor: not-allowed;
-        color: #8a8273;
+        color: #a39a86;
         background: #24242f;
         border-color: #4a4636;
         box-shadow: none;
@@ -504,9 +507,19 @@
         animation: hd-kedip 1s steps(2, jump-none) infinite;
     }
 
+    /*
+     * Baris nonaktif (mis. stok habis), Tahap B7b: teks dan angka tetap penuh
+     * (≥ 4,5:1). Yang diredupkan hanya ikon dan latar baris, dan statusnya
+     * ditulis di lencana "Habis" (.hd-baris__stok--habis).
+     */
     .hd-baris[aria-disabled='true'] {
         cursor: not-allowed;
-        opacity: 0.45;
+        background: rgb(4 5 12 / 0.35);
+    }
+
+    .hd-baris[aria-disabled='true'] .hd-baris__ikon {
+        opacity: 0.4;
+        filter: grayscale(0.7);
     }
 
     .hd-baris__ikon {
@@ -541,6 +554,15 @@
         white-space: nowrap;
     }
 
+    /* Keterangan kecil di bawah nama (Tahap B4: satuan dan SKU di kasir). */
+    .hd-baris__detail {
+        overflow: hidden;
+        font-size: 0.8125rem;
+        color: var(--hd-krem-redup);
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
     .hd-baris__kanan {
         text-align: right;
     }
@@ -556,8 +578,20 @@
         color: var(--hd-krem-redup);
     }
 
+    /* Lencana stok habis: latar pekat, jadi kontras tidak bergantung pada baris. */
     .hd-baris__stok--habis {
+        display: inline-flex;
+        align-items: center;
+        /* 24 px seperti .hd-lencana: kotak teks Spectral (±1,5 em) tidak
+           menyentuh garis tepi. */
+        height: 24px;
+        margin-top: 2px;
+        padding: 0 7px;
+        font-weight: 600;
+        line-height: 1;
         color: var(--hd-merah);
+        background: color-mix(in srgb, var(--hd-merah) 12%, #0a0b18);
+        border: 1px solid color-mix(in srgb, var(--hd-merah) 55%, transparent);
     }
 
     /* ---- Modal --------------------------------------------------------- */
@@ -577,7 +611,9 @@
         z-index: 51;
         width: min(520px, calc(100vw - 32px));
         max-height: calc(100vh - 48px);
-        overflow: auto;
+        /* Berlian sudut yang diputar menjorok ±1 px: jangan jadi gulir mendatar. */
+        overflow-x: clip;
+        overflow-y: auto;
         transform: translate(-50%, -50%);
         animation: hd-modal-masuk var(--hd-sedang) var(--hd-pegas);
     }

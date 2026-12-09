@@ -8,6 +8,7 @@ use App\Enums\SavingsType;
 use App\Exceptions\SavingsException;
 use App\Models\Member;
 use App\Models\SavingsEntry;
+use App\Support\StoreTime;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
@@ -43,7 +44,10 @@ class PostSaving
 
             $periodDate = $this->validateDeposit($locked, $type, $amount, $period);
 
-            return $this->insert($locked, $type, SavingsEntryType::Deposit, $amount, $userId, $periodDate, null, $note);
+            $entry = $this->insert($locked, $type, SavingsEntryType::Deposit, $amount, $userId, $periodDate, null, $note);
+            $this->logEntry('savings.deposited', $locked, $entry, $userId);
+
+            return $entry;
         });
     }
 
@@ -63,7 +67,10 @@ class PostSaving
                 throw SavingsException::invalid("{$type->label()} tidak bisa ditarik selama anggota masih aktif; hanya lewat proses keluar anggota.");
             }
 
-            return $this->insert($locked, $type, SavingsEntryType::Withdrawal, -$amount, $userId, null, null, $note);
+            $entry = $this->insert($locked, $type, SavingsEntryType::Withdrawal, -$amount, $userId, null, null, $note);
+            $this->logEntry('savings.withdrawn', $locked, $entry, $userId);
+
+            return $entry;
         });
     }
 
@@ -77,7 +84,10 @@ class PostSaving
             $locked = $this->lockActiveMember($member);
             $this->requirePositive($amount);
 
-            return $this->insert($locked, $type, SavingsEntryType::Withdrawal, -$amount, $userId, null, null, 'Keluar anggota');
+            $entry = $this->insert($locked, $type, SavingsEntryType::Withdrawal, -$amount, $userId, null, null, 'Keluar anggota');
+            $this->logEntry('savings.withdrawn', $locked, $entry, $userId);
+
+            return $entry;
         });
     }
 
@@ -127,6 +137,21 @@ class PostSaving
         });
     }
 
+    /**
+     * Log setor atau tarik (Tahap 11D): anggota, jenis, jumlah, dan nomor SP. Ditulis di dalam
+     * transaksi yang sama dengan baris ledger, jadi keduanya tersimpan atau batal bersama.
+     */
+    private function logEntry(string $action, Member $member, SavingsEntry $entry, int $userId): void
+    {
+        $this->logActivity->handle($action, $member, [
+            'member_number' => $member->member_number,
+            'number' => $entry->number,
+            'type' => $entry->savings_type->value,
+            'amount' => abs($entry->amount),
+            'balance_after' => $entry->balance_after,
+        ], $userId);
+    }
+
     private function lockActiveMember(Member $member): Member
     {
         $locked = Member::whereKey($member->id)->lockForUpdate()->firstOrFail();
@@ -155,7 +180,7 @@ class PostSaving
         };
     }
 
-    private function validatePokok(Member $member, int $amount): ?string
+    private function validatePokok(Member $member, int $amount): null
     {
         $rate = (int) config('koperasi.savings.pokok');
 
@@ -188,7 +213,7 @@ class PostSaving
             throw SavingsException::invalid('Bulan simpanan wajib harus diisi.');
         }
 
-        $tz = config('app.display_timezone');
+        $tz = StoreTime::tz();
         $month = Carbon::parse($period instanceof CarbonInterface ? $period->toDateString() : $period, $tz)->startOfMonth();
 
         if ($month->format('Y-m') < $member->joined_at->format('Y-m')) {
@@ -216,7 +241,7 @@ class PostSaving
         return $dateString;
     }
 
-    private function validateSukarela(int $amount): ?string
+    private function validateSukarela(int $amount): null
     {
         $min = (int) config('koperasi.savings.sukarela_min');
 
@@ -270,10 +295,10 @@ class PostSaving
         ]);
     }
 
-    /** Nomor SP-yyyymmdd-nnnn: urut per hari (tanggal WIB), dihitung di dalam transaksi. */
+    /** Nomor SP-yyyymmdd-nnnn: urut per hari (tanggal toko WITA, StoreTime), dihitung di dalam transaksi. */
     private function nextNumber(): string
     {
-        $prefix = 'SP-'.now()->timezone(config('app.display_timezone'))->format('Ymd').'-';
+        $prefix = 'SP-'.StoreTime::dateCode().'-';
 
         $last = SavingsEntry::where('number', 'like', $prefix.'%')
             ->orderByDesc('number')

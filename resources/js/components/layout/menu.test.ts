@@ -5,10 +5,9 @@ const titles = (roles: string[]) =>
     menuFor(roles).map((g) => [g.title, (g.items ?? []).map((i) => i.title)]);
 
 describe('menu samping (5E-1)', () => {
-    it('admin melihat semua grup', () => {
+    it('admin melihat semua grup (grup Kasir dihapus: kasir di Beranda)', () => {
         expect(titles(['admin']).map(([t]) => t)).toEqual([
             'Beranda',
-            'Kasir',
             'Inventaris',
             'Laporan',
             'Anggota',
@@ -16,25 +15,15 @@ describe('menu samping (5E-1)', () => {
         ]);
     });
 
-    it('grup Kasir tanpa Tambah Produk; form tambah dibuka lewat Produk', () => {
-        const kasirItems = (roles: string[]) =>
-            menuFor(roles)
-                .find((g) => g.title === 'Kasir')
-                ?.items?.map((i) => i.title);
-
-        expect(kasirItems(['admin'])).toEqual([
-            'Transaksi',
-            'Riwayat transaksi',
-        ]);
+    it('form tambah produk dibuka lewat Produk', () => {
         expect(
             activeLink(menuFor(['admin']), '/produk/baru')?.link?.title,
         ).toBe('Produk');
     });
 
-    it('kasir hanya Beranda, Kasir, dan Produk di Inventaris', () => {
+    it('kasir hanya Beranda dan Produk di Inventaris', () => {
         expect(titles(['kasir'])).toEqual([
             ['Beranda', []],
-            ['Kasir', ['Transaksi', 'Riwayat transaksi']],
             ['Inventaris', ['Produk']],
         ]);
     });
@@ -46,13 +35,12 @@ describe('menu samping (5E-1)', () => {
         ]);
     });
 
-    it('Beranda, Kasir, Inventaris, dan Laporan memakai ikon gambar pemilik', () => {
+    it('Beranda, Inventaris, dan Laporan memakai ikon gambar pemilik', () => {
         const images = Object.fromEntries(
             menuFor(['admin']).map((g) => [g.title, g.image ?? null]),
         );
 
         expect(images.Beranda).toMatch(/beranda\.png/);
-        expect(images.Kasir).toMatch(/kasir\.png/);
         expect(images.Inventaris).toMatch(/inventaris\.png/);
         expect(images.Laporan).toMatch(/laporan\.png/);
         expect(images.Anggota).toBeNull();
@@ -63,10 +51,8 @@ describe('menu samping (5E-1)', () => {
         const menu = menuFor(['admin']);
 
         expect(activeLink(menu, '/produk/3/ubah')?.link?.title).toBe('Produk');
-        expect(activeLink(menu, '/kasir/penjualan')?.link?.title).toBe(
-            'Riwayat transaksi',
-        );
-        expect(activeLink(menu, '/kasir')?.link?.title).toBe('Transaksi');
+        // Riwayat dan struk kasir tidak punya grup menu lagi.
+        expect(activeLink(menu, '/kasir/penjualan')).toBeNull();
         expect(activeLink(menu, '/anggota/5')?.group.title).toBe('Anggota');
         expect(activeLink(menu, '/settings/profile')).toBeNull();
 

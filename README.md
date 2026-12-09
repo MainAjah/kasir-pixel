@@ -1,14 +1,21 @@
 # Kasir Koperasi
 
-Aplikasi web untuk toko koperasi kecil. Kasir, inventaris, dan simpanan anggota ada dalam satu tempat, dengan satu ciri khas: **diorama toko bergaya pixel** di Beranda yang bergerak mengikuti penjualan sungguhan.
+Aplikasi web untuk toko koperasi kecil. Kasir, inventaris, dan simpanan anggota ada dalam satu tempat, dengan satu ciri khas: tampilan **HD-2D**, yaitu toko desa fantasi berisi sprite pixel di ruang 3D, dengan penjaga toko yang menyapa kasir di Beranda.
 
 Proyek ini dibuat untuk tugas kuliah dengan Laravel. Ini bukan sistem produksi untuk koperasi sungguhan.
 
 - **Backend:** Laravel 13, Fortify (login), Sanctum (token REST API), spatie/laravel-permission (peran), Pest (tes).
-- **Frontend:** Inertia + React 19 + TypeScript, Tailwind CSS 4. Diorama digambar dengan Canvas 2D.
+- **Frontend:** Inertia + React 19 + TypeScript, Tailwind CSS 4. Adegan HD-2D digambar dengan three.js dan post-processing (bloom, tilt-shift, grading).
 - **Database:** MySQL/MariaDB (XAMPP).
 
-Penjelasan desain dan batasannya ada di [docs/desain.md](docs/desain.md). Naskah demo ada di [docs/presentasi.md](docs/presentasi.md). Dokumentasi REST API ada di [docs/api.md](docs/api.md).
+Dokumen lain:
+
+- [docs/hd2d-ringkasan.md](docs/hd2d-ringkasan.md): konsep tampilan HD-2D, teknologi, keputusan desain, hasil ukur, dan batasan.
+- [docs/demo.md](docs/demo.md): naskah demo 5–7 menit. Naskah lama beserta tanya jawab ada di [docs/presentasi.md](docs/presentasi.md).
+- [docs/desain.md](docs/desain.md): desain data dan batasannya.
+- [docs/api.md](docs/api.md): dokumentasi REST API.
+- [docs/cetak-struk.md](docs/cetak-struk.md): ukuran kertas struk dan cara mengubahnya bila nanti ada printer thermal.
+- [CREDITS.md](CREDITS.md): asal semua gambar dan huruf.
 
 ---
 
@@ -17,7 +24,7 @@ Penjelasan desain dan batasannya ada di [docs/desain.md](docs/desain.md). Naskah
 | Peran | Untuk siapa | Yang bisa dibuka |
 | --- | --- | --- |
 | **Admin** (pengelola koperasi) | Pengurus yang mengelola seluruh operasional | Semua fitur |
-| **Kasir** | Petugas yang melayani penjualan | Beranda, pos Kasir, transaksi, riwayat penjualannya sendiri, daftar produk dan stok (hanya lihat) |
+| **Kasir** | Petugas yang melayani penjualan | Beranda dengan kotak kasir, riwayat penjualannya sendiri, daftar produk dan stok (hanya lihat) |
 | **Bendahara** | Pengurus keuangan | Beranda, anggota dan simpanan |
 
 Hak akses dijaga **di server**, lewat middleware peran di tiap rute dan Gate untuk pos di Beranda. Tombol yang tidak boleh dipakai juga disembunyikan atau diredupkan, tetapi membuka alamatnya langsung tetap ditolak (403). Daftar lengkapnya bisa dilihat admin di halaman **Hak akses**.
@@ -25,20 +32,17 @@ Hak akses dijaga **di server**, lewat middleware peran di tiap rute dan Gate unt
 ## Fitur per peran
 
 **Semua peran**
-- **Beranda:**
-  - diorama toko isometrik yang memenuhi layar;
-  - pelanggan pixel berbelanja saat ada penjualan sungguhan;
-  - rak terisi sesuai stok nyata, dan suasana siang/senja/malam mengikuti jam;
-  - kartu "Hari Ini" berisi penjualan, transaksi, dan stok menipis.
-- **Pos di diorama:** Kasir dan Inventaris. Pos yang tidak sesuai peran ditolak dengan pesan singkat.
+- **Beranda:** adegan toko HD-2D memenuhi layar, dengan cahaya, genangan, dan tetesan hujan. Mutunya turun otomatis di perangkat lemah, dan adegan diganti gambar statis bila WebGL2 tidak ada atau pengguna memilih gerak dikurangi.
+- **Halaman galat** (403, 404, 419, 429) bertema sama, dengan tombol kembali ke Beranda atau ke halaman masuk.
 
 **Kasir (juga bisa dipakai admin)**
+- **Kotak kasir di Beranda:** di kanan layar, dengan dialog penjaga toko di kiri bawah. `/kasir` mengarah ke Beranda.
 - **Shift:** buka shift dengan kas awal, tutup shift dengan hitungan kas akhir dan selisih.
 - **Transaksi:**
-  - cari barang atau pindai barcode, tab kategori, grid produk dengan lencana stok;
+  - cari barang atau pindai barcode, tab kategori, daftar barang dengan sisa stok;
   - keranjang dengan tombol + dan −;
-  - bayar tunai dengan kembalian;
-  - layar "Transaksi Berhasil" dan cetak struk 80 mm.
+  - bayar tunai dengan kembalian dan tombol nominal cepat;
+  - panel "Transaksi berhasil" dan cetak struk lewat dialog cetak browser (belum ada printer thermal, lihat [docs/cetak-struk.md](docs/cetak-struk.md)).
 - **Riwayat transaksi:** tab Semua, Hari Ini, 7 Hari, Bulanan, dengan lencana Selesai/Batal. Kasir hanya melihat penjualannya sendiri.
 - **Produk:** daftar produk dan stok, hanya lihat.
 
@@ -55,7 +59,9 @@ Hak akses dijaga **di server**, lewat middleware peran di tiap rute dan Gate unt
 - **Batalkan penjualan:** hanya selama shift masih terbuka, dan alasan wajib diisi.
 - **Laporan:** penjualan dan inventaris dengan filter periode, plus **ekspor CSV**.
 - **Pengguna dan Hak akses:** tambah/ubah pengguna, nonaktifkan (bukan hapus), dan ganti peran.
-- **Diorama lab:** halaman pratinjau dengan tombol **"Simulasi pesanan"** untuk demo.
+- **Lab (khusus admin, tidak membaca atau menulis data):**
+  - `/hd2d-lab`: pratinjau token warna dan komponen HD-2D;
+  - `/hd2d-scene-lab`: adegan penuh dengan panel kendali. Pilihan alamat antara lain `?tingkat=0…4` (paksa tingkat mutu), `?mutu=tinggi|ringan|otomatis`, `?cadangan=1` (latar statis), dan `?bersih=1` (tanpa panel).
 
 **Bendahara (juga admin)**
 - **Anggota:** nomor anggota unik.
@@ -105,8 +111,14 @@ npm -v
 
    Lalu ubah bagian database di `.env`. Nilai bawaan `.env.example` masih `_scaffold`.
 
+   **Wajib di setiap lingkungan (lokal, demo, server):** `.env` harus berisi `APP_LOCALE=id`. Tanpa baris ini pesan galat validasi tampil dalam bahasa Inggris, karena bawaan Laravel `en`. `.env.example` sudah berisi `APP_LOCALE=id`, tetapi `.env` lama yang disalin sebelum Tahap 11E perlu diubah sendiri. Tes tidak terpengaruh, karena `phpunit.xml` memaksakan `id`.
+
+   **Zona waktu:** timezone aplikasi untuk tanggal bisnis adalah **`Asia/Makassar` (WITA, UTC+8)**, lewat `APP_DISPLAY_TIMEZONE` (bawaannya sudah `Asia/Makassar`). Database tetap menyimpan UTC (`config/app.php` `timezone`), jadi itu jangan diubah. Tanggal di nomor nota dan simpanan, batas hari laporan, jam header, dan waktu di REST API (ISO 8601, `+08:00`) semuanya WITA. Rinciannya ada di [docs/api.md](docs/api.md#zona-waktu-tahap-z).
+
    ```dotenv
    APP_NAME="Kasir Koperasi"
+   APP_DISPLAY_TIMEZONE=Asia/Makassar
+   APP_LOCALE=id
    DB_CONNECTION=mysql
    DB_HOST=127.0.0.1
    DB_PORT=3306
@@ -140,7 +152,7 @@ npm -v
 
 ## Akun demo
 
-Semua akun memakai kata sandi **`password`**.
+Kata sandi akun demo: **lihat seeder** (`database/seeders/DatabaseSeeder.php`).
 
 | Peran | Email |
 | --- | --- |
@@ -164,13 +176,27 @@ php artisan serve
 npm run dev
 ```
 
-Lalu buka **http://localhost:8000/login**. Setelah masuk, aplikasi membuka Beranda (`/dashboard`).
+Lalu buka **http://localhost:8000**. Alamat `/` mengalihkan ke halaman masuk, atau ke Beranda (`/dashboard`) bila sudah masuk.
 
-Tanpa server Vite, halaman tampil kosong. Sebagai gantinya, bisa juga `npm run build` sekali, lalu cukup `php artisan serve`.
+Tanpa server Vite, halaman tampil kosong. Sebagai gantinya, bisa juga `npm run build` sekali, lalu cukup `php artisan serve`. Jalankan `npm run build` lagi setiap kali kode frontend berubah.
+
+**Bila port 8000 sudah terpakai**, pakai port lain dan daftarkan port itu untuk cookie sesi Sanctum. Tanpa itu, halaman bisa terbuka tetapi panggilan API gagal 401:
+
+```bash
+php artisan serve --port=8001
+```
+
+```dotenv
+SANCTUM_STATEFUL_DOMAINS=localhost:8001,127.0.0.1:8001
+```
+
+Ganti juga `8000` di contoh alamat README ini dengan port yang dipakai.
 
 ## REST API
 
-Alamat dasar `http://localhost:8000/api/v1`, format JSON. Layar kasir sendiri membayar lewat API ini.
+Alamat dasar `http://localhost:8000/api/v1`, format JSON.
+
+Sejak Tahap 11 semua data aplikasi dibaca dan ditulis lewat API ini. Halaman Inertia hanya kerangka yang memanggil API dengan cookie sesi (Sanctum stateful). Rute tulis web yang tersisa hanya login (Fortify) dan Pengaturan (profil, kata sandi). Pesan galat validasi berbahasa Indonesia (`lang/id/validation.php`, `APP_LOCALE=id`).
 
 | Metode | Jalur | Gunanya |
 | --- | --- | --- |
@@ -180,13 +206,18 @@ Alamat dasar `http://localhost:8000/api/v1`, format JSON. Layar kasir sendiri me
 | `POST` | `/penjualan` | Checkout **all-or-nothing**: satu barang gagal berarti seluruh keranjang di-rollback (409) |
 | `GET` | `/penjualan/{id}` | Detail nota |
 | `GET` | `/produk/{id}/mutasi` | Mutasi stok (kartu stok), khusus admin |
+| | `/inventaris/…`, `/kategori`, `/supplier`, `/penerimaan`, `/koreksi-stok` | Inventaris (admin; daftar barang juga kasir) |
+| | `/kasir/…`, `/penjualan`, `/beranda/…` | Shift, riwayat, pembatalan, dan data Beranda |
+| | `/anggota/…`, `/simpanan/…` | Anggota dan simpanan (admin, bendahara) |
+| | `/laporan/…` | Laporan penjualan dan inventaris, JSON atau CSV (admin) |
+| | `/pengguna/…`, `/hak-akses/…` | Kelola pengguna, peran, aktif/nonaktif (admin) |
 
 Contoh singkat dengan curl:
 
 ```bash
 curl -s -X POST http://localhost:8000/api/v1/token \
   -H "Accept: application/json" -H "Content-Type: application/json" \
-  -d '{"email":"kasir@kasir.test","password":"password","device_name":"curl"}'
+  -d '{"email":"kasir@kasir.test","password":"<kata-sandi>","device_name":"curl"}'
 
 curl -s http://localhost:8000/api/v1/produk \
   -H "Accept: application/json" -H "Authorization: Bearer <token>"
@@ -209,9 +240,9 @@ npx vp lint
 ./vendor/bin/pint --test
 ```
 
-- Saat ini ada **423 tes Pest** dan **227 tes Vitest**, dan semuanya lulus.
+- Saat ini (8 Desember 2026) ada **632 tes Pest** dan **248 tes Vitest**, dan semuanya lulus.
 - Tes Pest mencakup aturan stok, kasir, pembatalan, simpanan, laporan, hak akses per peran (403), kecocokan angka Beranda dengan laporan, dan REST API. Untuk REST API, skenario soal "5 barang, barang ke-4 habis, semuanya di-rollback" dites persis di `tests/Feature/Api/ApiCheckoutTest.php`.
-- Catatan: menjalankan Vitest menghapus berkas font milik server Vite. Bila font pixel hilang di browser, hentikan lalu jalankan ulang `npm run dev`.
+- Catatan: menjalankan Vitest menghapus berkas huruf milik server Vite. Bila huruf judul hilang di browser, hentikan lalu jalankan ulang `npm run dev`.
 
 ## Struktur folder singkat
 
@@ -229,14 +260,16 @@ database/
   migrations/     skema tabel
   seeders/        akun demo dan data contoh (beserta gambar produk)
 resources/
-  css/app.css     token warna palet pixel dan utilitas bingkai
+  css/hd2d*.css   tema HD-2D (token warna, panel, halaman, kasir, struk, login)
   js/
-    pages/        halaman Inertia (kasir, inventaris, laporan, pengguna, anggota, ...)
-    components/   komponen bersama (pixel, kasir, inventaris, beranda, layout)
-    diorama/      mesin diorama: engine (loop, jalur, feed), actors, scenes, sprites, render
+    pages/        halaman Inertia (dashboard, kasir, inventaris, laporan, pengguna, anggota, galat, ...)
+    components/   komponen bersama (hd2d/ untuk tema HD-2D, layout, ui)
+    hd2d/scene/   adegan three.js: bangunan, sprite, cuaca, air, post-processing, penjaga mutu
+    diorama/      sisa mesin lama yang masih dipakai: sprite pemilik (zombie dan lainnya), loop, pengukur beban
+public/assets/hd2d/  gambar HD-2D (latar, tekstur, properti, ikon, karakter)
 routes/           web.php, pos.php, inventory.php, members.php, admin.php, api.php (REST API)
 tests/Feature/    tes Pest (Api/ untuk REST API)
-docs/             skema, rancangan diorama, desain, dokumentasi API, bahan presentasi
+docs/             skema, desain, dokumentasi API, ringkasan HD-2D, naskah demo, bahan presentasi
 ```
 
 ## Desain dan batasan (ringkas)
@@ -250,6 +283,6 @@ docs/             skema, rancangan diorama, desain, dokumentasi API, bahan prese
 
 ## Tentang aset gambar
 
-- **Sprite diorama** (lantai, rak, meja, pelanggan, dan lainnya) digambar dari kode dengan palet 24 warna.
-- **Karakter penjaga** (zombie di pos Kasir, gurita di pos Inventaris), **ikon menu**, dan **gambar barang contoh** diolah dari gambar yang dipilih pemilik proyek, dan sebagian tampak berasal dari karya atau merek pihak lain.
-- Aset itu dipakai **hanya untuk keperluan tugas dan demo**, tidak untuk dipublikasikan atau dikomersialkan.
+- **Gambar HD-2D** (latar, tekstur, properti, ikon barang) dibuat untuk proyek ini dengan Higgsfield (GPT Image 2.6), lalu diolah menjadi pixel art dengan skrip.
+- **Karakter penjaga** (zombie), **ikon menu**, dan **gambar barang contoh** diolah dari gambar yang dipilih pemilik proyek, dan sebagian tampak berasal dari karya atau merek pihak lain.
+- Aset itu dipakai **hanya untuk keperluan tugas dan demo**, tidak untuk dipublikasikan atau dikomersialkan. Daftar lengkapnya ada di [CREDITS.md](CREDITS.md).

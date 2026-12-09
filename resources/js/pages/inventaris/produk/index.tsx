@@ -1,24 +1,25 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
+import ApiProductController from '@/actions/App/Http/Controllers/Api/Inventory/ProductController';
 import ProductController from '@/actions/App/Http/Controllers/Inventory/ProductController';
 import StockCardController from '@/actions/App/Http/Controllers/Inventory/StockCardController';
-import PixelTable, { Badge } from '@/components/admin/pixel-table';
-import InventoryHeader from '@/components/inventory/inventory-header';
-import type { InventoryStats } from '@/components/inventory/inventory-header';
-import ProductThumb from '@/components/inventory/product-thumb';
-import Pagination from '@/components/pagination';
-import GuardCorner from '@/components/pixel/guard-corner';
+import HdButton from '@/components/hd2d/button';
+import { HdApiError, HdApiLoading } from '@/components/hd2d/halaman/api-status';
+import HdBadge, { STOCK_BADGE } from '@/components/hd2d/halaman/badge';
+import HdCheckbox from '@/components/hd2d/halaman/checkbox';
+import HdGuardCorner from '@/components/hd2d/halaman/guard-corner';
+import HdInventoryHeader from '@/components/hd2d/halaman/inventory-header';
+import HdPagination from '@/components/hd2d/halaman/pagination';
+import HdProductThumb from '@/components/hd2d/halaman/product-thumb';
+import HdTable, { HdTh, useTableSort } from '@/components/hd2d/halaman/table';
+import type { SortColumns } from '@/components/hd2d/halaman/table';
+import { PAGE_SORT_NOTE } from '@/components/hd2d/halaman/table-logic';
+import HdInput from '@/components/hd2d/input';
 import PixelGlyph, { GLYPHS } from '@/components/pixel/pixel-glyph';
-import {
-    FIELD,
-    ICON_BUTTON,
-    PRIMARY_BUTTON,
-    ROW,
-    SECONDARY_BUTTON,
-    TBODY,
-    THEAD,
-} from '@/components/pixel/styles';
 import { stockStatus } from '@/components/pos/catalog';
+import { useApi } from '@/hooks/use-api';
+import { hdPageLayout } from '@/layouts/hd2d/page-layout';
+import { pageQuery, toPageLinks } from '@/lib/api';
 import { formatNumber, formatRupiah } from '@/lib/format';
 import type { Paginated } from '@/types';
 
@@ -36,30 +37,50 @@ type Row = {
     is_low: boolean;
 };
 
-const STATUS = {
-    aman: { tone: 'hijau', label: 'Aman' },
-    menipis: { tone: 'kunyit', label: 'Menipis' },
-    habis: { tone: 'bata', label: 'Habis' },
-} as const;
+const STATUS_ORDER = { habis: 0, menipis: 1, aman: 2 } as const;
+
+/** Kolom yang bisa diurutkan (di browser, baris halaman ini saja). */
+const COLUMNS: SortColumns<Row> = {
+    barang: { label: 'Barang', value: (p) => p.name },
+    kategori: { label: 'Kategori', value: (p) => p.category },
+    stok: { label: 'Stok', value: (p) => p.stock },
+    status: {
+        label: 'Status',
+        value: (p) => STATUS_ORDER[stockStatus(p.stock, p.min_stock)],
+    },
+    minimum: { label: 'Minimum', value: (p) => p.min_stock },
+    harga: { label: 'Harga jual', value: (p) => p.base_price },
+};
 
 /**
- * Inventaris, tab Daftar Barang (Tahap 5E-2): kartu angka, tab, cari, tabel
- * dengan gambar barang dan lencana status, ikon aksi (admin), dan penjaga
- * Inventaris di kanan bawah. Kasir hanya membaca.
+ * Inventaris, tab Daftar Barang. Tahap B6: tampilan HD-2D (kerangka buram,
+ * kartu angka, tab bagian, tabel padat yang bisa diurutkan, penjaga
+ * Inventaris di pojok). Data dan perilaku tetap sejak Tahap 11B: daftar dari
+ * `GET /api/v1/inventaris/produk` dengan pencarian dan halaman dari query
+ * alamat halaman. Kasir hanya membaca; ikon aksi khusus admin.
  */
-export default function ProdukIndex({
-    stats,
-    products,
-    filters,
-}: {
-    stats: InventoryStats;
-    products: Paginated<Row>;
-    filters: { q: string; menipis: boolean };
-}) {
+export default function ProdukIndex() {
     // Kasir hanya membaca; mengelola produk khusus admin.
-    const isAdmin = usePage().props.auth.roles.includes('admin');
+    const page = usePage();
+    const isAdmin = page.props.auth.roles.includes('admin');
+    const query = pageQuery(page.url);
+    const filters = {
+        q: query.q ?? '',
+        menipis: query.menipis === '1' || query.menipis === 'true',
+    };
+    const {
+        data: products,
+        error,
+        loading,
+        reload,
+    } = useApi<Paginated<Row>>(ApiProductController.index.url(), {
+        q: filters.q,
+        menipis: filters.menipis ? 1 : null,
+        page: query.page,
+    });
     const [q, setQ] = useState(filters.q);
     const [low, setLow] = useState(filters.menipis);
+    const sort = useTableSort(products?.data ?? [], COLUMNS);
 
     function search(nextQ = q, nextLow = low) {
         router.get(
@@ -78,80 +99,91 @@ export default function ProdukIndex({
         <>
             <Head title="Produk" />
 
-            <div className="space-y-4 p-4">
-                <InventoryHeader stats={stats} active="barang" />
+            <HdInventoryHeader active="barang" />
 
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                    <form
-                        className="flex flex-wrap items-center gap-3"
-                        onSubmit={(e) => {
-                            e.preventDefault();
-                            search();
+            <div className="hd-alat">
+                <form
+                    className="hd-alat__kiri"
+                    onSubmit={(e) => {
+                        e.preventDefault();
+                        search();
+                    }}
+                >
+                    <HdInput
+                        label="Cari nama, SKU, atau barcode"
+                        hideLabel
+                        className="w-72 max-w-full"
+                        placeholder="Cari nama, SKU, atau barcode"
+                        leading={<PixelGlyph rows={GLYPHS.cari} />}
+                        value={q}
+                        onChange={(e) => setQ(e.target.value)}
+                    />
+                    <HdCheckbox
+                        label="Hanya stok menipis"
+                        className="h-[42px]"
+                        checked={low}
+                        onChange={(e) => {
+                            setLow(e.target.checked);
+                            search(q, e.target.checked);
                         }}
+                    />
+                    <HdButton variant="sekunder" submit>
+                        Cari
+                    </HdButton>
+                </form>
+
+                {isAdmin && (
+                    <Link
+                        href={ProductController.create()}
+                        className="hd-tombol hd-tombol--primer"
                     >
-                        <label className="relative">
-                            <span className="sr-only">
-                                Cari nama, SKU, atau barcode
-                            </span>
-                            <PixelGlyph
-                                rows={GLYPHS.cari}
-                                className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-px-tinta"
-                            />
-                            <input
-                                className={`${FIELD} w-64 pl-9`}
-                                placeholder="Cari nama, SKU, atau barcode"
-                                value={q}
-                                onChange={(e) => setQ(e.target.value)}
-                            />
-                        </label>
-                        <label className="flex items-center gap-2 text-sm text-px-tinta">
-                            <input
-                                type="checkbox"
-                                className="size-4 accent-px-kunyit"
-                                checked={low}
-                                onChange={(e) => {
-                                    setLow(e.target.checked);
-                                    search(q, e.target.checked);
-                                }}
-                            />
-                            Hanya stok menipis
-                        </label>
-                        <button type="submit" className={SECONDARY_BUTTON}>
-                            Cari
-                        </button>
-                    </form>
+                        <PixelGlyph rows={GLYPHS.tambah} />
+                        Tambah Produk
+                    </Link>
+                )}
+            </div>
 
-                    {isAdmin && (
-                        <Link
-                            href={ProductController.create()}
-                            className={PRIMARY_BUTTON}
-                        >
-                            <PixelGlyph rows={GLYPHS.tambah} />
-                            Tambah Produk
-                        </Link>
-                    )}
-                </div>
+            {error && <HdApiError error={error} onRetry={reload} />}
+            {!products && loading && (
+                <HdApiLoading label="Memuat daftar barang" />
+            )}
 
-                <PixelTable>
-                    <thead className={THEAD}>
+            {products && (
+                <HdTable
+                    caption="Daftar barang"
+                    note={products.data.length > 1 ? PAGE_SORT_NOTE : undefined}
+                    sortMessage={sort.message}
+                    busy={loading}
+                >
+                    <thead>
                         <tr>
-                            <th className="p-3">Barang</th>
-                            <th className="p-3">Kategori</th>
-                            <th className="p-3 text-right">Stok</th>
-                            <th className="p-3">Status</th>
-                            <th className="p-3 text-right">Minimum</th>
-                            <th className="p-3 text-right">Harga jual</th>
-                            {isAdmin && (
-                                <th className="p-3 text-right">Aksi</th>
-                            )}
+                            <HdTh col="barang" sort={sort}>
+                                Barang
+                            </HdTh>
+                            <HdTh col="kategori" sort={sort}>
+                                Kategori
+                            </HdTh>
+                            <HdTh col="stok" sort={sort} align="kanan">
+                                Stok
+                            </HdTh>
+                            <HdTh col="status" sort={sort}>
+                                Status
+                            </HdTh>
+                            <HdTh col="minimum" sort={sort} align="kanan">
+                                Minimum
+                            </HdTh>
+                            <HdTh col="harga" sort={sort} align="kanan">
+                                Harga jual
+                            </HdTh>
+                            {isAdmin && <HdTh align="kanan">Aksi</HdTh>}
                         </tr>
                     </thead>
-                    <tbody className={TBODY}>
+                    <tbody>
                         {products.data.length === 0 && (
                             <tr>
                                 <td
                                     colSpan={isAdmin ? 7 : 6}
-                                    className="p-8 text-center text-px-bayangan"
+                                    className="hd-tabel__kosong"
                                 >
                                     {filters.q || filters.menipis
                                         ? 'Tidak ada barang yang cocok dengan pencarian.'
@@ -159,60 +191,63 @@ export default function ProdukIndex({
                                 </td>
                             </tr>
                         )}
-                        {products.data.map((p) => {
+                        {sort.rows.map((p) => {
                             const status =
-                                STATUS[stockStatus(p.stock, p.min_stock)];
+                                STOCK_BADGE[stockStatus(p.stock, p.min_stock)];
 
                             return (
-                                <tr key={p.id} className={ROW}>
-                                    <td className="p-3">
+                                <tr key={p.id}>
+                                    <td>
                                         <div className="flex items-center gap-3">
-                                            <ProductThumb url={p.image_url} />
+                                            <HdProductThumb
+                                                name={p.name}
+                                                url={p.image_url}
+                                            />
                                             <div className="min-w-0">
                                                 <div className="font-semibold">
                                                     {p.name}
                                                     {!p.is_active && (
                                                         <span className="ml-2 align-middle">
-                                                            <Badge tone="lavender">
+                                                            <HdBadge tone="redup">
                                                                 Nonaktif
-                                                            </Badge>
+                                                            </HdBadge>
                                                         </span>
                                                     )}
                                                 </div>
-                                                <div className="font-mono text-xs text-px-bayangan">
+                                                <div className="hd-tabel__redup font-mono">
                                                     {p.sku}
                                                 </div>
                                             </div>
                                         </div>
                                     </td>
-                                    <td className="p-3">{p.category ?? '-'}</td>
-                                    <td className="p-3 text-right whitespace-nowrap">
-                                        <span className="font-pixel">
+                                    <td>{p.category ?? '-'}</td>
+                                    <td className="hd-tabel__kanan hd-tabel__angka">
+                                        <span className="font-semibold">
                                             {formatNumber(p.stock)}
                                         </span>{' '}
-                                        <span className="text-xs text-px-bayangan">
+                                        <span className="hd-tabel__redup">
                                             {p.base_unit}
                                         </span>
                                     </td>
-                                    <td className="p-3">
-                                        <Badge tone={status.tone}>
+                                    <td>
+                                        <HdBadge tone={status.tone}>
                                             {status.label}
-                                        </Badge>
+                                        </HdBadge>
                                     </td>
-                                    <td className="p-3 text-right">
+                                    <td className="hd-tabel__kanan hd-tabel__angka">
                                         {formatNumber(p.min_stock)}
                                     </td>
-                                    <td className="p-3 text-right font-pixel whitespace-nowrap">
+                                    <td className="hd-tabel__kanan hd-tabel__angka font-semibold">
                                         {formatRupiah(p.base_price)}
                                     </td>
                                     {isAdmin && (
-                                        <td className="p-3 text-right">
+                                        <td className="hd-tabel__kanan">
                                             <span className="inline-flex gap-1.5">
                                                 <Link
                                                     href={StockCardController.show(
                                                         p.id,
                                                     )}
-                                                    className={ICON_BUTTON}
+                                                    className="hd-tombol-ikon"
                                                     aria-label={`Kartu stok ${p.name}`}
                                                     title="Kartu stok"
                                                 >
@@ -224,7 +259,7 @@ export default function ProdukIndex({
                                                     href={ProductController.edit(
                                                         p.id,
                                                     )}
-                                                    className={ICON_BUTTON}
+                                                    className="hd-tombol-ikon"
                                                     aria-label={`Ubah ${p.name}`}
                                                     title="Ubah"
                                                 >
@@ -239,22 +274,26 @@ export default function ProdukIndex({
                             );
                         })}
                     </tbody>
-                </PixelTable>
+                </HdTable>
+            )}
 
-                <div className="flex items-end justify-between gap-4">
-                    <Pagination
-                        links={products.links}
+            <div className="flex items-end justify-between gap-4">
+                {products ? (
+                    <HdPagination
+                        links={toPageLinks(products.links, page.url)}
                         from={products.from}
                         to={products.to}
                         total={products.total}
                     />
-                    <GuardCorner post="inventaris" />
-                </div>
+                ) : (
+                    <span />
+                )}
+                <HdGuardCorner post="inventaris" />
             </div>
         </>
     );
 }
 
-ProdukIndex.layout = {
-    breadcrumbs: [{ title: 'Produk', href: ProductController.index() }],
-};
+ProdukIndex.layout = hdPageLayout([
+    { title: 'Produk', href: ProductController.index() },
+]);

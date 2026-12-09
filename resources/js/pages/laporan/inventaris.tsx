@@ -1,17 +1,22 @@
 import { Head, usePage } from '@inertiajs/react';
 import ApiInventoryReportController from '@/actions/App/Http/Controllers/Api/Reports/InventoryReportController';
 import InventoryReportController from '@/actions/App/Http/Controllers/Reports/InventoryReportController';
-import PixelTable, { Badge } from '@/components/admin/pixel-table';
-import { ApiErrorPanel, ApiLoading } from '@/components/api-status';
-import PixelIcon from '@/components/beranda/pixel-icon';
-import GuardCorner from '@/components/pixel/guard-corner';
-import PixelGlyph, { GLYPHS } from '@/components/pixel/pixel-glyph';
-import PeriodFilter, {
-    StatCard,
+import { HdApiError, HdApiLoading } from '@/components/hd2d/halaman/api-status';
+import HdBadge from '@/components/hd2d/halaman/badge';
+import type { HdBadgeTone } from '@/components/hd2d/halaman/badge';
+import HdGuardCorner from '@/components/hd2d/halaman/guard-corner';
+import HdPeriodFilter, {
     filtersFromQuery,
-} from '@/components/reports/period-filter';
-import type { ReportFilters } from '@/components/reports/period-filter';
+} from '@/components/hd2d/halaman/period-filter';
+import type { ReportFilters } from '@/components/hd2d/halaman/period-filter';
+import HdSection from '@/components/hd2d/halaman/section';
+import HdStat from '@/components/hd2d/halaman/stat';
+import HdTable, { HdTh, useTableSort } from '@/components/hd2d/halaman/table';
+import type { SortColumns } from '@/components/hd2d/halaman/table';
+import { FULL_SORT_NOTE } from '@/components/hd2d/halaman/table-logic';
+import PixelGlyph, { GLYPHS } from '@/components/pixel/pixel-glyph';
 import { useApi } from '@/hooks/use-api';
+import { hdPageLayout } from '@/layouts/hd2d/page-layout';
 import { pageQuery } from '@/lib/api';
 import { formatNumber, formatRupiah } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -47,11 +52,22 @@ type Report = {
     movements: { in: number; out: number; adjust: number };
 };
 
-function StatusBadge({ status }: { status: Row['status'] }) {
-    const tone = { aman: 'hijau', menipis: 'kunyit', kosong: 'bata' } as const;
-    const label = { aman: 'Aman', menipis: 'Menipis', kosong: 'Kosong' };
+/** Status stok: warna dan teks (warna tidak pernah satu-satunya penanda). */
+const STATUS: Record<Row['status'], { tone: HdBadgeTone; label: string }> = {
+    aman: { tone: 'hijau', label: 'Aman' },
+    menipis: { tone: 'emas', label: 'Menipis' },
+    kosong: { tone: 'merah', label: 'Kosong' },
+};
 
-    return <Badge tone={tone[status]}>{label[status]}</Badge>;
+/** Urutan status untuk pengurutan: yang paling perlu perhatian dulu. */
+const STATUS_ORDER: Record<Row['status'], number> = {
+    kosong: 0,
+    menipis: 1,
+    aman: 2,
+};
+
+function StatusBadge({ status }: { status: Row['status'] }) {
+    return <HdBadge tone={STATUS[status].tone}>{STATUS[status].label}</HdBadge>;
 }
 
 function signed(n: number): string {
@@ -66,11 +82,38 @@ function tanggal(date: string): string {
 
 type Payload = { data: { filters: ReportFilters; report: Report } };
 
+const RESTOCK: SortColumns<Row> = {
+    produk: { label: 'Produk', value: (p) => p.name },
+    stok: { label: 'Stok', value: (p) => p.stock },
+    minimum: { label: 'Minimum', value: (p) => p.min_stock },
+    status: { label: 'Status', value: (p) => STATUS_ORDER[p.status] },
+};
+
+const PRODUCTS: SortColumns<Row> = {
+    sku: { label: 'SKU', value: (p) => p.sku },
+    produk: { label: 'Produk', value: (p) => p.name },
+    kategori: { label: 'Kategori', value: (p) => p.category },
+    stok: { label: 'Stok', value: (p) => p.stock },
+    status: { label: 'Status', value: (p) => STATUS_ORDER[p.status] },
+    harga: { label: 'Harga jual', value: (p) => p.price },
+    nilai: { label: 'Nilai stok', value: (p) => p.value },
+};
+
+const MOVEMENTS: SortColumns<Row> = {
+    produk: { label: 'Produk', value: (p) => p.name },
+    awal: { label: 'Saldo awal', value: (p) => p.opening },
+    masuk: { label: 'Masuk', value: (p) => p.in },
+    keluar: { label: 'Keluar', value: (p) => p.out },
+    penyesuaian: { label: 'Penyesuaian', value: (p) => p.adjust },
+    akhir: { label: 'Saldo akhir', value: (p) => p.closing },
+};
+
 /**
  * Laporan inventaris (Tahap 6C, admin). Semua angka stok dari ledger
  * stock_movements; stok menipis (termasuk kosong) sama dengan kartu Beranda.
  * Sejak Tahap 11A halaman ini hanya kerangka: datanya dibaca dari
  * `GET /api/v1/laporan/inventaris` dengan filter dari query alamat halaman.
+ * Tahap B6: tampilan HD-2D; tabel bisa diurutkan (seluruh isi tabel).
  */
 export default function LaporanInventaris() {
     const { url } = usePage();
@@ -87,40 +130,35 @@ export default function LaporanInventaris() {
         <>
             <Head title="Laporan inventaris" />
 
-            <div className="space-y-5 p-4">
-                <p className="max-w-prose text-sm text-px-bayangan">
-                    Stok saat ini dari ledger stok, produk aktif saja. Nilai
-                    stok memakai harga jual. Periode hanya berlaku untuk tabel
-                    mutasi.
-                </p>
+            <p className="hd-pengantar">
+                Stok saat ini dari ledger stok, produk aktif saja. Nilai stok
+                memakai harga jual. Periode hanya berlaku untuk tabel mutasi.
+            </p>
 
-                {(body || invalid) && (
-                    <PeriodFilter
-                        key={`${filters.preset}|${filters.from}|${filters.to}`}
-                        url={InventoryReportController.index.url()}
-                        csvUrl={ApiInventoryReportController.csv.url()}
-                        filters={filters}
-                        errors={invalid ? error.errors : {}}
-                    />
-                )}
+            {(body || invalid) && (
+                <HdPeriodFilter
+                    key={`${filters.preset}|${filters.from}|${filters.to}`}
+                    url={InventoryReportController.index.url()}
+                    csvUrl={ApiInventoryReportController.csv.url()}
+                    filters={filters}
+                    errors={invalid ? error.errors : {}}
+                />
+            )}
 
-                {error && !invalid && (
-                    <ApiErrorPanel error={error} onRetry={reload} />
-                )}
-                {!body && loading && (
-                    <ApiLoading label="Memuat laporan inventaris" />
-                )}
-                {body && (
-                    <InventoryReportBody
-                        filters={body.filters}
-                        report={body.report}
-                        busy={loading}
-                    />
-                )}
+            {error && !invalid && <HdApiError error={error} onRetry={reload} />}
+            {!body && loading && (
+                <HdApiLoading label="Memuat laporan inventaris" />
+            )}
+            {body && (
+                <InventoryReportBody
+                    filters={body.filters}
+                    report={body.report}
+                    busy={loading}
+                />
+            )}
 
-                <div className="flex justify-end">
-                    <GuardCorner post="inventaris" />
-                </div>
+            <div className="flex justify-end">
+                <HdGuardCorner post="inventaris" />
             </div>
         </>
     );
@@ -135,220 +173,256 @@ function InventoryReportBody({
     report: Report;
     busy: boolean;
 }) {
-    const restock = report.products.filter((p) => p.status !== 'aman');
+    const restockRows = report.products.filter((p) => p.status !== 'aman');
+    const restock = useTableSort(restockRows, RESTOCK);
+    const products = useTableSort(report.products, PRODUCTS);
+    const movements = useTableSort(report.products, MOVEMENTS);
 
     return (
         <div
-            className={cn('space-y-5 transition-opacity', busy && 'opacity-60')}
+            className={cn('hd-laporan', busy && 'hd-laporan--muat')}
             aria-busy={busy}
         >
-            <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
-                <StatCard
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
+                <HdStat
                     label="Produk aktif"
                     value={formatNumber(report.summary.products)}
-                    icon={<PixelIcon name="produk" scale={2} />}
-                    tone="kunyit"
+                    icon={<img src="/assets/hd2d/properti/peti.png" alt="" />}
                 />
-                <StatCard
+                <HdStat
                     label="Aman"
                     value={formatNumber(report.summary.aman)}
-                    icon={<PixelIcon name="stok" scale={2} />}
-                    tone="daun"
+                    tone="hijau"
+                    icon={
+                        <img src="/assets/hd2d/properti/keranjang.png" alt="" />
+                    }
                 />
-                <StatCard
+                <HdStat
                     label="Stok menipis (termasuk kosong)"
                     value={formatNumber(report.summary.low)}
                     hint={`${report.summary.menipis} menipis, ${report.summary.kosong} kosong`}
-                    icon={
-                        <PixelGlyph
-                            rows={GLYPHS.awas}
-                            scale={3}
-                            className="text-px-tinta"
-                        />
-                    }
-                    tone="lampu"
+                    icon={<PixelGlyph rows={GLYPHS.awas} scale={3} />}
                 />
-                <StatCard
+                <HdStat
                     label="Kosong"
                     value={formatNumber(report.summary.kosong)}
+                    tone="merah"
                     icon={
                         <PixelGlyph
                             rows={GLYPHS.habis}
                             scale={3}
-                            className="text-px-tinta"
+                            className="text-(--hd-merah)"
                         />
                     }
-                    tone="bata"
                 />
-                <StatCard
+                <HdStat
                     label="Nilai stok (harga jual)"
                     value={formatRupiah(report.summary.value)}
-                    icon={<PixelIcon name="laporan" scale={2} />}
-                    tone="langit"
+                    icon={<PixelGlyph rows={GLYPHS.kartu} scale={3} />}
                 />
-            </section>
+            </div>
 
-            <section className="space-y-2">
-                <h3 className="font-pixel text-lg text-px-tinta">
-                    Perlu diisi
-                </h3>
-                <PixelTable>
-                    <thead className="bg-px-dinding text-left text-px-tinta">
+            <HdSection title="Perlu diisi">
+                <HdTable
+                    caption="Produk yang perlu diisi"
+                    note={restockRows.length > 1 ? FULL_SORT_NOTE : undefined}
+                    sortMessage={restock.message}
+                >
+                    <thead>
                         <tr>
-                            <th className="p-3">Produk</th>
-                            <th className="p-3 text-right">Stok</th>
-                            <th className="p-3 text-right">Minimum</th>
-                            <th className="p-3">Status</th>
+                            <HdTh col="produk" sort={restock}>
+                                Produk
+                            </HdTh>
+                            <HdTh col="stok" sort={restock} align="kanan">
+                                Stok
+                            </HdTh>
+                            <HdTh col="minimum" sort={restock} align="kanan">
+                                Minimum
+                            </HdTh>
+                            <HdTh col="status" sort={restock}>
+                                Status
+                            </HdTh>
                         </tr>
                     </thead>
-                    <tbody className="bg-px-sorotan">
-                        {restock.length === 0 && (
+                    <tbody>
+                        {restockRows.length === 0 && (
                             <tr>
-                                <td
-                                    colSpan={4}
-                                    className="p-4 text-center text-px-bayangan"
-                                >
+                                <td colSpan={4} className="hd-tabel__kosong">
                                     Semua stok aman.
                                 </td>
                             </tr>
                         )}
-                        {restock.map((p) => (
-                            <tr
-                                key={p.id}
-                                className="border-t-2 border-dashed border-px-lantai"
-                            >
-                                <td className="p-3">{p.name}</td>
-                                <td className="p-3 text-right">
-                                    {formatNumber(p.stock)} {p.unit}
+                        {restock.rows.map((p) => (
+                            <tr key={p.id}>
+                                <td>{p.name}</td>
+                                <td className="hd-tabel__kanan hd-tabel__angka">
+                                    {formatNumber(p.stock)}{' '}
+                                    <span className="hd-tabel__redup">
+                                        {p.unit}
+                                    </span>
                                 </td>
-                                <td className="p-3 text-right">
+                                <td className="hd-tabel__kanan hd-tabel__angka">
                                     {formatNumber(p.min_stock)}
                                 </td>
-                                <td className="p-3">
+                                <td>
                                     <StatusBadge status={p.status} />
                                 </td>
                             </tr>
                         ))}
                     </tbody>
-                </PixelTable>
-            </section>
+                </HdTable>
+            </HdSection>
 
-            <section className="space-y-2">
-                <h3 className="font-pixel text-lg text-px-tinta">
-                    Semua produk
-                </h3>
-                <PixelTable>
-                    <thead className="bg-px-dinding text-left text-px-tinta">
+            <HdSection title="Semua produk">
+                <HdTable
+                    caption="Semua produk"
+                    note={
+                        report.products.length > 1 ? FULL_SORT_NOTE : undefined
+                    }
+                    sortMessage={products.message}
+                >
+                    <thead>
                         <tr>
-                            <th className="p-3">SKU</th>
-                            <th className="p-3">Produk</th>
-                            <th className="p-3">Kategori</th>
-                            <th className="p-3 text-right">Stok</th>
-                            <th className="p-3">Status</th>
-                            <th className="p-3 text-right">Harga jual</th>
-                            <th className="p-3 text-right">Nilai stok</th>
+                            <HdTh col="sku" sort={products}>
+                                SKU
+                            </HdTh>
+                            <HdTh col="produk" sort={products}>
+                                Produk
+                            </HdTh>
+                            <HdTh col="kategori" sort={products}>
+                                Kategori
+                            </HdTh>
+                            <HdTh col="stok" sort={products} align="kanan">
+                                Stok
+                            </HdTh>
+                            <HdTh col="status" sort={products}>
+                                Status
+                            </HdTh>
+                            <HdTh col="harga" sort={products} align="kanan">
+                                Harga jual
+                            </HdTh>
+                            <HdTh col="nilai" sort={products} align="kanan">
+                                Nilai stok
+                            </HdTh>
                         </tr>
                     </thead>
-                    <tbody className="bg-px-sorotan">
-                        {report.products.map((p) => (
-                            <tr
-                                key={p.id}
-                                className="border-t-2 border-dashed border-px-lantai"
-                            >
-                                <td className="p-3 font-mono text-xs">
-                                    {p.sku}
+                    <tbody>
+                        {report.products.length === 0 && (
+                            <tr>
+                                <td colSpan={7} className="hd-tabel__kosong">
+                                    Belum ada produk aktif.
                                 </td>
-                                <td className="p-3">{p.name}</td>
-                                <td className="p-3">{p.category ?? '-'}</td>
-                                <td className="p-3 text-right">
-                                    {formatNumber(p.stock)} {p.unit}
+                            </tr>
+                        )}
+                        {products.rows.map((p) => (
+                            <tr key={p.id}>
+                                <td className="font-mono text-xs">{p.sku}</td>
+                                <td>{p.name}</td>
+                                <td>{p.category ?? '-'}</td>
+                                <td className="hd-tabel__kanan hd-tabel__angka">
+                                    {formatNumber(p.stock)}{' '}
+                                    <span className="hd-tabel__redup">
+                                        {p.unit}
+                                    </span>
                                 </td>
-                                <td className="p-3">
+                                <td>
                                     <StatusBadge status={p.status} />
                                 </td>
-                                <td className="p-3 text-right">
+                                <td className="hd-tabel__kanan hd-tabel__angka">
                                     {formatRupiah(p.price)}
                                 </td>
-                                <td className="p-3 text-right">
+                                <td className="hd-tabel__kanan hd-tabel__angka font-semibold">
                                     {formatRupiah(p.value)}
                                 </td>
                             </tr>
                         ))}
                     </tbody>
-                </PixelTable>
-            </section>
+                </HdTable>
+            </HdSection>
 
-            <section className="space-y-2">
-                <h3 className="font-pixel text-lg text-px-tinta">
-                    Mutasi stok {tanggal(filters.from)} sampai{' '}
-                    {tanggal(filters.to)}
-                </h3>
-                <p className="text-sm text-px-bayangan">
-                    Satuan dasar. Masuk = saldo awal dan penerimaan; keluar =
-                    penjualan dikurangi pembatalan; saldo awal + masuk + keluar
-                    + penyesuaian = saldo akhir.
-                </p>
-                <PixelTable>
-                    <thead className="bg-px-dinding text-left text-px-tinta">
+            <HdSection
+                title={`Mutasi stok ${tanggal(filters.from)} sampai ${tanggal(filters.to)}`}
+                description="Satuan dasar. Masuk = saldo awal dan penerimaan; keluar = penjualan dikurangi pembatalan; saldo awal + masuk + keluar + penyesuaian = saldo akhir."
+            >
+                <HdTable
+                    caption="Mutasi stok per produk"
+                    note={
+                        report.products.length > 1
+                            ? `${FULL_SORT_NOTE} Baris Jumlah selalu di bawah.`
+                            : undefined
+                    }
+                    sortMessage={movements.message}
+                >
+                    <thead>
                         <tr>
-                            <th className="p-3">Produk</th>
-                            <th className="p-3 text-right">Saldo awal</th>
-                            <th className="p-3 text-right">Masuk</th>
-                            <th className="p-3 text-right">Keluar</th>
-                            <th className="p-3 text-right">Penyesuaian</th>
-                            <th className="p-3 text-right">Saldo akhir</th>
+                            <HdTh col="produk" sort={movements}>
+                                Produk
+                            </HdTh>
+                            <HdTh col="awal" sort={movements} align="kanan">
+                                Saldo awal
+                            </HdTh>
+                            <HdTh col="masuk" sort={movements} align="kanan">
+                                Masuk
+                            </HdTh>
+                            <HdTh col="keluar" sort={movements} align="kanan">
+                                Keluar
+                            </HdTh>
+                            <HdTh
+                                col="penyesuaian"
+                                sort={movements}
+                                align="kanan"
+                            >
+                                Penyesuaian
+                            </HdTh>
+                            <HdTh col="akhir" sort={movements} align="kanan">
+                                Saldo akhir
+                            </HdTh>
                         </tr>
                     </thead>
-                    <tbody className="bg-px-sorotan">
-                        {report.products.map((p) => (
-                            <tr
-                                key={p.id}
-                                className="border-t-2 border-dashed border-px-lantai"
-                            >
-                                <td className="p-3">{p.name}</td>
-                                <td className="p-3 text-right">
+                    <tbody>
+                        {movements.rows.map((p) => (
+                            <tr key={p.id}>
+                                <td>{p.name}</td>
+                                <td className="hd-tabel__kanan hd-tabel__angka">
                                     {formatNumber(p.opening)}
                                 </td>
-                                <td className="p-3 text-right">
+                                <td className="hd-tabel__kanan hd-tabel__angka">
                                     {signed(p.in)}
                                 </td>
-                                <td className="p-3 text-right">
+                                <td className="hd-tabel__kanan hd-tabel__angka">
                                     {signed(p.out)}
                                 </td>
-                                <td className="p-3 text-right">
+                                <td className="hd-tabel__kanan hd-tabel__angka">
                                     {signed(p.adjust)}
                                 </td>
-                                <td className="p-3 text-right font-semibold">
+                                <td className="hd-tabel__kanan hd-tabel__angka font-semibold">
                                     {formatNumber(p.closing)}
                                 </td>
                             </tr>
                         ))}
-                        <tr className="border-t-[3px] border-px-tinta bg-px-dinding font-semibold">
-                            <td className="p-3">Jumlah</td>
-                            <td className="p-3" />
-                            <td className="p-3 text-right">
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <td>Jumlah</td>
+                            <td />
+                            <td className="hd-tabel__kanan hd-tabel__angka">
                                 {signed(report.movements.in)}
                             </td>
-                            <td className="p-3 text-right">
+                            <td className="hd-tabel__kanan hd-tabel__angka">
                                 {signed(report.movements.out)}
                             </td>
-                            <td className="p-3 text-right">
+                            <td className="hd-tabel__kanan hd-tabel__angka">
                                 {signed(report.movements.adjust)}
                             </td>
-                            <td className="p-3" />
+                            <td />
                         </tr>
-                    </tbody>
-                </PixelTable>
-            </section>
+                    </tfoot>
+                </HdTable>
+            </HdSection>
         </div>
     );
 }
 
-LaporanInventaris.layout = {
-    breadcrumbs: [
-        {
-            title: 'Laporan inventaris',
-            href: InventoryReportController.index(),
-        },
-    ],
-};
+LaporanInventaris.layout = hdPageLayout([
+    { title: 'Laporan inventaris', href: InventoryReportController.index() },
+]);

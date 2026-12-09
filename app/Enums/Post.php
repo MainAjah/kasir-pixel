@@ -51,15 +51,17 @@ enum Post: string
      * Pilihan fitur: label dan nama rute tujuan. null = halamannya belum ada
      * (tampil nonaktif, "segera hadir"). `admin_only` (Tahap 6C): selain admin
      * melihat pilihan itu nonaktif dengan keterangan "khusus admin"; rutenya
-     * sendiri tetap dijaga `role:admin` di server.
+     * sendiri tetap dijaga `role:admin` di server. `fragment`: bagian halaman
+     * tujuan (misalnya `#kasir` di Beranda).
      *
-     * @return list<array{label: string, route: string|null, admin_only?: bool}>
+     * @return list<array{label: string, route: string|null, fragment?: string, admin_only?: bool}>
      */
     public function options(): array
     {
         return match ($this) {
             self::Kasir => [
-                ['label' => 'Transaksi', 'route' => 'pos.index'],
+                // Layar jual ada di Beranda (7 Des 2026): langsung ke kotak kasirnya.
+                ['label' => 'Transaksi', 'route' => 'dashboard', 'fragment' => 'kasir'],
                 ['label' => 'Riwayat transaksi', 'route' => 'pos.sales.index'],
                 ['label' => 'Laporan penjualan', 'route' => 'reports.sales', 'admin_only' => true],
             ],

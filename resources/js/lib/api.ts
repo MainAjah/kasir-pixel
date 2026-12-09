@@ -109,6 +109,41 @@ export function toPageLinks(
     });
 }
 
+/**
+ * Isi form bertingkat → FormData untuk unggah berkas (multipart), dengan nama
+ * isian gaya PHP (`units[0][name]`). Boolean menjadi '1'/'0', null menjadi ''
+ * (server mengubah string kosong menjadi null), berkas dikirim apa adanya.
+ */
+export function toFormData(
+    value: Record<string, unknown>,
+    form: FormData = new FormData(),
+    prefix = '',
+): FormData {
+    for (const [key, item] of Object.entries(value)) {
+        const name = prefix ? `${prefix}[${key}]` : key;
+
+        if (item === undefined) {
+            continue;
+        }
+
+        if (item instanceof Blob) {
+            form.append(name, item);
+        } else if (item === null) {
+            form.append(name, '');
+        } else if (typeof item === 'boolean') {
+            form.append(name, item ? '1' : '0');
+        } else if (Array.isArray(item)) {
+            toFormData(Object.fromEntries(item.entries()), form, name);
+        } else if (typeof item === 'object') {
+            toFormData(item as Record<string, unknown>, form, name);
+        } else if (typeof item === 'string' || typeof item === 'number') {
+            form.append(name, String(item));
+        }
+    }
+
+    return form;
+}
+
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 async function request<T>(

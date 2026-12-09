@@ -24,7 +24,11 @@ class DashboardFeed
         private readonly ShelfStock $shelves,
     ) {}
 
-    /** Kursor awal: penjualan dan pembatalan yang sudah ada tidak diputar ulang. */
+    /**
+     * Kursor awal: penjualan dan pembatalan yang sudah ada tidak diputar ulang.
+     *
+     * @return array{sale: int, void: int}
+     */
     public static function cursor(): array
     {
         return [
@@ -62,19 +66,19 @@ class DashboardFeed
             ->get(['id', 'sale_id']);
 
         return [
-            'sales' => $sales->map(fn (Sale $sale) => [
+            'sales' => array_values($sales->map(fn (Sale $sale) => [
                 'number' => $sale->number,
                 'total' => $sale->total,
-                'items' => $sale->items->map(fn (SaleItem $item) => [
+                'items' => array_values($sale->items->map(fn (SaleItem $item) => [
                     'name' => $item->product_name,
                     'unit' => $item->unit_name,
                     'qty' => $item->qty,
-                ])->values()->all(),
-            ])->all(),
-            'voids' => $voids->map(fn (SaleVoid $void) => [
+                ])->all()),
+            ])->all()),
+            'voids' => array_values($voids->map(fn (SaleVoid $void) => [
                 'number' => $void->sale->number,
                 'total' => $void->sale->total,
-            ])->values()->all(),
+            ])->all()),
             'today' => $this->today->handle(),
             'shelves' => $this->shelves->handle(),
             'cursor' => [

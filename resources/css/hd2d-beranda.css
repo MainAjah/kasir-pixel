@@ -1,0 +1,367 @@
+/*
+ * Beranda HD-2D (Tahap B6): adegan B2/B2b di belakang, panel B1 di kiri dan
+ * kanan, tengah dibiarkan terbuka supaya lapak dan penjaga toko terlihat.
+ * Hanya warna token HD-2D; teks ≥ 4,5:1 diukur dari piksel nyata.
+ */
+
+/* ---- Latar adegan ------------------------------------------------------ */
+
+.hd-beranda__adegan {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    background: var(--hd-latar-halaman);
+}
+
+.hd-beranda__cadangan {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* Atas digelapkan tipis supaya kepala halaman tetap terbaca. */
+.hd-beranda__tirai {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgb(6 7 16 / 0.55), transparent 18%);
+}
+
+/* ---- Susunan ----------------------------------------------------------- */
+
+.hd-beranda {
+    display: grid;
+    /* Kolom kiri dibiarkan terbuka: lapak dan penjaga toko terlihat di sana. */
+    grid-template-columns:
+        minmax(0, 1fr)
+        minmax(300px, 360px)
+        minmax(300px, 380px);
+    grid-template-areas:
+        '. hari pos'
+        '. jual stok';
+    align-items: start;
+    gap: 16px;
+}
+
+.hd-beranda > .hd-hari-ini {
+    grid-area: hari;
+}
+
+.hd-beranda__pos {
+    grid-area: pos;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.hd-beranda__penjualan {
+    grid-area: jual;
+}
+
+.hd-beranda__stok {
+    grid-area: stok;
+}
+
+.hd-beranda__status {
+    max-width: 360px;
+}
+
+@media (max-width: 1199px) {
+    .hd-beranda {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-areas:
+            'hari pos'
+            'jual stok';
+    }
+}
+
+@media (max-width: 767px) {
+    .hd-beranda {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas:
+            'hari'
+            'pos'
+            'jual'
+            'stok';
+        gap: 14px;
+    }
+}
+
+/* ---- Hari Ini ---------------------------------------------------------- */
+
+.hd-hari-ini__daftar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 16px;
+}
+
+.hd-hari-ini__daftar dt {
+    color: var(--hd-krem-redup);
+    font-size: 0.8125rem;
+}
+
+.hd-hari-ini__utama {
+    grid-column: 1 / -1;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--hd-garis-dalam);
+}
+
+.hd-hari-ini__nilai {
+    color: var(--hd-emas);
+    font-family: var(--hd-font-judul);
+    font-size: 1.625rem;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.hd-hari-ini__utama .hd-hari-ini__nilai {
+    font-size: 2rem;
+}
+
+.hd-hari-ini__nilai[data-nada='merah'] {
+    color: var(--hd-merah);
+}
+
+.hd-hari-ini__nilai[data-nada='hijau'] {
+    color: var(--hd-hijau);
+}
+
+/* ---- Pos --------------------------------------------------------------- */
+
+.hd-pos {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    gap: 10px;
+    padding: 14px 12px 12px;
+}
+
+.hd-pos__potret {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    height: 116px;
+}
+
+.hd-pos__tombol {
+    /* Dua baris (nama pos dan keterangannya): tinggi mengikuti isi, bukan 40 px. */
+    height: auto;
+    min-height: 52px;
+    padding-block: 6px;
+    text-align: center;
+    white-space: normal;
+}
+
+.hd-pos__sub {
+    font-family: var(--hd-font-isi);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.hd-pos__pesan {
+    min-height: 1.25rem;
+    color: var(--hd-merah);
+    font-size: 0.8125rem;
+    line-height: 1.35;
+    text-align: center;
+}
+
+.hd-pos__pesan:empty {
+    min-height: 0;
+}
+
+/* Dialog petugas pos. */
+.hd-pos-dialog {
+    width: min(600px, calc(100vw - 32px));
+}
+
+.hd-pos-dialog__isi {
+    display: flex;
+    align-items: flex-end;
+    gap: 20px;
+}
+
+.hd-pos-dialog__potret {
+    flex: none;
+}
+
+.hd-pos-dialog__pilihan {
+    display: grid;
+    flex: 1;
+    gap: 8px;
+    min-width: 0;
+    list-style: none;
+}
+
+@media (max-width: 519px) {
+    .hd-pos-dialog__isi {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .hd-pos-dialog__potret {
+        align-self: center;
+    }
+}
+
+.hd-pilihan {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 14px;
+    color: var(--hd-krem);
+    font-family: var(--hd-font-isi);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    text-align: left;
+    background: rgb(227 194 122 / 0.05);
+    border: 1px solid var(--hd-emas-tua);
+    transition:
+        background var(--hd-cepat),
+        border-color var(--hd-cepat);
+}
+
+a.hd-pilihan {
+    justify-content: flex-start;
+}
+
+.hd-pilihan:hover,
+.hd-pilihan:focus-visible {
+    background: rgb(227 194 122 / 0.12);
+    border-color: var(--hd-emas);
+}
+
+.hd-pilihan:focus-visible {
+    outline: 2px solid var(--hd-emas);
+    outline-offset: 2px;
+}
+
+.hd-pilihan[data-nonaktif] {
+    color: var(--hd-krem-redup);
+    cursor: not-allowed;
+    background: transparent;
+    border-style: dashed;
+}
+
+.hd-pilihan__berlian {
+    flex: none;
+    width: 7px;
+    height: 7px;
+    background: var(--hd-emas);
+    transform: rotate(45deg);
+}
+
+.hd-pilihan__catatan {
+    font-size: 0.8125rem;
+    font-weight: 400;
+}
+
+/* ---- Daftar ringkas (penjualan, stok menipis) --------------------------- */
+
+.hd-ringkas {
+    display: grid;
+    /* minmax(0, 1fr): baris tidak melebar mengikuti teks yang tidak dibungkus. */
+    grid-template-columns: minmax(0, 1fr);
+    list-style: none;
+}
+
+.hd-ringkas__baris {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 52px;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--hd-garis-dalam);
+}
+
+.hd-ringkas__barang {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.hd-ringkas__judul {
+    display: block;
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.hd-ringkas__ket {
+    overflow: hidden;
+    color: var(--hd-krem-redup);
+    font-size: 0.8125rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.hd-ringkas__kanan {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 10px;
+}
+
+.hd-ringkas__nilai {
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.hd-ringkas__satuan {
+    color: var(--hd-krem-redup);
+    font-size: 0.8125rem;
+    font-weight: 400;
+}
+
+.hd-ringkas__kosong {
+    padding: 8px 0;
+    color: var(--hd-krem-redup);
+    font-size: 0.875rem;
+}
+
+.hd-ringkas__kaki {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 12px;
+}
+
+.hd-ringkas__catatan {
+    margin-top: 8px;
+    color: var(--hd-krem-redup);
+    font-size: 0.8125rem;
+}
+
+.hd-ringkas__hasil {
+    font-size: 0.875rem;
+}
+
+.hd-ringkas__hasil:not(:empty) {
+    margin-top: 6px;
+}
+
+.hd-ringkas__hasil[data-nada='hijau'] {
+    color: var(--hd-hijau);
+}
+
+.hd-ringkas__hasil[data-nada='merah'] {
+    color: var(--hd-merah);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .hd-pilihan {
+        transition: none;
+    }
+}

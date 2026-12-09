@@ -32,4 +32,22 @@ class SupplierRequest extends FormRequest
             'note' => 'catatan',
         ];
     }
+
+    /**
+     * Data tervalidasi untuk SaveSupplier.
+     *
+     * Nilainya sama dengan validated(); hanya dibaca ulang dengan tipe yang jelas
+     * (Tahap B7b, phpstan).
+     *
+     * @return array{name: string, contact: string|null, address: string|null, note: string|null}
+     */
+    public function supplierData(): array
+    {
+        return [
+            'name' => $this->string('name')->toString(),
+            'contact' => $this->filled('contact') ? $this->string('contact')->toString() : null,
+            'address' => $this->filled('address') ? $this->string('address')->toString() : null,
+            'note' => $this->filled('note') ? $this->string('note')->toString() : null,
+        ];
+    }
 }

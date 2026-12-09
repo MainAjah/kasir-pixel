@@ -12,7 +12,7 @@ class SupplierFactory extends Factory
     public function definition(): array
     {
         return [
-            'name' => 'CV '.fake()->unique()->words(2, true),
+            'name' => 'CV '.fake()->unique()->lastName(),
             'contact' => fake()->numerify('0812########'),
             'address' => fake()->address(),
             'note' => null,

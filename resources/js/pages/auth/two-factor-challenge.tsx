@@ -1,47 +1,54 @@
-import { Form, Head, setLayoutProps } from '@inertiajs/react';
-import { REGEXP_ONLY_DIGITS } from 'input-otp';
-import { useMemo, useState } from 'react';
-import InputError from '@/components/input-error';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import {
-    InputOTP,
-    InputOTPGroup,
-    InputOTPSlot,
-} from '@/components/ui/input-otp';
+import { Form, Head } from '@inertiajs/react';
+import { OTPInput, REGEXP_ONLY_DIGITS } from 'input-otp';
+import type { SlotProps } from 'input-otp';
+import { useState } from 'react';
+import HdButton from '@/components/hd2d/button';
+import HdInput from '@/components/hd2d/input';
+import { loginDialogLine } from '@/components/hd2d/login-logic';
 import { OTP_MAX_LENGTH } from '@/hooks/use-two-factor-auth';
+import {
+    HdAuthDialog,
+    HdAuthPanel,
+    hdAuthLayout,
+} from '@/layouts/hd2d/auth-layout';
 import { store } from '@/routes/two-factor/login';
 
+const TEKS = {
+    kode: {
+        judul: 'Kode autentikasi',
+        keterangan: 'Masukkan kode dari aplikasi autentikator di ponselmu.',
+        sapaan: 'Satu langkah lagi. Ketik enam angka dari aplikasi autentikatormu.',
+        ganti: 'Masuk dengan kode pemulihan',
+    },
+    pemulihan: {
+        judul: 'Kode pemulihan',
+        keterangan:
+            'Masukkan salah satu kode pemulihan darurat untuk membuka akunmu.',
+        sapaan: 'Tidak pegang ponsel? Pakai salah satu kode pemulihan yang dulu kamu simpan.',
+        ganti: 'Masuk dengan kode autentikasi',
+    },
+} as const;
+
+/** Satu kotak kode, sama dengan kotak di pengaturan dua langkah (B6). */
+function OtpSlot({ char, hasFakeCaret, isActive }: SlotProps) {
+    return (
+        <div className="hd-otp__kotak" data-aktif={isActive ? '' : undefined}>
+            {char}
+            {hasFakeCaret && (
+                <span className="hd-otp__kursor" aria-hidden="true" />
+            )}
+        </div>
+    );
+}
+
+/**
+ * Tantangan dua langkah saat masuk (Tahap B6b: HD-2D seperti login B3).
+ * Kode, kode pemulihan, dan pemeriksaannya tetap milik Fortify.
+ */
 export default function TwoFactorChallenge() {
-    const [showRecoveryInput, setShowRecoveryInput] = useState<boolean>(false);
-    const [code, setCode] = useState<string>('');
-
-    const authConfigContent = useMemo<{
-        title: string;
-        description: string;
-        toggleText: string;
-    }>(() => {
-        if (showRecoveryInput) {
-            return {
-                title: 'Recovery code',
-                description:
-                    'Please confirm access to your account by entering one of your emergency recovery codes.',
-                toggleText: 'login using an authentication code',
-            };
-        }
-
-        return {
-            title: 'Authentication code',
-            description:
-                'Enter the authentication code provided by your authenticator application.',
-            toggleText: 'login using a recovery code',
-        };
-    }, [showRecoveryInput]);
-
-    setLayoutProps({
-        title: authConfigContent.title,
-        description: authConfigContent.description,
-    });
+    const [showRecoveryInput, setShowRecoveryInput] = useState(false);
+    const [code, setCode] = useState('');
+    const teks = showRecoveryInput ? TEKS.pemulihan : TEKS.kode;
 
     const toggleRecoveryMode = (clearErrors: () => void): void => {
         setShowRecoveryInput(!showRecoveryInput);
@@ -51,83 +58,114 @@ export default function TwoFactorChallenge() {
 
     return (
         <>
-            <Head title="Two-factor authentication" />
+            <Head title="Verifikasi dua langkah" />
 
-            <div className="space-y-6">
-                <Form
-                    {...store.form()}
-                    className="space-y-4"
-                    resetOnError
-                    resetOnSuccess={!showRecoveryInput}
-                >
-                    {({ errors, processing, clearErrors }) => (
+            <Form
+                {...store.form()}
+                className="hd-login__kolom"
+                resetOnError
+                resetOnSuccess={!showRecoveryInput}
+            >
+                {({ errors, processing, clearErrors }) => {
+                    const line = loginDialogLine({
+                        processing,
+                        errors,
+                        sapaan: teks.sapaan,
+                    });
+
+                    return (
                         <>
-                            {showRecoveryInput ? (
-                                <>
-                                    <Input
+                            <HdAuthPanel
+                                title={teks.judul}
+                                description={teks.keterangan}
+                            >
+                                {showRecoveryInput ? (
+                                    <HdInput
+                                        id="recovery_code"
                                         name="recovery_code"
                                         type="text"
-                                        placeholder="Enter recovery code"
-                                        autoFocus={showRecoveryInput}
+                                        label="Kode pemulihan"
+                                        autoComplete="off"
+                                        autoFocus
                                         required
+                                        error={errors.recovery_code}
                                     />
-                                    <InputError
-                                        message={errors.recovery_code}
-                                    />
-                                </>
-                            ) : (
-                                <div className="flex flex-col items-center justify-center space-y-3 text-center">
-                                    <div className="flex w-full items-center justify-center">
-                                        <InputOTP
+                                ) : (
+                                    <div className="hd-otp">
+                                        <OTPInput
+                                            id="code"
                                             name="code"
                                             maxLength={OTP_MAX_LENGTH}
                                             value={code}
-                                            onChange={(value) => setCode(value)}
+                                            onChange={setCode}
                                             disabled={processing}
                                             pattern={REGEXP_ONLY_DIGITS}
                                             autoFocus
-                                        >
-                                            <InputOTPGroup>
-                                                {Array.from(
-                                                    { length: OTP_MAX_LENGTH },
-                                                    (_, index) => (
-                                                        <InputOTPSlot
-                                                            key={index}
-                                                            index={index}
-                                                        />
-                                                    ),
-                                                )}
-                                            </InputOTPGroup>
-                                        </InputOTP>
+                                            autoComplete="one-time-code"
+                                            aria-label={`Kode autentikasi ${OTP_MAX_LENGTH} angka`}
+                                            aria-invalid={
+                                                errors.code ? true : undefined
+                                            }
+                                            aria-describedby={
+                                                errors.code
+                                                    ? 'code-galat'
+                                                    : undefined
+                                            }
+                                            containerClassName="hd-otp__baris"
+                                            render={({ slots }) =>
+                                                slots.map((slot, index) => (
+                                                    <OtpSlot
+                                                        key={index}
+                                                        {...slot}
+                                                    />
+                                                ))
+                                            }
+                                        />
+                                        {errors.code && (
+                                            <p
+                                                id="code-galat"
+                                                className="hd-pesan hd-pesan--galat"
+                                            >
+                                                {errors.code}
+                                            </p>
+                                        )}
                                     </div>
-                                    <InputError message={errors.code} />
-                                </div>
-                            )}
+                                )}
 
-                            <Button
-                                type="submit"
-                                className="w-full"
-                                disabled={processing}
-                            >
-                                Continue
-                            </Button>
-
-                            <div className="text-center text-sm text-muted-foreground">
-                                <span>or you can </span>
-                                <button
-                                    type="button"
-                                    className="cursor-pointer text-foreground underline decoration-neutral-300 underline-offset-4 transition-colors duration-300 ease-out hover:decoration-current! dark:decoration-neutral-500"
-                                    onClick={() =>
-                                        toggleRecoveryMode(clearErrors)
-                                    }
+                                <HdButton
+                                    submit
+                                    size="besar"
+                                    block
+                                    className="hd-login__tombol"
+                                    disabled={processing}
+                                    aria-busy={processing || undefined}
                                 >
-                                    {authConfigContent.toggleText}
-                                </button>
-                            </div>
+                                    Lanjutkan
+                                </HdButton>
+
+                                <p className="text-center">
+                                    <button
+                                        type="button"
+                                        className="hd-login__tautan"
+                                        onClick={() =>
+                                            toggleRecoveryMode(clearErrors)
+                                        }
+                                    >
+                                        {teks.ganti}
+                                    </button>
+                                </p>
+                            </HdAuthPanel>
+
+                            <HdAuthDialog
+                                message={line.message}
+                                tone={line.tone}
+                            />
                         </>
-                    )}
-                </Form>
-            </div>
+                    );
+                }}
+            </Form>
         </>
     );
 }
+
+TwoFactorChallenge.layout = hdAuthLayout;

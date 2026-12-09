@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Models\StockMovement;
+use App\Support\StoreTime;
 use Illuminate\Http\JsonResponse;
 
 /**
@@ -27,14 +28,14 @@ class StockMovementController extends Controller
             ->paginate(25)
             ->through(fn (StockMovement $m) => [
                 'id' => $m->id,
-                'occurred_at' => $m->occurred_at->timezone(config('app.display_timezone'))->format('Y-m-d H:i:s'),
+                'occurred_at' => StoreTime::iso($m->occurred_at),
                 'type' => $m->type->value,
                 'type_label' => $m->type->label(),
                 'qty' => $m->qty,
                 'input_qty' => $m->input_qty,
                 'input_unit' => $m->inputUnit?->name,
                 'balance_after' => $m->balance_after,
-                'document' => $m->stockEntry?->number ?? $m->saleItem?->sale?->number,
+                'document' => $m->stockEntry->number ?? $m->saleItem?->sale?->number,
                 'note' => $m->note,
                 'by' => $m->creator?->name,
                 'is_reversal' => $m->reverses_movement_id !== null,
@@ -47,6 +48,10 @@ class StockMovementController extends Controller
                 'sku' => $product->sku,
                 'name' => $product->name,
                 'stock' => $product->currentStock(),
+                // Tahap 11B: dipakai halaman Kartu stok (tambahan, kunci lama tetap).
+                'image_url' => $product->imageUrl(),
+                'min_stock' => $product->min_stock,
+                'base_unit' => $product->baseUnit?->name,
             ],
             'movements' => $movements,
         ]);

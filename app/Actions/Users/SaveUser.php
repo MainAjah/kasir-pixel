@@ -6,6 +6,7 @@ use App\Actions\Activity\LogActivity;
 use App\Enums\Role;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 
 /**
  * Tambah atau ubah pengguna oleh admin (Tahap 6B): nama, email, peran, dan
@@ -32,7 +33,7 @@ class SaveUser
                 $user->forceFill([
                     'name' => $data['name'],
                     'email' => $data['email'],
-                    'password' => $data['password'],
+                    'password' => $data['password'] ?? throw new InvalidArgumentException('Kata sandi wajib untuk pengguna baru.'),
                     'is_active' => true,
                     'email_verified_at' => now(),
                 ])->save();

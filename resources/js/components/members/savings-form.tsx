@@ -1,29 +1,32 @@
-import { useForm } from '@inertiajs/react';
-import SavingsController from '@/actions/App/Http/Controllers/Members/SavingsController';
-import InputError from '@/components/input-error';
-import NativeSelect from '@/components/native-select';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { canWithdraw, fixedAmount, SAVINGS_TYPES } from '@/lib/savings';
+import SavingsController from '@/actions/App/Http/Controllers/Api/Members/SavingsController';
+import HdButton from '@/components/hd2d/button';
+import { HdFormErrors, HdSelect } from '@/components/hd2d/halaman/form';
+import HdInput from '@/components/hd2d/input';
+import HdPanel from '@/components/hd2d/panel';
+import { useApiForm } from '@/hooks/use-api-form';
 import { formatRupiah } from '@/lib/format';
+import { canWithdraw, fixedAmount, SAVINGS_TYPES } from '@/lib/savings';
 import type { MonthOption, Rates, SavingsType } from '@/types';
 
 /**
  * Form setor/tarik. Aturan sebenarnya ada di server (PostSaving); form ini hanya
  * mengisi nominal tarif otomatis dan menyembunyikan pilihan yang pasti ditolak.
+ * Tahap 11D: simpan lewat `POST /api/v1/anggota/{id}/simpanan`.
+ * Tahap B6b: panel dan isian HD-2D; isi, aturan, dan permintaannya sama.
  */
 export default function SavingsForm({
     memberId,
     rates,
     months,
+    onSaved,
 }: {
     memberId: number;
     rates: Rates;
     months: MonthOption[];
+    onSaved: () => void;
 }) {
     const firstUnpaid = months.find((m) => !m.paid);
-    const form = useForm({
+    const form = useApiForm({
         kind: 'deposit',
         savings_type: 'sukarela' as SavingsType,
         amount: '',
@@ -39,7 +42,7 @@ export default function SavingsForm({
     function setType(next: SavingsType) {
         const nominal = fixedAmount(next, rates);
 
-        form.setData((d) => ({
+        form.setAll((d) => ({
             ...d,
             savings_type: next,
             // Pokok dan wajib tidak bisa ditarik: kembali ke setoran.
@@ -50,29 +53,38 @@ export default function SavingsForm({
 
     function submit(e: React.FormEvent) {
         e.preventDefault();
-        form.transform((d) => ({
-            ...d,
-            period:
-                d.savings_type === 'wajib' && d.kind === 'deposit'
-                    ? d.period
-                    : null,
-        }));
-        form.submit(SavingsController.store(memberId), {
-            preserveScroll: true,
-            onSuccess: () => form.reset('amount', 'note'),
+        const d = form.data;
+        void form.submit('POST', SavingsController.store.url(memberId), {
+            body: {
+                ...d,
+                period:
+                    d.savings_type === 'wajib' && d.kind === 'deposit'
+                        ? d.period
+                        : null,
+            },
+            onSuccess: () => {
+                form.setAll((x) => ({ ...x, amount: '', note: '' }));
+                onSaved();
+            },
         });
     }
 
-    return (
-        <form onSubmit={submit} className="space-y-4 rounded-md border p-4">
-            <h3 className="font-medium">Setor atau tarik</h3>
+    const amountHint =
+        fixed !== null
+            ? `Tarif ${formatRupiah(fixed)}${type === 'wajib' ? ' per bulan' : ', dibayar sekali'}.`
+            : type === 'sukarela' && form.data.kind === 'deposit'
+              ? `Minimal ${formatRupiah(rates.sukarela_min)}.`
+              : undefined;
 
-            <div className="grid gap-4 sm:grid-cols-2">
-                <div className="grid gap-2">
-                    <Label htmlFor="savings_type">Jenis simpanan</Label>
-                    <NativeSelect
+    return (
+        <HdPanel title="Setor atau tarik">
+            <form onSubmit={submit} className="hd-formulir">
+                <div className="hd-formulir__baris">
+                    <HdSelect
                         id="savings_type"
+                        label="Jenis simpanan"
                         value={type}
+                        error={form.errors.savings_type}
                         onChange={(e) => setType(e.target.value as SavingsType)}
                     >
                         {SAVINGS_TYPES.map((t) => (
@@ -80,15 +92,13 @@ export default function SavingsForm({
                                 {t.label}
                             </option>
                         ))}
-                    </NativeSelect>
-                    <InputError message={form.errors.savings_type} />
-                </div>
+                    </HdSelect>
 
-                <div className="grid gap-2">
-                    <Label htmlFor="kind">Transaksi</Label>
-                    <NativeSelect
+                    <HdSelect
                         id="kind"
+                        label="Transaksi"
                         value={form.data.kind}
+                        error={form.errors.kind}
                         onChange={(e) => form.setData('kind', e.target.value)}
                     >
                         <option value="deposit">Setor</option>
@@ -99,17 +109,15 @@ export default function SavingsForm({
                             Tarik
                             {!canWithdraw(type) ? ' (hanya saat keluar)' : ''}
                         </option>
-                    </NativeSelect>
-                    <InputError message={form.errors.kind} />
+                    </HdSelect>
                 </div>
-            </div>
 
-            {type === 'wajib' && form.data.kind === 'deposit' && (
-                <div className="grid gap-2">
-                    <Label htmlFor="period">Bulan yang dibayar</Label>
-                    <NativeSelect
+                {type === 'wajib' && form.data.kind === 'deposit' && (
+                    <HdSelect
                         id="period"
+                        label="Bulan yang dibayar"
                         value={form.data.period}
+                        error={form.errors.period}
                         onChange={(e) => form.setData('period', e.target.value)}
                     >
                         {months.map((m) => (
@@ -122,55 +130,49 @@ export default function SavingsForm({
                                 {m.paid ? ' (sudah dibayar)' : ''}
                             </option>
                         ))}
-                    </NativeSelect>
-                    <InputError message={form.errors.period} />
+                    </HdSelect>
+                )}
+
+                <div className="hd-formulir__baris">
+                    <HdInput
+                        id="amount"
+                        type="number"
+                        min={1}
+                        label="Jumlah (Rp)"
+                        leading="Rp"
+                        numeric
+                        hint={amountHint}
+                        value={form.data.amount}
+                        error={form.errors.amount}
+                        onChange={(e) => form.setData('amount', e.target.value)}
+                    />
+
+                    <HdInput
+                        id="note"
+                        label="Catatan (opsional)"
+                        value={form.data.note}
+                        error={form.errors.note}
+                        onChange={(e) => form.setData('note', e.target.value)}
+                    />
                 </div>
-            )}
 
-            <div className="grid gap-2">
-                <Label htmlFor="amount">Jumlah (Rp)</Label>
-                <Input
-                    id="amount"
-                    type="number"
-                    min={1}
-                    value={form.data.amount}
-                    onChange={(e) => form.setData('amount', e.target.value)}
-                />
-                {fixed !== null && (
-                    <p className="text-xs text-muted-foreground">
-                        Tarif {formatRupiah(fixed)}
-                        {type === 'wajib' ? ' per bulan' : ', dibayar sekali'}.
-                    </p>
-                )}
-                {type === 'sukarela' && form.data.kind === 'deposit' && (
-                    <p className="text-xs text-muted-foreground">
-                        Minimal {formatRupiah(rates.sukarela_min)}.
-                    </p>
-                )}
-                <InputError message={form.errors.amount} />
-            </div>
+                <HdFormErrors errors={form.errors} />
 
-            <div className="grid gap-2">
-                <Label htmlFor="note">Catatan (opsional)</Label>
-                <Input
-                    id="note"
-                    value={form.data.note}
-                    onChange={(e) => form.setData('note', e.target.value)}
-                />
-                <InputError message={form.errors.note} />
-            </div>
-
-            <Button
-                disabled={
-                    form.processing ||
-                    form.data.amount === '' ||
-                    withdrawBlocked
-                }
-            >
-                {form.data.kind === 'deposit'
-                    ? 'Catat setoran'
-                    : 'Catat penarikan'}
-            </Button>
-        </form>
+                <div className="hd-formulir__kaki">
+                    <HdButton
+                        submit
+                        disabled={
+                            form.processing ||
+                            form.data.amount === '' ||
+                            withdrawBlocked
+                        }
+                    >
+                        {form.data.kind === 'deposit'
+                            ? 'Catat setoran'
+                            : 'Catat penarikan'}
+                    </HdButton>
+                </div>
+            </form>
+        </HdPanel>
     );
 }
