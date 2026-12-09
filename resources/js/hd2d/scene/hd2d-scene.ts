@@ -82,7 +82,7 @@ import {
     pixelTexture,
     softDotTexture,
 } from './build';
-import { SPRITES } from './assets';
+import { CRITTER_SPRITE, SPRITES, critterCell } from './assets';
 import type { Luminance, SkyLayer } from './build';
 import {
     CAMERA,
@@ -114,8 +114,13 @@ import {
 } from './logic';
 import type { DripLevel, MotionSettings, QualityMode } from './logic';
 import { AMBIENT, FOG, HORIZON_DRIFT_PERIOD, SKY, SPILL } from './palette';
-import { Critter, CRITTER_PX } from './critter';
-import type { CritterState } from './critter';
+import { Critter, CRITTER_PX, critterVisibility } from './critter';
+import type {
+    CritterMotion,
+    CritterPose,
+    RunLength,
+    ScreenRect,
+} from './critter';
 import { ALL_POST, HdPost } from './post';
 import type { PostSwitches } from './post';
 import { Puddles } from './puddles';
@@ -166,7 +171,8 @@ export type HD2DStats = {
     /** Tetesan yang sedang jatuh. */
     fallingDrops: number;
     ripples: number;
-    critter: CritterState | null;
+    /** Gerak greepy, mis. "lari sedang" atau "tersembunyi". */
+    critter: string | null;
     reducedMotion: boolean;
     /** Loop render berjalan (false saat gerak dikurangi dan adegan diam). */
     loopRunning: boolean;
@@ -250,8 +256,11 @@ export class HD2DScene {
     private readonly critter = new Critter(5);
     private critterMesh: Mesh<PlaneGeometry, MeshLambertMaterial> | null = null;
     private critterShadow: Mesh<PlaneGeometry, MeshBasicMaterial> | null = null;
-    private lure: Mesh<PlaneGeometry, MeshBasicMaterial> | null = null;
-    private critterState: CritterState | null = null;
+    /** Tekstur greepy adalah atlas (bukan gumpalan cadangan satu bingkai). */
+    private critterAtlas = false;
+    /** Area kanvas tempat greepy boleh terlihat (px CSS); null = seluruh kanvas. */
+    private critterArea: ScreenRect | null = null;
+    private critterLabel: string | null = null;
 
     private qualityMode: QualityMode;
     /** Tingkat mutu yang berlaku (0 penuh … 4 tanpa post-processing). */
@@ -568,13 +577,25 @@ export class HD2DScene {
                 scene.add(object);
             }
         }
-        // Greepy: satu bingkai gambar pemilik, 40×41 px = 32 texel per satuan
-        // (sama dengan properti). Bayangan lembut lewat bayangan kontak (bukan
-        // peta bayangan lampu, agar peta bayangan tidak digambar ulang tiap bingkai).
+        // Greepy (Tahap G): satu bidang dengan atlas gerak, sel 44×47 px = 32
+        // texel per satuan (sama dengan properti); bingkai dipilih lewat UV,
+        // jadi tetap satu draw call. Bayangan lembut lewat bayangan kontak
+        // (bukan peta bayangan lampu, agar peta bayangan tidak digambar ulang
+        // tiap bingkai).
         const critterTexture = await loadCritterTexture(this.bag);
 
         if (critterTexture.missing) {
             this.missing.push(critterTexture.missing);
+        }
+
+        this.critterAtlas = critterTexture.atlas;
+
+        if (this.critterAtlas) {
+            const [cellW, cellH] = CRITTER_SPRITE.cell;
+            critterTexture.texture.repeat.set(
+                cellW / CRITTER_SPRITE.size[0],
+                cellH / CRITTER_SPRITE.size[1],
+            );
         }
 
         const cw = CRITTER_PX[0] / TEXELS_PER_UNIT;
@@ -594,18 +615,16 @@ export class HD2DScene {
         this.critterMesh.rotation.order = 'YXZ';
         this.critterMesh.name = 'greepy';
         scene.add(this.critterMesh);
+        // Selebar badan (±36 px), bukan selebar sel.
         this.critterShadow = buildContactShadow(
-            cw * 0.9,
+            (36 / TEXELS_PER_UNIT) * 0.9,
             0,
             0,
             dot,
             this.bag,
         ) as Mesh<PlaneGeometry, MeshBasicMaterial>;
         scene.add(this.critterShadow);
-        this.lure = buildHalo(0.34, new Color(1.5, 1.9, 0.6), dot, this.bag);
-        this.lure.layers.set(LAYER_NO_REFLECTION);
-        this.lure.visible = false;
-        scene.add(this.lure);
+        this.updateCritterArea();
 
         this.fireflies = buildFireflies(this.bag);
         scene.add(this.fireflies.points);
@@ -822,6 +841,7 @@ export class HD2DScene {
         this.moon?.place(this.camera);
         this.stars?.place(this.camera);
         this.clouds?.place(this.camera);
+        this.updateCritterArea();
 
         if (frame) {
             // Kanvas lebih besar dari bingkai: view offset negatif dan lebih
@@ -959,7 +979,10 @@ export class HD2DScene {
         this.loop.rendered();
     }
 
-    /** Greepy: state machine murni (critter.ts) → sprite, bayangan, percikan. */
+    /**
+     * Greepy: mesin keadaan murni (critter.ts) → sel atlas, posisi, bayangan,
+     * percikan. Tingkat mutu 3–4: hanya diam, lari, dan loncat.
+     */
     private updateCritter(dt: number): void {
         const mesh = this.critterMesh;
 
@@ -970,36 +993,30 @@ export class HD2DScene {
         const puddles = this.puddles;
         const { pose, events } = this.critter.update(dt, {
             motion: this.motion.critter,
+            lite: this.tier >= 3,
             isWet: (x, z) => puddles?.isWet(x, z) ?? false,
         });
-        this.critterState = pose.state;
+        this.critterLabel = critterLabel(pose);
+        mesh.visible = pose.visible;
         mesh.position.set(pose.x, pose.y, pose.z);
         const cam = this.camera.position;
         mesh.rotation.y = Math.atan2(cam.x - pose.x, cam.z - pose.z);
-        mesh.rotation.z = pose.lean;
-        // Berputar: lebar mengikuti kosinus sudut (tidak pernah tepat 0).
-        const turn = Math.cos(pose.spin);
-        const width =
-            Math.sign(turn || 1) *
-            Math.max(0.08, Math.abs(turn)) *
-            pose.squashX;
-        mesh.scale.set(pose.facing * width, pose.squashY, 1);
+        mesh.scale.set(pose.facing * pose.scaleX, pose.scaleY, 1);
+
+        if (this.critterAtlas && mesh.material.map) {
+            const cell = critterCell(pose.row, pose.col);
+            mesh.material.map.offset.set(
+                cell.x / CRITTER_SPRITE.size[0],
+                1 - (cell.y + cell.height) / CRITTER_SPRITE.size[1],
+            );
+        }
 
         if (this.critterShadow) {
             const lift = Math.min(1, pose.y / 0.6);
+            this.critterShadow.visible = pose.visible;
             this.critterShadow.position.set(pose.x, 0.025, pose.z);
             this.critterShadow.scale.setScalar(1 - lift * 0.45);
             this.critterShadow.material.opacity = 0.5 * (1 - lift * 0.6);
-        }
-
-        if (this.lure) {
-            this.lure.visible = pose.lure !== null;
-
-            if (pose.lure) {
-                this.lure.position.set(pose.lure.x, pose.lure.y, pose.lure.z);
-                this.lure.rotation.y = mesh.rotation.y;
-                this.lure.material.opacity = pose.lure.glow;
-            }
         }
 
         for (const event of events) {
@@ -1103,11 +1120,73 @@ export class HD2DScene {
     }
 
     /**
-     * Greepy melompat dan berputar senang. Dipanggil efek transaksi di B4;
-     * di B2b dipicu dari tombol lab.
+     * Greepy senang: loncat tinggi di tempat lalu berputar. Dipanggil efek
+     * transaksi kasir; di lab dipicu tombol "Greepy senang".
      */
     reactToCheckout(): void {
         this.critter.reactToCheckout();
+    }
+
+    /** Lab: paksa satu gerak greepy sekarang (lalu kembali acak). */
+    forceCritter(motion: CritterMotion, run?: RunLength): void {
+        this.critter.force(motion, run);
+    }
+
+    /**
+     * Area kanvas (px CSS, dari kiri atas kanvas) tempat greepy boleh terlihat:
+     * di luar menu samping, panel kerja, dan dialog. Greepy hanya memakai
+     * potongan jalur yang selnya (sampai puncak loncat) utuh di dalam area,
+     * berjarak 24 px dari tepinya. null = seluruh kanvas.
+     */
+    setCritterArea(area: ScreenRect | null): void {
+        const values = area && [area.left, area.top, area.right, area.bottom];
+        const next =
+            area && values?.every(Number.isFinite)
+                ? {
+                      left: Math.round(area.left),
+                      top: Math.round(area.top),
+                      right: Math.round(area.right),
+                      bottom: Math.round(area.bottom),
+                  }
+                : null;
+        const prev = this.critterArea;
+
+        if (
+            this.disposed ||
+            (next === null && prev === null) ||
+            (next &&
+                prev &&
+                next.left === prev.left &&
+                next.top === prev.top &&
+                next.right === prev.right &&
+                next.bottom === prev.bottom)
+        ) {
+            return;
+        }
+
+        this.critterArea = next;
+        this.updateCritterArea();
+        this.loop.invalidate();
+    }
+
+    /** Hitung ulang potongan jalur greepy yang terlihat (ukuran, bingkai, area). */
+    private updateCritterArea(): void {
+        const frame = this.viewFrame ?? {
+            x: 0,
+            y: 0,
+            width: this.width,
+            height: this.height,
+        };
+        const area = this.critterArea;
+        const bounds = {
+            left: Math.max(0, area?.left ?? 0),
+            top: Math.max(0, area?.top ?? 0),
+            right: Math.min(this.width, area?.right ?? this.width),
+            bottom: Math.min(this.height, area?.bottom ?? this.height),
+        };
+        this.critter.setArea(
+            critterVisibility(this.critter.path.points, frame, bounds),
+        );
     }
 
     setPostSwitches(switches: PostSwitches): void {
@@ -1188,7 +1267,7 @@ export class HD2DScene {
             drips: this.dripLevel,
             fallingDrops: this.weather?.activeDrops ?? 0,
             ripples: this.puddles?.ripples.active(this.time) ?? 0,
-            critter: this.critterState,
+            critter: this.critterLabel,
             reducedMotion: this.reducedMotion,
             loopRunning: this.loop.running,
             missingAssets: [...this.missing],
@@ -1236,4 +1315,13 @@ export class HD2DScene {
 
         return left;
     }
+}
+
+/** Nama gerak greepy untuk HUD lab. */
+function critterLabel(pose: CritterPose): string {
+    if (!pose.visible) {
+        return 'tersembunyi';
+    }
+
+    return pose.run ? `${pose.state} ${pose.run}` : pose.state;
 }

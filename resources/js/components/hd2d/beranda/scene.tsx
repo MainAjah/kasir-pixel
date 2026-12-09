@@ -7,6 +7,7 @@ import {
 } from '@/components/hd2d/kasir-logic';
 import HdSceneBackdrop from '@/components/hd2d/scene-backdrop';
 import type { BackdropStatus } from '@/components/hd2d/scene-backdrop';
+import type { ScreenRect } from '@/hd2d/scene/critter';
 import type { HD2DScene, ViewFrame } from '@/hd2d/scene/hd2d-scene';
 import { berandaSceneShift } from './scene-logic';
 
@@ -60,6 +61,48 @@ function measureFrame(): ViewFrame | null {
     return kasirViewFrame(width, limit);
 }
 
+/**
+ * Area tempat greepy boleh terlihat (px kanvas adegan, Tahap G): di dalam isi
+ * halaman (kanan menu samping, bawah kepala halaman). Kotak kasir di samping
+ * (mulai 768 px): di kiri kotak dan di atas dialog penjaga. Kotak bertumpuk
+ * (layar kecil, atau menu terbuka di layar sempit): di atas dialog dan kotak.
+ * Greepy memakai potongan jalurnya yang utuh di dalam area (HD2DScene).
+ */
+function measureCritterArea(): ScreenRect | null {
+    const host = document.querySelector('.hd-beranda__adegan');
+    const content = document.querySelector('.hd-halaman__konten');
+
+    if (!host || !content) {
+        return null;
+    }
+
+    const origin = host.getBoundingClientRect();
+    const box = content.getBoundingClientRect();
+    const panel = document.querySelector('.hd-kasir__panel');
+    const guard = document.querySelector('.hd-kasir__penjaga');
+    let right = box.right;
+    let bottom = box.bottom;
+
+    if (panel) {
+        const panelBox = panel.getBoundingClientRect();
+        const guardTop = guard?.getBoundingClientRect().top ?? Infinity;
+
+        if (getComputedStyle(panel).position === 'absolute') {
+            right = Math.min(right, panelBox.left);
+            bottom = Math.min(bottom, guardTop);
+        } else {
+            bottom = Math.min(bottom, panelBox.top, guardTop);
+        }
+    }
+
+    return {
+        left: box.left - origin.left,
+        top: box.top - origin.top,
+        right: right - origin.left,
+        bottom: bottom - origin.top,
+    };
+}
+
 type Props = {
     /** Adegan siap (atau null lagi saat dibuang). */
     onScene?: (scene: HD2DScene | null) => void;
@@ -108,6 +151,7 @@ export default function BerandaScene({
             }
 
             scene.setViewFrame(frame);
+            scene.setCritterArea(measureCritterArea());
         };
         // Ukuran isi dan kotak berubah saat jendela berubah, saat menu
         // diciutkan, dan saat kotak kasir selesai dimuat.

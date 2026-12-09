@@ -1,12 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vite-plus/test';
 import {
-    CRITTER_PATH,
-    CRITTER_PX,
     CRITTER_SIT,
+    critterScreenBox,
+    samplePath,
 } from '../../hd2d/scene/critter';
-import { TEXELS_PER_UNIT, ZOMBIE, projectNdc } from '../../hd2d/scene/layout';
-import type { Vec3 } from '../../hd2d/scene/layout';
+import { ZOMBIE, projectNdc } from '../../hd2d/scene/layout';
 import { blend, contrastRatio } from './logic';
 import {
     LOGIN_INTRO_MAX_MS,
@@ -156,23 +155,6 @@ describe('tata letak panel', () => {
         expect(loginPanelSpan(2560)?.right).toBe(2560 - 112);
     });
 
-    /** Kotak layar (px) hewan pada titik jalan (x, z), selebar sprite. */
-    function critterBox(x: number, z: number, w: number, h: number) {
-        const [sw, sh] = [
-            CRITTER_PX[0] / TEXELS_PER_UNIT,
-            CRITTER_PX[1] / TEXELS_PER_UNIT,
-        ];
-        const corners: Vec3[] = [
-            [x - sw / 2, 0, z],
-            [x + sw / 2, 0, z],
-            [x - sw / 2, sh * 1.4, z],
-            [x + sw / 2, sh * 1.4, z],
-        ];
-        const xs = corners.map((p) => ((projectNdc(p, w / h)[0] + 1) / 2) * w);
-
-        return { left: Math.min(...xs), right: Math.max(...xs) };
-    }
-
     it.each([
         [1920, 1080],
         [1366, 768],
@@ -184,9 +166,14 @@ describe('tata letak panel', () => {
         const panel = loginPanelSpan(w);
         expect(panel).not.toBeNull();
 
-        // Jarak aman 24 px untuk parallax kamera dan pantulan langkah.
-        for (const [x, z] of [...CRITTER_PATH, CRITTER_SIT]) {
-            expect(critterBox(x, z, w, h).right).toBeLessThan(panel!.left - 24);
+        // Jarak aman 24 px untuk parallax kamera dan pantulan langkah. Sel
+        // atlas penuh (Tahap G), dari jalan sampai puncak loncat tertinggi.
+        const frame = { x: 0, y: 0, width: w, height: h };
+
+        for (const [x, z] of [...samplePath().points, CRITTER_SIT]) {
+            expect(critterScreenBox(x, z, frame).right).toBeLessThan(
+                panel!.left - 24,
+            );
         }
 
         // Zombie di lapak juga tetap terlihat.

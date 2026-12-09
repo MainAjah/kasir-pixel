@@ -7,6 +7,7 @@ import HdSceneBackdrop from '@/components/hd2d/scene-backdrop';
 import type { BackdropStatus } from '@/components/hd2d/scene-backdrop';
 import HdShopkeeperDialog from '@/components/hd2d/shopkeeper-dialog';
 import HdTabs from '@/components/hd2d/tabs';
+import type { CritterMotion, RunLength } from '@/hd2d/scene/critter';
 import type { HD2DScene, HD2DStats } from '@/hd2d/scene/hd2d-scene';
 import type { DripLevel, QualityMode } from '@/hd2d/scene/logic';
 import { ALL_POST } from '@/hd2d/scene/post';
@@ -59,6 +60,21 @@ const PASSES: { key: keyof PostSwitches; label: string }[] = [
     { key: 'bloom', label: 'Bloom' },
     { key: 'tilt', label: 'Tilt-shift' },
     { key: 'grade', label: 'Grading' },
+];
+
+/** Tombol paksa gerak greepy (Tahap G): satu gerak sekarang, lalu acak lagi. */
+const CRITTER_MOVES: {
+    label: string;
+    motion: CritterMotion;
+    run?: RunLength;
+}[] = [
+    { label: 'Diam', motion: 'diam' },
+    { label: 'Lari pendek', motion: 'lari', run: 'pendek' },
+    { label: 'Lari sedang', motion: 'lari', run: 'sedang' },
+    { label: 'Lari jauh', motion: 'lari', run: 'jauh' },
+    { label: 'Loncat', motion: 'loncat' },
+    { label: 'Gelinding', motion: 'gelinding' },
+    { label: 'Putar', motion: 'putar' },
 ];
 
 const STATUS_TEXT: Record<BackdropStatus, string> = {
@@ -307,6 +323,29 @@ export default function Hd2dSceneLab() {
                                         {memory}
                                     </p>
                                 )}
+                            </Section>
+
+                            <Section title="Gerak Greepy">
+                                <div className="flex flex-wrap gap-2">
+                                    {CRITTER_MOVES.map(
+                                        ({ label, motion, run }) => (
+                                            <HdButton
+                                                key={label}
+                                                variant="sekunder"
+                                                size="kecil"
+                                                disabled={!scene}
+                                                onClick={() =>
+                                                    scene?.forceCritter(
+                                                        motion,
+                                                        run,
+                                                    )
+                                                }
+                                            >
+                                                {label}
+                                            </HdButton>
+                                        ),
+                                    )}
+                                </div>
                             </Section>
 
                             {stats && <Hud stats={stats} />}

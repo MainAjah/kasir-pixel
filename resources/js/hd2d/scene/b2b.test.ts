@@ -6,7 +6,6 @@ import {
     CRITTER_PATH,
     CRITTER_PX,
     CRITTER_SIT,
-    Critter,
     pathAt,
     samplePath,
 } from './critter';
@@ -300,9 +299,9 @@ describe('tetesan sehabis hujan (tanpa hujan turun)', () => {
 });
 
 describe('greepy', () => {
-    it('sprite 40×41 px = 32 texel per satuan, sama dengan properti', () => {
-        expect(CRITTER_PX).toEqual([40, 41]);
-        expect([...CRITTER_SPRITE.size]).toEqual([40, 41]);
+    it('sel atlas 44×47 px = 32 texel per satuan, sama dengan properti (Tahap G)', () => {
+        expect(CRITTER_PX).toEqual([44, 47]);
+        expect([...CRITTER_SPRITE.cell]).toEqual([44, 47]);
         expect(spriteWorldSize('tong')[0] * TEXELS_PER_UNIT).toBeCloseTo(52);
         expect(fallbackCritter().pixels.filter(Boolean).length).toBeGreaterThan(
             100,
@@ -378,66 +377,7 @@ describe('greepy', () => {
         expect(underPanel(sx, sy)).toBe(false);
     });
 
-    it('berlari, memercik di genangan, lalu mengibas setelah keluar', () => {
-        const masks = PUDDLES.map((p) => puddleMask(p, null));
-        const critter = new Critter(5);
-        const states = new Set<string>();
-        let splashes = 0;
-
-        for (let i = 0; i < 30 * 60; i++) {
-            const { pose, events } = critter.update(1 / 30, {
-                motion: true,
-                isWet: (x, z) => isWet(masks, x, z),
-            });
-            states.add(pose.state);
-            splashes += events.length;
-            expect(Number.isFinite(pose.x) && Number.isFinite(pose.z)).toBe(
-                true,
-            );
-            expect(pose.y).toBeGreaterThanOrEqual(0);
-        }
-
-        expect(splashes).toBeGreaterThan(0);
-        expect(states.has('lari')).toBe(true);
-        expect(states.has('kibas')).toBe(true);
-        expect(
-            [...states].some(
-                (s) =>
-                    s === 'diam' ||
-                    s === 'duduk' ||
-                    s === 'kejar' ||
-                    s === 'lompat',
-            ),
-        ).toBe(true);
-    });
-
-    it('reactToCheckout: melompat dan berputar senang, lalu kembali berlari', () => {
-        const critter = new Critter(1);
-        const ctx = { motion: true, isWet: () => false };
-        critter.reactToCheckout();
-        let maxY = 0;
-        let maxSpin = 0;
-
-        for (let i = 0; i < 45; i++) {
-            const { pose } = critter.update(1 / 30, ctx);
-            maxY = Math.max(maxY, pose.y);
-            maxSpin = Math.max(maxSpin, pose.spin);
-        }
-
-        expect(maxY).toBeGreaterThan(0.3);
-        expect(maxSpin).toBeGreaterThan(Math.PI * 2);
-        expect(critter.state).toBe('lari');
-    });
-
-    it('gerak dikurangi: duduk diam di satu tempat', () => {
-        const critter = new Critter(2);
-        const a = critter.update(1, { motion: false, isWet: () => false }).pose;
-        const b = critter.update(1, { motion: false, isWet: () => false }).pose;
-
-        expect(a).toEqual(b);
-        expect(a.state).toBe('duduk');
-        expect([a.x, a.z]).toEqual([...CRITTER_SIT]);
-    });
+    // Perilaku dan atlas gerak (Tahap G): greepy.test.ts.
 
     it('posisi jalur berputar mulus', () => {
         const path = samplePath();

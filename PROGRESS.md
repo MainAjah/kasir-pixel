@@ -46,8 +46,9 @@ Tidak ada yang wajib. Semua butir di bawah kecil, dan sebagian perlu izin karena
 
 ## Keadaan terakhir dan langkah berikutnya
 
-- **Terakhir (10 Des 2026):** Tahap G (animasi greepy), commit (a) di cabang `feature/greepy-anim`: atlas `public/assets/hd2d/char/greepy-anim.png` (368×294, 8 kolom × 6 baris sel 44×47 px), skrip `docs/referensi-karakter/alat/greepy-anim.cjs`, dan prompt di `docs/hd2d-prompts.txt`. Higgsfield: 12 gambar, 42 kredit (batas tahap 60).
-- **Berikutnya:** commit (b) mesin keadaan dan integrasi adegan beserta tesnya, lalu commit (c) dokumentasi, push ke `origin/feature/greepy-anim`, dan draf PR di `tmp/pr-greepy-anim.md`. Tidak membuat PR dan tidak merge.
+- **Terakhir (10 Des 2026):** Tahap G (animasi greepy), commit (b) di cabang `feature/greepy-anim`: mesin keadaan baru di `critter.ts` (diam, lari pendek/sedang/jauh, loncat, menggelinding, berputar), atlas lewat UV di `HD2DScene`, area aman greepy di Beranda, tombol gerak di lab, dan `greepy.test.ts` (46 tes). Pest 632, Vitest 291, Pint, tsc, lint, dan build lulus.
+- **Sebelumnya (10 Des 2026):** Tahap G commit (a): atlas `public/assets/hd2d/char/greepy-anim.png` (368×294, 8 kolom × 6 baris sel 44×47 px), skrip `docs/referensi-karakter/alat/greepy-anim.cjs`, dan prompt di `docs/hd2d-prompts.txt`. Higgsfield: 12 gambar, 42 kredit (batas tahap 60).
+- **Berikutnya:** commit (c) dokumentasi (catatan Tahap G, `CREDITS.md`), push ke `origin/feature/greepy-anim`, dan draf PR di `tmp/pr-greepy-anim.md`. Tidak membuat PR dan tidak merge.
 - **Sebelumnya (9 Des 2026):** CI GitHub diperbaiki (satu commit sesudah B7b): workflow `tests` kini punya MariaDB, formatter melewati dokumen markdown, dan 98 galat phpstan diperbaiki pada tipe saja. Pull request MainAjah/kasir-pixel#3 (`feature/hd2d-ui` → `main`) terbuka, tidak di-merge. Rinciannya di arsip "Perbaikan CI".
 - **Sebelumnya (9 Des 2026):** Tahap B7b selesai (satu commit): baris barang habis terbaca, area ketuk kotak centang 24 px, bentrok kelas `.hd-centang` diperbaiki, `h1` di kedua lab, `welcome.tsx` dan `docs/prototipe/` dihapus. Rinciannya di arsip "Tahap HD-2D B7b".
 - **Sebelumnya (8 Des 2026):** Tahap B7 selesai, dalam tiga commit:

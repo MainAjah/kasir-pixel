@@ -201,17 +201,20 @@ export async function loadAssets(
 }
 
 /**
- * Tekstur greepy (salinan 40×41 px). Bila gagal dimuat, gumpalan hijau dari
- * kode; `missing` berisi url yang gagal.
+ * Atlas gerak greepy (satu tekstur untuk semua bingkai: sel dipilih lewat
+ * offset/repeat UV, tanpa draw call tambahan). Bila gagal dimuat, gumpalan
+ * hijau dari kode (satu bingkai, `atlas: false`); `missing` berisi url yang
+ * gagal.
  */
 export async function loadCritterTexture(
     bag: Bag,
-): Promise<{ texture: Texture; missing: string | null }> {
+): Promise<{ texture: Texture; missing: string | null; atlas: boolean }> {
     const image = await loadImage(CRITTER_SPRITE.url);
 
     return {
         texture: pixelTexture(image ?? matrixCanvas(fallbackCritter()), bag),
         missing: image ? null : CRITTER_SPRITE.url,
+        atlas: image !== null,
     };
 }
 

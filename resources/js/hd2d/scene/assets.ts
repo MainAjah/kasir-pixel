@@ -114,16 +114,40 @@ export const SPRITES: Record<SpriteKey, SpriteSlot> = {
 };
 
 /**
- * Greepy (Tahap B2b): gambar pemilik (char/greepy.png, 2048×2048, satu
- * bingkai), diperkecil nearest ke 40×41 px agar 32 texel per satuan sama
- * dengan properti. Berkas asli tidak diubah dan tidak dimuat di halaman.
+ * Greepy (Tahap G): atlas gerak 8 kolom × 6 baris, sel 44×47 px dengan celah
+ * 1 px di tiap sisi (tanpa luberan warna antarsel), 32 texel per satuan sama
+ * dengan properti. Baris: diam, lari, loncat, menggelinding, berputar (dari
+ * lembar sprite Higgsfield dengan gambar pemilik sebagai acuan, lihat
+ * CREDITS.md dan docs/referensi-karakter/alat/greepy-anim.cjs), lalu
+ * greepy-40 apa adanya untuk gerak dikurangi. Gambar asli pemilik
+ * (char/greepy.png, 2048×2048) tidak diubah dan tidak dimuat di halaman.
  */
 export const CRITTER_SPRITE = {
-    url: `${ASSET_BASE}/char/greepy-40.png`,
-    size: [40, 41] as const,
+    url: `${ASSET_BASE}/char/greepy-anim.png`,
+    size: [368, 294] as const,
+    cell: [44, 47] as const,
+    gutter: 1,
+    columns: 8,
+    rows: 6,
     original: `${ASSET_BASE}/char/greepy.png`,
     color: '#7cc03a',
 } as const;
+
+/** Kotak sel atlas greepy (px, dari kiri atas gambar). */
+export function critterCell(
+    row: number,
+    col: number,
+): { x: number; y: number; width: number; height: number } {
+    const [width, height] = CRITTER_SPRITE.cell;
+    const g = CRITTER_SPRITE.gutter;
+
+    return {
+        x: col * (width + 2 * g) + g,
+        y: row * (height + 2 * g) + g,
+        width,
+        height,
+    };
+}
 
 /** Semua url aset (untuk tes keberadaan berkas). */
 export const ALL_ASSET_URLS: readonly string[] = [
