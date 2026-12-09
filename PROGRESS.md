@@ -31,27 +31,29 @@ Tidak ada yang wajib. Semua butir di bawah kecil, dan sebagian perlu izin karena
 
 | Butir | Saran |
 | --- | --- |
-| Baris barang habis di kotak kasir: kontras 2,2–3,9:1 (opacity 0,45, `aria-disabled`) | Biarkan (pengecualian WCAG untuk kontrol nonaktif), atau ganti opacity dengan warna teks redup tetap ≥ 4,5:1 |
+| ~~Baris barang habis di kotak kasir: kontras 2,2–3,9:1 (opacity 0,45, `aria-disabled`)~~ | Selesai di B7b: teks ≥ 5,96:1, yang redup hanya ikon dan latar, plus lencana "Habis" |
 | Kertas struk: `@page { size: 80mm auto }` tidak sah, dan di A4 struk mulai ±7 cm dari kiri | Ikuti `docs/cetak-struk.md` saat printer sudah dipilih |
-| Kotak centang tabel produk 18×18 px (Lighthouse `target-size`) | Perbesar area klik label ke 24 px |
+| ~~Kotak centang tabel produk 18×18 px (Lighthouse `target-size`)~~ | Selesai di B7b: area ketuk 24×24 px, kotak tetap 18 px |
 | Belum ada `meta description` (SEO 91) | Tambah satu meta di `app.blade.php` bila perlu; tidak penting untuk aplikasi internal |
-| Lab admin: tanpa `h1` terlihat, dan label "Beban" 3,61:1 di 390 px | Tambah `h1` tersembunyi-visual dan naikkan warna label, atau hapus lab bila tidak dipakai lagi |
-| `pages/welcome.tsx` tidak dipakai lagi sejak `/` mengalihkan | Hapus (perlu izin) |
-| `docs/prototipe/sidebar-kopi-senja.html` (prototipe tema lama) dan entri `prototipe` di `.claude/launch.json` lokal | Hapus (perlu izin) |
+| ~~Lab admin: tanpa `h1` terlihat, dan label "Beban" 3,61:1 di 390 px~~ | Selesai di B7b: `h1` terlihat, "Beban" 11,06:1 |
+| ~~`pages/welcome.tsx` tidak dipakai lagi sejak `/` mengalihkan~~ | Dihapus di B7b |
+| ~~`docs/prototipe/sidebar-kopi-senja.html` (prototipe tema lama) dan entri `prototipe` di `.claude/launch.json` lokal~~ | Dihapus di B7b |
 | Nama `diorama` di folder `resources/js/diorama/`, rute API `api/diorama`, dan `SimulateSaleController` | Ganti nama hanya bila API boleh berubah |
 | 404 untuk alamat yang tidak dikenal tidak membaca sesi, jadi tombolnya umum ("Kembali ke halaman awal" ke `/`) | Biarkan. Rute fallback mengubah 405 rute lain, jadi sudah dicoba dan ditolak. |
 | Beranda tidak menampilkan penjualan kasir lain secara langsung | Tahap 8 (Reverb), bila dikerjakan |
 | Tahap 7 (SHU dan pinjaman) | Bonus, belum dikerjakan |
+| Kotak centang "Ingat saya" di login masih 18×18 px (Lighthouse login tetap 100 karena jaraknya cukup) | Samakan dengan `HdCheckbox` bila perlu |
 
 ## Keadaan terakhir dan langkah berikutnya
 
-- **Terakhir (8 Des 2026):** Tahap B7 selesai, dalam tiga commit:
+- **Terakhir (9 Des 2026):** Tahap B7b selesai (satu commit): baris barang habis terbaca, area ketuk kotak centang 24 px, bentrok kelas `.hd-centang` diperbaiki, `h1` di kedua lab, `welcome.tsx` dan `docs/prototipe/` dihapus. Pull request `feature/hd2d-ui` → `main` disiapkan, tidak di-merge. Rinciannya di arsip "Tahap HD-2D B7b".
+- **Sebelumnya (8 Des 2026):** Tahap B7 selesai, dalam tiga commit:
   - bagian 1: `/` mengalihkan, halaman galat HD-2D, paket radix dicabut, catatan kertas struk;
   - bagian 2: audit akhir dan tiga perbaikan kecil;
   - bagian 3: dokumentasi (`docs/hd2d-ringkasan.md`, `docs/demo.md`, README, `CREDITS.md`, dan berkas ini dirapikan).
 
   Rinciannya di arsip "Tahap HD-2D B7".
-- **Berikutnya:** tidak ada tahap yang direncanakan. Pemilik bisa memilih dari "Butir terbuka", menggabungkan `feature/hd2d-ui` ke `main`, atau mengerjakan bonus Tahap 7 atau 8.
+- **Berikutnya:** tidak ada tahap yang direncanakan. Pemilik meninjau dan menggabungkan pull request ke `main`, lalu bisa memilih dari "Butir terbuka" atau mengerjakan bonus Tahap 7 atau 8.
   - Saran model: Sonnet dengan upaya sedang untuk butir kecil. Opus dengan upaya tinggi untuk Tahap 7, karena menyangkut aturan uang.
 - Bagian ini diperbarui setelah tiap commit (lihat aturan di bawah).
 
@@ -70,6 +72,38 @@ Tidak ada yang wajib. Semua butir di bawah kecil, dan sebagian perlu izin karena
 # Arsip catatan tahap
 
 Catatan rinci tiap tahap, yang terbaru di atas. Butir terbuka di dalam catatan lama sudah dirangkum di bagian "Butir terbuka" di atas; yang tidak ada di sana sudah diselesaikan di tahap berikutnya.
+
+## Tahap HD-2D B7b: perbaikan akhir kecil (9 Des 2026, selesai)
+
+Hanya tampilan dan penghapusan berkas yang tidak dipakai. Logika bisnis, API, database, aturan `@page` struk, nama folder `diorama`, dan 404 tamu tidak berubah.
+
+- **Baris barang habis di kotak kasir** (`hd2d.css`, `list-row.tsx`):
+  - opacity 0,45 pada seluruh baris diganti: yang redup hanya ikon (opacity 0,4, abu-abu) dan latar baris;
+  - teks stok "Habis" menjadi lencana merah berlatar pekat setinggi 24 px, seperti `.hd-lencana`.
+  - Kontras dari piksel nyata, dua baris habis (Cokelat batang, Keripik singkong), setelah digulir ke dalam tampilan:
+
+    | Ukuran | Nama | Satuan dan SKU | Harga | Lencana "Habis" |
+    | --- | --- | --- | --- | --- |
+    | 1920×1080 | 13,78–14,00 | 7,71 | 14,94–15,63 | 5,96 |
+    | 1366×768 | 14,02–14,19 | 7,87 | 14,69 | 5,96 |
+    | 390×844 | 16,16 | 8,88 | 16,26 | 5,96 |
+
+  - Seluruh kotak kasir (admin dan kasir): terendah 5,5:1 di 1920 dan 1366, dan 5,96:1 di 390.
+- **Kotak centang (`HdCheckbox`, dipakai "Hanya stok menipis" di Produk dan "Aktif (muncul di kasir)" di form produk):**
+  - input kini 24×24 px, dengan tepi transparan 3 px dan margin −3 px. Kotak 18 px digambar dengan `box-shadow` inset dan garis fokus tetap di tempat yang sama.
+  - Diukur di tiga ukuran: input 24×24, dan klik 1 px dari sudutnya (di luar kotak 18 px) mengubah centang.
+  - Kotak centang "Tampilkan nonaktif" tidak ada di aplikasi; yang ada hanya dua di atas, plus "Ingat saya" di login (tidak diubah, lihat butir terbuka).
+  - **Ditemukan dan diperbaiki: bentrok kelas.** `.hd-centang` juga dipakai tanda centang peta hak akses (B6), dan aturan itu (22 px, inline-grid, garis hijau) menimpa label `HdCheckbox`. Akibatnya kotak centang Produk tampil sebagai kotak kosong bergaris hijau dengan teks terlipat, dan tanda di Hak akses memanjang menjadi 22×32 px. Tanda hak akses diganti nama menjadi `.hd-tanda-boleh`, jadi kotak centang tampil sesuai rancangan B6 dan tanda hak akses kembali persegi 22×22. Bentrok ini terlewat di audit B7.
+- **Lab admin:**
+  - `HdPanel` mendapat pilihan `titleAs` (bawaan `h2`). Kedua lab memakai `h1` untuk judul panelnya, jadi tampilannya sama.
+  - "Beban" 3,61:1 bukan karena warnanya. Panel lab adegan ikut bergulir, jadi baris terakhir jatuh di bawah garis emas dalam panel. Kini yang bergulir hanya isi di dalam bingkai. Setelah digulir ke dalam tampilan, "Beban" 11,21 / 11,15 / 11,06:1 di 1920 / 1366 / 390.
+- **Dihapus** (izin pemilik; pencarian di `app`, `routes`, `resources/js`, `tests`, `config`, `docs`, dan README tidak menemukan pemakai selain berkas itu sendiri):
+  - `resources/js/pages/welcome.tsx`;
+  - `docs/prototipe/sidebar-kopi-senja.html` (folder `docs/prototipe/` kosong);
+  - entri `prototipe` di `.claude/launch.json` lokal (tidak di-commit).
+- **Audit ulang** (`.playwright-mcp/b7b/`): Beranda #kasir, Produk, form produk, Hak akses, kedua lab, dan login di tiga ukuran. Semuanya 200, satu `h1`, tanpa gulir mendatar, tanpa galat konsol, dan tanpa kontras di bawah 4,5:1.
+- **Tes:** tidak ada yang diubah atau dihapus. Pest 632, Vitest 248, Pint, tsc, lint, format, dan build lulus.
+- **Catatan lingkungan:** MySQL XAMPP sempat mati sehingga server dan Pest gagal. MySQL dinyalakan lagi tanpa mengubah data; database pengembangan tetap 9 penjualan.
 
 ## Tahap HD-2D B7: penutup pergantian tampilan (8 Des 2026, selesai)
 

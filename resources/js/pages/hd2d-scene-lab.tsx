@@ -178,9 +178,10 @@ export default function Hd2dSceneLab() {
                 {showPanel ? (
                     <HdPanel
                         solid
+                        titleAs="h1"
                         title="Lab adegan HD-2D"
                         description="Tahap B2b: senja sehabis hujan. Hanya tampilan, tanpa data."
-                        className="absolute top-4 left-4 z-10 max-h-[calc(100dvh-2rem)] w-[min(360px,calc(100vw-2rem))] overflow-y-auto"
+                        className="absolute top-4 left-4 z-10 flex max-h-[calc(100dvh-2rem)] w-[min(360px,calc(100vw-2rem))] flex-col"
                         actions={
                             <HdButton
                                 variant="sekunder"
@@ -191,119 +192,125 @@ export default function Hd2dSceneLab() {
                             </HdButton>
                         }
                     >
-                        <p role="status" className="mb-3 text-sm">
-                            {STATUS_TEXT[status]}
-                        </p>
+                        {/* Tahap B7b: yang bergulir hanya isi di dalam bingkai, jadi
+                            teks tidak pernah lewat di bawah garis emas panel. */}
+                        <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 pb-1">
+                            <p role="status" className="mb-3 text-sm">
+                                {STATUS_TEXT[status]}
+                            </p>
 
-                        <Section title="Mutu efek">
-                            <HdTabs
-                                id="lab-mutu"
-                                label="Mutu efek"
-                                items={QUALITIES}
-                                value={quality}
-                                onValueChange={(v) => {
-                                    setQuality(v as QualityMode);
-                                    setForced('ikut');
-                                }}
-                            />
-                            <HdTabs
-                                id="lab-tingkat"
-                                label="Tingkat mutu paksa"
-                                items={TIERS}
-                                value={forced}
-                                onValueChange={setForced}
-                            />
-                        </Section>
+                            <Section title="Mutu efek">
+                                <HdTabs
+                                    id="lab-mutu"
+                                    label="Mutu efek"
+                                    items={QUALITIES}
+                                    value={quality}
+                                    onValueChange={(v) => {
+                                        setQuality(v as QualityMode);
+                                        setForced('ikut');
+                                    }}
+                                />
+                                <HdTabs
+                                    id="lab-tingkat"
+                                    label="Tingkat mutu paksa"
+                                    items={TIERS}
+                                    value={forced}
+                                    onValueChange={setForced}
+                                />
+                            </Section>
 
-                        <Section title="Tetesan">
-                            <HdTabs
-                                id="lab-tetes"
-                                label="Tingkat tetesan"
-                                items={DRIPS}
-                                value={drips}
-                                onValueChange={(v) => setDrips(v as DripLevel)}
-                            />
-                        </Section>
+                            <Section title="Tetesan">
+                                <HdTabs
+                                    id="lab-tetes"
+                                    label="Tingkat tetesan"
+                                    items={DRIPS}
+                                    value={drips}
+                                    onValueChange={(v) =>
+                                        setDrips(v as DripLevel)
+                                    }
+                                />
+                            </Section>
 
-                        <Section title="Pass efek">
-                            <div className="flex flex-wrap gap-2">
-                                {PASSES.map(({ key, label }) => (
+                            <Section title="Pass efek">
+                                <div className="flex flex-wrap gap-2">
+                                    {PASSES.map(({ key, label }) => (
+                                        <Toggle
+                                            key={key}
+                                            pressed={post[key]}
+                                            disabled={quality === 'ringan'}
+                                            onClick={() =>
+                                                setPost((p) => ({
+                                                    ...p,
+                                                    [key]: !p[key],
+                                                }))
+                                            }
+                                        >
+                                            {label}
+                                        </Toggle>
+                                    ))}
+                                </div>
+                                {quality === 'ringan' && (
+                                    <p className="hd-pesan mt-2">
+                                        Mode Ringan melewati semua pass dan
+                                        mematikan bayangan.
+                                    </p>
+                                )}
+                            </Section>
+
+                            <Section title="Uji">
+                                <div className="flex flex-wrap gap-2">
                                     <Toggle
-                                        key={key}
-                                        pressed={post[key]}
-                                        disabled={quality === 'ringan'}
-                                        onClick={() =>
-                                            setPost((p) => ({
-                                                ...p,
-                                                [key]: !p[key],
-                                            }))
-                                        }
+                                        pressed={frozen}
+                                        onClick={() => setFrozen((f) => !f)}
                                     >
-                                        {label}
+                                        Bekukan waktu
                                     </Toggle>
-                                ))}
-                            </div>
-                            {quality === 'ringan' && (
-                                <p className="hd-pesan mt-2">
-                                    Mode Ringan melewati semua pass dan
-                                    mematikan bayangan.
-                                </p>
-                            )}
-                        </Section>
+                                    <HdButton
+                                        variant="sekunder"
+                                        size="kecil"
+                                        disabled={!scene}
+                                        onClick={() => scene?.flash()}
+                                    >
+                                        Kilatan transaksi
+                                    </HdButton>
+                                    <HdButton
+                                        variant="sekunder"
+                                        size="kecil"
+                                        disabled={!scene}
+                                        onClick={() => scene?.reactToCheckout()}
+                                    >
+                                        Greepy senang
+                                    </HdButton>
+                                    <Toggle
+                                        pressed={fallback}
+                                        onClick={() => setFallback((f) => !f)}
+                                    >
+                                        Latar cadangan
+                                    </Toggle>
+                                    <Toggle
+                                        pressed={showKasir}
+                                        onClick={() => setShowKasir((k) => !k)}
+                                    >
+                                        Panel kasir contoh
+                                    </Toggle>
+                                    <HdButton
+                                        variant="sekunder"
+                                        size="kecil"
+                                        disabled={testing}
+                                        onClick={() => void runMemoryTest()}
+                                    >
+                                        Pasang/lepas 20×
+                                    </HdButton>
+                                </div>
+                                {memory && (
+                                    <p className="hd-pesan mt-2" role="status">
+                                        {memory}
+                                    </p>
+                                )}
+                            </Section>
 
-                        <Section title="Uji">
-                            <div className="flex flex-wrap gap-2">
-                                <Toggle
-                                    pressed={frozen}
-                                    onClick={() => setFrozen((f) => !f)}
-                                >
-                                    Bekukan waktu
-                                </Toggle>
-                                <HdButton
-                                    variant="sekunder"
-                                    size="kecil"
-                                    disabled={!scene}
-                                    onClick={() => scene?.flash()}
-                                >
-                                    Kilatan transaksi
-                                </HdButton>
-                                <HdButton
-                                    variant="sekunder"
-                                    size="kecil"
-                                    disabled={!scene}
-                                    onClick={() => scene?.reactToCheckout()}
-                                >
-                                    Greepy senang
-                                </HdButton>
-                                <Toggle
-                                    pressed={fallback}
-                                    onClick={() => setFallback((f) => !f)}
-                                >
-                                    Latar cadangan
-                                </Toggle>
-                                <Toggle
-                                    pressed={showKasir}
-                                    onClick={() => setShowKasir((k) => !k)}
-                                >
-                                    Panel kasir contoh
-                                </Toggle>
-                                <HdButton
-                                    variant="sekunder"
-                                    size="kecil"
-                                    disabled={testing}
-                                    onClick={() => void runMemoryTest()}
-                                >
-                                    Pasang/lepas 20×
-                                </HdButton>
-                            </div>
-                            {memory && (
-                                <p className="hd-pesan mt-2" role="status">
-                                    {memory}
-                                </p>
-                            )}
-                        </Section>
-
-                        {stats && <Hud stats={stats} />}
+                            {stats && <Hud stats={stats} />}
+                        </div>
                     </HdPanel>
                 ) : (
                     <button

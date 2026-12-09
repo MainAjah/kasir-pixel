@@ -36,13 +36,13 @@ type RowProps = {
     detail?: ReactNode;
     price: ReactNode;
     stock?: ReactNode;
-    /** Stok habis: teks stok merah lembut. */
+    /** Stok habis: teks stok menjadi lencana merah ("Habis"). */
     stockOut?: boolean;
     /** Gambar atau ikon 40 px (gambar piksel tetap tajam). */
     icon?: ReactNode;
     /** Baris aktif: kursor berlian emas berkedip. */
     selected?: boolean;
-    /** Tidak bisa ditambah (mis. stok habis): baris redup, kursor dilarang. */
+    /** Tidak bisa ditambah (mis. stok habis): ikon dan latar redup, teks tetap terbaca, kursor dilarang. */
     disabled?: boolean;
     onActivate?: () => void;
     onPointerEnter?: () => void;
@@ -101,8 +101,9 @@ export default function HdListRow({
                 {stock !== undefined && (
                     <span
                         className={cn(
-                            'hd-baris__stok block',
-                            stockOut && 'hd-baris__stok--habis',
+                            'hd-baris__stok',
+                            // Habis: lencana sebaris (bukan blok selebar kolom).
+                            stockOut ? 'hd-baris__stok--habis' : 'block',
                         )}
                     >
                         {stock}

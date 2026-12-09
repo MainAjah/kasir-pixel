@@ -240,6 +240,7 @@ export default function Hd2dLab() {
                 <div className="mx-auto grid max-w-[1400px] gap-5 p-4 lg:grid-cols-[minmax(0,1fr)_minmax(380px,440px)] lg:p-6">
                     <div className="flex min-w-0 flex-col gap-5">
                         <HdPanel
+                            titleAs="h1"
                             title="Lab komponen HD-2D"
                             description="Tahap B1: token desain dan komponen dasar. Data contoh, tidak membaca database."
                         >

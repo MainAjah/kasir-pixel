@@ -53,7 +53,7 @@ Pergantian ini hanya mengubah tampilan. Logika bisnis, Action, database, REST AP
 Chrome headless dengan ANGLE D3D11 di GPU Intel UHD.
 
 - **Halaman:** 58 pasangan halaman dan peran diuji di 1920×1080, 1366×768, dan 390×844. Semua berstatus sesuai rute, tanpa gulir mendatar, dan tanpa galat konsol yang tidak diharapkan.
-- **Kontras dari piksel nyata:** terendah 5,5:1, kecuali baris barang habis yang sengaja nonaktif dan satu label di lab adegan (lihat batasan).
+- **Kontras dari piksel nyata:** terendah 5,5:1 di semua halaman, termasuk baris barang habis dan kedua lab setelah perbaikan B7b.
 - **Lighthouse aksesibilitas:** 100 di login, Beranda, riwayat, buku anggota, penerimaan barang, hak akses, dan laporan; 96 di Produk.
 - **FPS:** 27–28 di semua tingkat mutu dan di Beranda, kasir, dan login. Ini batas 30 FPS. Draw call per bingkai turun dari 118 (tingkat 0) ke 80 (tingkat 4).
 - **Kebocoran WebGL:** setelah 20 kali keluar-masuk Beranda dan 20 kali keluar-masuk login, semua 42 konteks dilepas dan tidak ada kanvas yang tertinggal.
@@ -64,11 +64,9 @@ Chrome headless dengan ANGLE D3D11 di GPU Intel UHD.
 ## Batasan yang diketahui
 
 - **Butuh WebGL2 untuk adegan.** Tanpa WebGL2, atau bila perangkat terlalu lambat, pengguna melihat gambar latar statis.
-- **Baris barang habis** di kotak kasir sengaja redup (opacity 0,45), jadi kontrasnya 2,2–3,9:1. Ini pengecualian WCAG untuk kontrol nonaktif, dan status "Habis" juga tertulis.
 - **Struk di printer biasa:** aturan `@page` saat ini tidak sah, jadi ukuran kertas ikut dialog cetak, dan di A4 struk tidak rata kiri. Lihat [`cetak-struk.md`](cetak-struk.md).
-- **Lab admin:** tidak punya judul `h1` yang terlihat, dan satu label di lab adegan 3,61:1 di layar HP.
-- **Kotak centang tabel produk** 18×18 px, di bawah saran 24 px (Lighthouse `target-size`).
+- **Kotak centang "Ingat saya" di login** masih 18×18 px. Kotak centang lain sudah punya area ketuk 24 px sejak B7b.
 - **Belum ada `meta description`** (skor SEO Lighthouse 91). Ini tidak penting untuk aplikasi internal.
 - **Beranda tidak menyiarkan penjualan kasir lain secara langsung.** Reverb tidak dipasang (bonus Tahap 8).
-- **Sisa kode lama:** folder `resources/js/diorama/` masih menyimpan sprite pemilik dan pembantu yang dipakai tema baru, jadi namanya tidak lagi cocok. `pages/welcome.tsx` dan `docs/prototipe/` tidak dipakai.
+- **Sisa kode lama:** folder `resources/js/diorama/` masih menyimpan sprite pemilik dan pembantu yang dipakai tema baru, jadi namanya tidak lagi cocok. (`pages/welcome.tsx` dan `docs/prototipe/` sudah dihapus di Tahap B7b.)
 - **Pengukuran di satu mesin** (Intel UHD, Chrome headless). Angka di perangkat lain bisa berbeda.

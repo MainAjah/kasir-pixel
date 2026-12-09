@@ -193,7 +193,7 @@ function HakAksesBody({
                                                 aria-hidden="true"
                                                 className={
                                                     ok
-                                                        ? 'hd-centang'
+                                                        ? 'hd-tanda-boleh'
                                                         : 'hd-tabel__redup'
                                                 }
                                             >
