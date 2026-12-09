@@ -278,3 +278,146 @@ Kredit Tahap A+
 | Jumlah A+                | 38     | 137    |
 Saldo sebelum A+ 977,25, sesudah 840,25. Proyek ini: Tahap A 12,75 + A+ 137
 = 149,75 dari anggaran 300 (sisa 150,25). Quality max tidak dipakai.
+
+
+########################################################################
+TAHAP G (9 Des 2026): animasi gerak greepy
+########################################################################
+Semua memakai gpt_image_2_6, quality xhigh, resolusi 2k, background
+transparent, use_unlim false (dibayar kredit), 3,5 kredit per gambar.
+Maksimal 2 varian per lembar (aturan pemilik), batas tahap 60 kredit.
+image_references = greepy.png milik pemilik (media
+1aa86149-9b7f-4c33-97ff-d5cf11048b04, diunggah dari
+public/assets/hd2d/char/greepy.png 2048 px; berkasnya tidak diubah dan tidak
+di-commit). Tidak ada nama game atau merek di prompt.
+Batch dikirim 8 + 2 karena antrean Higgsfield maksimal 8 job sekaligus
+(permintaan yang ditolak antrean tidak ditagih, lalu dikirim lagi).
+Pasca-proses: docs/referensi-karakter/alat/greepy-anim.cjs, hasilnya
+public/assets/hd2d/char/greepy-anim.png (lihat public/assets/hd2d/CREDITS.md).
+
+Kalimat pembuka yang sama di setiap prompt:
+Pixel art sprite sheet of the exact character in the reference image: a
+small round lime-green blob creature with darker green shading on its lower
+body, one curled sprout antenna on top, two very large white eyes with small
+black pupils, a wide open mouth with dark red inside, a pink heart-shaped
+tongue and small white triangular teeth, and exactly four short stubby
+rounded legs. Keep the same design, proportions, colors and face in every
+frame; no arms, ears, tail or clothing.
+
+Paragraf tata letak yang sama (N = jumlah bingkai):
+Layout: exactly N frames in one single horizontal row, left to right in
+animation order, evenly spaced on a uniform grid with equal empty gaps
+between frames, every frame at the same scale, the character centered
+horizontally in each cell and all frames standing on the same baseline.
+Nothing overlaps between frames.
+
+Paragraf gaya yang sama di setiap prompt:
+Style: clean original HD-2D-inspired pixel art with chunky visible pixels,
+the character drawn on roughly a 40 by 40 pixel grid and scaled up with hard
+square edges, thin dark outline, limited palette taken from the reference
+colors, simple 2 to 3 tone shading, no anti-aliasing, no blur, no glow or
+rim-light halo, no drop shadow, no ground, no text, no numbers, no grid
+lines, no frame borders. Fully transparent background.
+
+========================================================================
+G1. Diam (napas), 3 bingkai - 16:9, 2 varian (TIDAK DIPAKAI)
+========================================================================
+Animation: idle breathing loop, 3 frames, character facing the viewer in a
+three-quarter view like the reference, mouth open. Frame 1 neutral pose,
+frame 2 inhale (body about 5 percent taller and narrower), frame 3 exhale
+(body about 5 percent wider and lower). Feet stay planted.
+job    : 426619cc-e8b1-49bf-8f10-5023ef8f0582 (a),
+         222321ec-57fa-4073-ae4f-fa70051a7898 (b)
+alasan : wajah (pupil, gigi) bergeser antarbingkai setelah diperkecil ke
+         41 px, sehingga napas tampak seperti wajah berkedut. Dibuat ulang
+         di G6.
+kredit : 2 x 3,5 = 7
+
+========================================================================
+G2. Lari, 8 bingkai siklus - 21:9, 2 varian
+========================================================================
+Animation: run cycle loop, 8 frames, side view facing right, the creature
+bounding forward on its four stubby legs with lively squash and stretch,
+legs alternating, antenna bouncing slightly, big eyes looking ahead to the
+right. Frame 8 leads smoothly back into frame 1. Running in place, no
+forward travel between frames.
+job    : c15ec8b7-964c-4832-a676-4b1b09d5a353 (a, DIPILIH),
+         9fb43d33-7b1f-4ca1-a85a-9de9df413ffa (b)
+kredit : 2 x 3,5 = 7
+
+========================================================================
+G3. Loncat, 7 bingkai - 21:9, 2 varian
+========================================================================
+Animation: one jump, 7 frames, side view facing right: 1 crouch
+anticipation (squashed low), 2 takeoff (stretched tall, legs pushing off),
+3 rising (stretched, legs tucked), 4 apex (round, legs tucked, eyes wide),
+5 falling (slightly stretched, legs reaching down), 6 landing impact
+(squashed wide), 7 recover to the normal standing pose. Draw every frame in
+place on the same baseline; do not raise the character inside the image,
+the game engine moves it up.
+job    : 266a8d7e-0f21-4f3f-86ad-fa5b339e9bb0 (a, DIPILIH),
+         80bf7d10-44c4-4f1d-849e-a0a294a78b5c (b)
+kredit : 2 x 3,5 = 7
+
+========================================================================
+G4. Menggelinding, 8 bingkai siklus - 21:9, 2 varian
+========================================================================
+Animation: rolling loop, 8 frames, side view rolling to the right: the
+creature curled up into a tight round ball with its legs tucked in, rotating
+clockwise 45 degrees per frame so frame 8 leads back into frame 1; the eyes,
+mouth and antenna turn around with the ball so the rotation is readable.
+Drawn in place, the ball touching the same baseline in every frame.
+job    : f7355443-8fec-43eb-93d2-d141a2f5d8dd (a, DIPILIH),
+         23dc7a64-3a08-45f1-8c31-d448516a1d1f (b)
+kredit : 2 x 3,5 = 7
+
+========================================================================
+G5. Berputar di tempat, 8 bingkai satu putaran - 21:9, 2 varian
+========================================================================
+Animation: turning around in place, 8 frames, one full 360 degree turn on
+the spot: 1 front view, 2 front three-quarter right, 3 right side profile,
+4 back three-quarter right, 5 back view (only the green back and the antenna
+visible, no face), 6 back three-quarter left, 7 left side profile, 8 front
+three-quarter left. Feet planted on the same baseline, same size in every
+frame.
+job    : e77faeb1-068b-4e11-a947-10929b1ced63 (a),
+         937740c1-2ab1-4970-9665-825b03291910 (b, DIPILIH)
+kredit : 2 x 3,5 = 7
+
+========================================================================
+G6. Diam ulang, 3 bingkai - 21:9, 1 prompt x 2 varian (count 2)
+========================================================================
+image_references: greepy.png (gambar pertama) dan lembar putar b
+937740c1-... (gambar kedua, acuan ukuran piksel dan pose depan). Kalimat
+pembuka memakai "in the first reference image" dan tanpa kalimat "Keep the
+same design ..."; gaya sama.
+Animation: idle breathing loop, 3 frames, the character standing still and
+facing the viewer exactly like the first frame of the second reference
+sheet. Frame 1 neutral pose; frame 2 inhale: the body is 1 to 2 pixels
+taller; frame 3 exhale: the body is 1 to 2 pixels lower and slightly wider.
+The face, both eyes, the pupils, the teeth and the tongue are identical in
+all three frames and stay in the same place; only the body outline and legs
+move a tiny bit.
+Layout: exactly 3 frames in one single horizontal row in the middle of a
+wide canvas, evenly spaced with equal empty gaps, each character about one
+third of the image height, drawn at the same pixel size, scale and level of
+detail as the characters in the second reference sheet, all frames standing
+on the same baseline. Nothing overlaps between frames.
+job    : 482d4675-2c0b-4922-a9bd-649f745e641a (c, DIPILIH),
+         466baa9e-4254-4cd7-9455-c7f6f3a9e3c8 (d)
+kredit : 2 x 3,5 = 7
+
+========================================================================
+Kredit Tahap G
+========================================================================
+| Lembar                  | Gambar | Kredit |
+| G1 diam (a, b)          | 2      | 7      |
+| G2 lari                 | 2      | 7      |
+| G3 loncat               | 2      | 7      |
+| G4 menggelinding        | 2      | 7      |
+| G5 berputar             | 2      | 7      |
+| G6 diam ulang (c, d)    | 2      | 7      |
+| Jumlah G                | 12     | 42     |
+Saldo sebelum G 360,25, sesudah 318,25. Batas tahap 60 (sisa 18). Proyek
+ini: A 12,75 + A+ 137 + G 42 = 191,75 dari anggaran 300 (sisa 108,25).
+Quality max dan Unlimited tidak dipakai. Tidak ada job yang gagal.

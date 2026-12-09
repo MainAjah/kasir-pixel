@@ -21,5 +21,6 @@ Gambar karakter dari pemilik proyek, dipakai di diorama (keputusan revisi 3 dan 
   - `cleanup.js <png> <aturan>`;
   - `addflame.js <png>`;
   - `fixzombie.js <png>`: piksel putih di bawah mulut zombie diwarnai ulang, putih di sela kaki dibuat transparan.
+  - `greepy-anim.cjs --varian` atau `--pilih diam=c,lari=a,…`: lembar gerak greepy dari Higgsfield (`tmp/greepy_raw/`, tidak di-commit) menjadi atlas `public/assets/hd2d/char/greepy-anim.png` (Tahap G), beserta lembar kontak dan laporan mutu di `tmp/greepy-anim/`.
 
 **Hak cipta.** Karakter ini milik pemegang hak masing-masing, dan gambar sumbernya kemungkinan karya penggemar orang lain. Gambar no. 6 memuat nama pembuat pola ("Nattmi", t.me/nattmipin). Tulisan itu dibuang dari sprite, tetapi pembuatnya sebaiknya dicantumkan bila sprite dipakai. Aman untuk tugas kuliah dan demo di kelas. Jangan dipublikasikan atau dikomersialkan tanpa izin.
