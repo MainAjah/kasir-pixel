@@ -49,8 +49,8 @@ Tidak ada yang wajib. Semua butir di bawah kecil, dan sebagian perlu izin karena
 
 ## Keadaan terakhir dan langkah berikutnya
 
-- **Terakhir (14 Des 2026):** Tahap G3 (dua perbaikan kecil setelah G2) sedang berjalan di cabang `feature/greepy-anim`. Commit (a): hitung ulang jalur greepy di Beranda ditunda sampai ukuran tenang (120 ms); greepy disembunyikan selama menunggu.
-- **Berikutnya:** commit (b) gerak dikurangi duduk di awal jalur lantai; commit (c) dokumentasi.
+- **Terakhir (14 Des 2026):** Tahap G3 (dua perbaikan kecil setelah G2) sedang berjalan di cabang `feature/greepy-anim`. Commit (a): hitung ulang jalur greepy di Beranda ditunda sampai ukuran tenang (120 ms); greepy disembunyikan selama menunggu. Commit (b): gerak dikurangi, greepy duduk di awal jalur lantai Beranda, atau tersembunyi tanpa jalur.
+- **Berikutnya:** commit (c) dokumentasi.
 - **Sebelumnya (14 Des 2026):** Tahap G2 (jalur greepy di Beranda) selesai dalam tiga commit di cabang `feature/greepy-anim`:
   - (a) jalur lantai dinamis (`critter-floor.ts`), jalur terbuka, ambang 1,5 satuan, dan pilihan gerak menurut panjang jalur;
   - (b) pemasangan di Beranda (`setCritterSpace`, calon geseran adegan) dan tesnya;

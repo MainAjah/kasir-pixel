@@ -16,9 +16,12 @@ import {
     CRITTER_MAX_LIFT,
     CRITTER_MIN_PATH,
     CRITTER_SAFE_MARGIN,
+    CRITTER_SIT,
     Critter,
     RUN,
     critterScreenBox,
+    longestRun,
+    pathAt,
     sampleLine,
 } from './critter';
 import type {
@@ -593,5 +596,127 @@ describe('pilihan gerak mengikuti panjang jalur (Tahap G2)', () => {
                 m.states.has(s as CritterPose['state']),
             ),
         ).toBe(true);
+    });
+});
+
+describe('gerak dikurangi di Beranda (Tahap G3)', () => {
+    const STILL: CritterContext = { motion: false, isWet: () => false };
+
+    for (const guard of [true, false]) {
+        const label = guard ? 'dialog penjaga tampil' : 'tanpa dialog penjaga';
+
+        it.each(Object.keys(LAYOUTS))(
+            `%s, ${label}: duduk di awal jalur lantai, atau tersembunyi tanpa jalur`,
+            (name) => {
+                const { frame, space, route } = resolve(LAYOUTS[name], guard);
+                const critter = new Critter(7);
+                critter.setPath(route?.path ?? null, route?.flags ?? null);
+                const a = critter.update(1, STILL).pose;
+                const b = critter.update(1, STILL).pose;
+
+                // Adegan diam: pose yang sama di tiap bingkai.
+                expect(a).toEqual(b);
+                expect(a.state).toBe('duduk');
+                expect(a.visible).toBe(route !== null);
+
+                if (!route) {
+                    return;
+                }
+
+                // Titik awal potongan jalur lantai hasil hitungan.
+                const run = route.flags && longestRun(route.flags);
+                const start = route.path.points[run ? run.start : 0];
+                expect(a.x).toBeCloseTo(start[0], 9);
+                expect(a.z).toBeCloseTo(start[1], 9);
+
+                // Sprite duduk 8% lebih lebar dari sel (skala 1,08; 4–7 px di
+                // tiap sisi): tetap di ruang terbuka, paling tidak 16 px dari
+                // menu, kotak, dan dialog, dan tidak menutupi zombie.
+                const cell = critterScreenBox(a.x, a.z, frame);
+                const grow = ((a.scaleX - 1) / 2) * (cell.right - cell.left);
+                const box = {
+                    ...cell,
+                    left: cell.left - grow,
+                    right: cell.right + grow,
+                };
+                const m = 16;
+                expect(grow).toBeLessThanOrEqual(CRITTER_SAFE_MARGIN - m);
+                expect(box.left).toBeGreaterThanOrEqual(space.bounds.left + m);
+                expect(box.right).toBeLessThanOrEqual(space.bounds.right - m);
+                expect(box.top).toBeGreaterThanOrEqual(space.bounds.top + m);
+                expect(box.bottom).toBeLessThanOrEqual(space.bounds.bottom - m);
+
+                for (const r of space.blocked) {
+                    expect(
+                        overlaps(box, {
+                            left: r.left - m,
+                            top: r.top - m,
+                            right: r.right + m,
+                            bottom: r.bottom + m,
+                        }),
+                    ).toBe(false);
+                }
+
+                expect(overlaps(box, zombieRect(frame))).toBe(false);
+            },
+        );
+    }
+
+    it('tanpa jalur yang sah (tidak ada ruang, atau jalur lebih pendek dari ambang): tersembunyi', () => {
+        const none = new Critter(1);
+        none.setPath(null);
+        expect(none.update(1, STILL).pose.visible).toBe(false);
+
+        const short = new Critter(1);
+        short.setPath(sampleLine([0, 3], [CRITTER_MIN_PATH - 0.2, 3]));
+        expect(short.update(1, STILL).pose.visible).toBe(false);
+
+        const ok = new Critter(1);
+        ok.setPath(sampleLine([0, 3], [CRITTER_MIN_PATH + 0.2, 3]));
+        const pose = ok.update(1, STILL).pose;
+        expect(pose.visible).toBe(true);
+        expect([pose.x, pose.z]).toEqual([0, 3]);
+    });
+
+    it('jalur hilang lalu muncul lagi (jendela ditarik): tersembunyi, lalu duduk di awal jalur baru', () => {
+        const critter = new Critter(4);
+        critter.setPath(sampleLine([-2, 3], [2, 3]));
+        critter.setPath(null);
+        expect(critter.update(1, STILL).pose.visible).toBe(false);
+
+        critter.setPath(sampleLine([1, 2], [4, 2.5]));
+        const pose = critter.update(1, STILL).pose;
+        expect(pose.visible).toBe(true);
+        expect([pose.x, pose.z]).toEqual([1, 2]);
+    });
+
+    it('login dan lab (jalur angka delapan) tidak berubah: tetap duduk di titik tetap dan terlihat', () => {
+        const critter = new Critter(2);
+        critter.setArea(critter.path.points.map((_, i) => i < 20));
+        const pose = critter.update(1, STILL).pose;
+
+        expect([pose.x, pose.z]).toEqual([...CRITTER_SIT]);
+        expect(pose.visible).toBe(true);
+
+        // Beranda lalu login lagi (adegan yang sama): kembali ke titik tetap.
+        critter.setPath(sampleLine([0, 3], [3, 3]));
+        critter.setArea(null);
+        expect([critter.sitPose().x, critter.sitPose().z]).toEqual([
+            ...CRITTER_SIT,
+        ]);
+    });
+
+    it('hanya gerak dikurangi yang berubah: dengan gerak, jalur dan pilihan gerak tetap sama', () => {
+        const line = sampleLine([0, 3], [6, 3]);
+        const a = new Critter(9);
+        const b = new Critter(9);
+        a.setPath(line);
+        b.setPath(line);
+        b.update(1, STILL);
+
+        const at = (c: Critter) =>
+            simulate(c, 10).map((p) => [p.state, p.x.toFixed(4)].join(' '));
+        expect(at(b)).toEqual(at(a));
+        expect(pathAt(line, 0)).toMatchObject({ x: 0, z: 3 });
     });
 });

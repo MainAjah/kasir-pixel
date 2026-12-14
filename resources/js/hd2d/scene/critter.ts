@@ -480,6 +480,11 @@ export class Critter {
     /** Potongan jalur yang terlihat [lo, hi] (satuan); null = seluruh jalur. */
     private span: { lo: number; hi: number } | null = null;
     private hidden = false;
+    /**
+     * Gerak dikurangi: duduk di `CRITTER_SIT` (login, lab; `setArea`) atau di
+     * awal jalur lantai Beranda (`setPath`, Tahap G3).
+     */
+    private sitOnPath = false;
     private plan: Plan = { kind: 'diam', duration: 0.4 };
     private queue: Plan[] = [];
     private t = 0;
@@ -523,7 +528,8 @@ export class Critter {
      * atau null = seluruh jalur.
      */
     setArea(flags: readonly boolean[] | null): void {
-        this.setPath(CRITTER_LOOP, flags);
+        this.sitOnPath = false;
+        this.usePath(CRITTER_LOOP, flags);
     }
 
     /**
@@ -531,11 +537,21 @@ export class Critter {
      * memakai deret terpanjang (null = seluruh jalur). `path` null, tanpa
      * titik yang boleh, atau potongan lebih pendek dari `CRITTER_MIN_PATH`:
      * disembunyikan. Posisi pindah ke titik terdekat di potongan baru; bila
-     * jauh dari tempat semula, greepy berhenti dulu (jeda diam).
+     * jauh dari tempat semula, greepy berhenti dulu (jeda diam). Gerak
+     * dikurangi (Tahap G3): duduk di awal potongan, atau tersembunyi tanpa
+     * jalur.
      */
     setPath(
         path: SampledPath | null,
         flags: readonly boolean[] | null = null,
+    ): void {
+        this.sitOnPath = true;
+        this.usePath(path, flags);
+    }
+
+    private usePath(
+        path: SampledPath | null,
+        flags: readonly boolean[] | null,
     ): void {
         const run = path && flags ? longestRun(flags) : null;
 
@@ -764,6 +780,22 @@ export class Critter {
         }
     }
 
+    /**
+     * Pose duduk (gerak dikurangi, greepy-40 asli). Login dan lab: titik tetap
+     * `CRITTER_SIT`, selalu terlihat (tidak berubah). Beranda (Tahap G3): di
+     * awal potongan jalur lantai, jadi di ruang terbuka; tanpa jalur yang sah
+     * greepy disembunyikan.
+     */
+    sitPose(): CritterPose {
+        if (!this.sitOnPath) {
+            return { ...SIT_POSE };
+        }
+
+        const at = pathAt(this.route, this.span?.lo ?? 0);
+
+        return { ...SIT_POSE, x: at.x, z: at.z, visible: !this.hidden };
+    }
+
     /** Geser sepanjang jalur sejauh `delta` (searah `dir`), dijaga di potongan. */
     private move(delta: number): void {
         this.s += this.dir * delta;
@@ -780,7 +812,7 @@ export class Critter {
         const events: CritterEvent[] = [];
 
         if (!ctx.motion) {
-            return { pose: { ...SIT_POSE }, events };
+            return { pose: this.sitPose(), events };
         }
 
         this.t += dt;
