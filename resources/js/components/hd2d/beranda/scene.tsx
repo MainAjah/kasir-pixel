@@ -1,55 +1,52 @@
 import { useEffect, useState } from 'react';
 import type { Ref, RefObject } from 'react';
-import {
-    KASIR_PANEL,
-    kasirShiftFrame,
-    kasirViewFrame,
-} from '@/components/hd2d/kasir-logic';
+import { KASIR_PANEL, kasirViewFrame } from '@/components/hd2d/kasir-logic';
 import HdSceneBackdrop from '@/components/hd2d/scene-backdrop';
 import type { BackdropStatus } from '@/components/hd2d/scene-backdrop';
 import type { ScreenRect } from '@/hd2d/scene/critter';
+import type { CritterSpace } from '@/hd2d/scene/critter-floor';
 import type { HD2DScene, ViewFrame } from '@/hd2d/scene/hd2d-scene';
-import { berandaSceneShift } from './scene-logic';
+import { berandaFrames } from './scene-logic';
 
 /** Gambar senja yang sama dengan latar cadangan login. */
 const LATAR_CADANGAN = '/assets/hd2d/latar/konsep-senja.png';
 
 /**
- * Bingkai adegan untuk kasir di Beranda. Kotak kerja di kanan (mulai 768 px):
- * adegan layar penuh, digeser ke kiri bila kotak menutupi lapak (null tanpa
- * geseran). Layar kecil: seluruh toko di pita atas dialog penjaga. Kotak
- * bertumpuk di layar lebar (isi halaman terlalu sempit, mis. menu samping
- * terbuka di 900 px) dan tanpa kotak kasir (bendahara): null, layar penuh.
+ * Calon bingkai adegan untuk kasir di Beranda, urut dari yang paling disukai
+ * (adegan memilih yang memberi greepy lantai cukup, Tahap G2). Kotak kerja di
+ * kanan (mulai 768 px): adegan layar penuh, digeser ke kiri bila kotak
+ * menutupi lapak (null tanpa geseran), lalu calon geseran lain yang tetap
+ * memperlihatkan lapak dan zombie (`berandaFrames`). Layar kecil: seluruh toko
+ * di pita atas dialog penjaga. Kotak bertumpuk di layar lebar (isi halaman
+ * terlalu sempit, mis. menu samping terbuka di 900 px) dan tanpa kotak kasir
+ * (bendahara): null, layar penuh.
  */
-function measureFrame(): ViewFrame | null {
+function measureFrames(): (ViewFrame | null)[] {
     const content = document.querySelector('.hd-halaman__konten');
     const panel = document.querySelector('.hd-kasir__panel');
     const guard = document.querySelector('.hd-kasir__penjaga');
 
     if (!content || !panel) {
-        return null;
+        return [null];
     }
 
     const width = window.innerWidth;
     const height = window.innerHeight;
-    const left = content.getBoundingClientRect().left;
+    const box = content.getBoundingClientRect();
 
     if (width >= KASIR_PANEL.sideLayoutMin) {
         // Kotak di samping = diposisikan absolut (lihat @container kasir-isi).
         if (getComputedStyle(panel).position !== 'absolute') {
-            return null;
+            return [null];
         }
 
-        return kasirShiftFrame(
+        return berandaFrames({
             width,
             height,
-            berandaSceneShift({
-                width,
-                height,
-                left,
-                right: panel.getBoundingClientRect().left,
-            }),
-        );
+            left: box.left,
+            top: box.top,
+            right: panel.getBoundingClientRect().left,
+        });
     }
 
     // Layar kecil: dialog penjaga bertumpuk di atas kotak, lapak di atasnya.
@@ -58,17 +55,16 @@ function measureFrame(): ViewFrame | null {
         guard?.getBoundingClientRect().top ?? Infinity,
     );
 
-    return kasirViewFrame(width, limit);
+    return [kasirViewFrame(width, limit)];
 }
 
 /**
- * Area tempat greepy boleh terlihat (px kanvas adegan, Tahap G): di dalam isi
- * halaman (kanan menu samping, bawah kepala halaman). Kotak kasir di samping
- * (mulai 768 px): di kiri kotak dan di atas dialog penjaga. Kotak bertumpuk
- * (layar kecil, atau menu terbuka di layar sempit): di atas dialog dan kotak.
- * Greepy memakai potongan jalurnya yang utuh di dalam area (HD2DScene).
+ * Ruang terbuka untuk greepy (px kanvas adegan, Tahap G2): isi halaman (kanan
+ * menu samping, bawah kepala halaman), dikurangi kotak kasir dan dialog
+ * penjaga di mana pun letaknya (di samping mulai 768 px, bertumpuk di layar
+ * kecil). Greepy berlari di lantai yang terlihat utuh di ruang ini (HD2DScene).
  */
-function measureCritterArea(): ScreenRect | null {
+function measureCritterSpace(): CritterSpace | null {
     const host = document.querySelector('.hd-beranda__adegan');
     const content = document.querySelector('.hd-halaman__konten');
 
@@ -77,29 +73,24 @@ function measureCritterArea(): ScreenRect | null {
     }
 
     const origin = host.getBoundingClientRect();
-    const box = content.getBoundingClientRect();
-    const panel = document.querySelector('.hd-kasir__panel');
-    const guard = document.querySelector('.hd-kasir__penjaga');
-    let right = box.right;
-    let bottom = box.bottom;
+    const local = (el: Element): ScreenRect => {
+        const r = el.getBoundingClientRect();
 
-    if (panel) {
-        const panelBox = panel.getBoundingClientRect();
-        const guardTop = guard?.getBoundingClientRect().top ?? Infinity;
-
-        if (getComputedStyle(panel).position === 'absolute') {
-            right = Math.min(right, panelBox.left);
-            bottom = Math.min(bottom, guardTop);
-        } else {
-            bottom = Math.min(bottom, panelBox.top, guardTop);
-        }
-    }
+        return {
+            left: r.left - origin.left,
+            top: r.top - origin.top,
+            right: r.right - origin.left,
+            bottom: r.bottom - origin.top,
+        };
+    };
 
     return {
-        left: box.left - origin.left,
-        top: box.top - origin.top,
-        right: right - origin.left,
-        bottom: bottom - origin.top,
+        bounds: local(content),
+        blocked: ['.hd-kasir__panel', '.hd-kasir__penjaga'].flatMap((q) => {
+            const el = document.querySelector(q);
+
+            return el ? [local(el)] : [];
+        }),
     };
 }
 
@@ -121,8 +112,10 @@ type Props = {
  * gerak dikurangi, dan `dispose()` saat halaman ditinggalkan (semuanya di
  * HdSceneBackdrop). Untuk kasir (7 Des 2026) zoom-nya sama dengan halaman
  * kasir lama: gambar digeser ke kiri bila kotak kerja di kanan menutupi
- * lapak; di layar kecil seluruh toko di pita atas dialog penjaga. Bila adegan
- * gagal, gambar senja tampil. Hanya hiasan.
+ * lapak; di layar kecil seluruh toko di pita atas dialog penjaga. Tahap G2:
+ * bila greepy tidak punya lantai yang cukup, gambar sedikit digeser atau
+ * dinaikkan (lapak dan zombie tetap terlihat). Bila adegan gagal, gambar senja
+ * tampil. Hanya hiasan.
  */
 export default function BerandaScene({
     onScene,
@@ -144,14 +137,14 @@ export default function BerandaScene({
         }
 
         const apply = () => {
-            const frame = kasir ? measureFrame() : null;
+            const frame = scene.setCritterSpace(
+                measureCritterSpace(),
+                kasir ? measureFrames() : [null],
+            );
 
             if (frameRef) {
                 frameRef.current = frame;
             }
-
-            scene.setViewFrame(frame);
-            scene.setCritterArea(measureCritterArea());
         };
         // Ukuran isi dan kotak berubah saat jendela berubah, saat menu
         // diciutkan, dan saat kotak kasir selesai dimuat.

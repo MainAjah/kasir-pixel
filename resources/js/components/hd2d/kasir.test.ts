@@ -416,8 +416,14 @@ describe('tata letak', () => {
         expect(puddles).toContain(
             'view.fullHeight - view.offsetY - view.height,',
         );
-        expect(berandaScene).toContain('scene.setViewFrame(frame);');
-        expect(berandaScene).toContain('kasirShiftFrame(');
+        // Tahap G2: Beranda memberi calon bingkai (geseran B6 lebih dulu);
+        // adegan memilih satu lewat setCritterSpace lalu setViewFrame.
+        expect(berandaScene).toContain('scene.setCritterSpace(');
+        expect(berandaScene).toContain('berandaFrames({');
+        expect(read('./beranda/scene-logic.ts')).toContain(
+            'const first = kasirShiftFrame(width, height, base);',
+        );
+        expect(scene).toContain('this.setViewFrame(options[index]);');
         expect(page).not.toContain('setViewFrame(');
     });
 

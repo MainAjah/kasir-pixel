@@ -48,7 +48,9 @@ Tidak ada yang wajib. Semua butir di bawah kecil, dan sebagian perlu izin karena
 
 ## Keadaan terakhir dan langkah berikutnya
 
-- **Terakhir (10 Des 2026):** Tahap G (animasi greepy) selesai dalam tiga commit di cabang `feature/greepy-anim`:
+- **Terakhir (14 Des 2026):** Tahap G2 (jalur greepy di Beranda) sedang berjalan di cabang `feature/greepy-anim`. Commit (a) selesai: jalur lantai dinamis (`critter-floor.ts`), jalur terbuka dan ambang 1,5 satuan di `critter.ts`, dan pilihan gerak menurut panjang jalur.
+- **Berikutnya:** commit (b) memasang jalur lantai di Beranda (`setCritterSpace`, calon geseran adegan), beserta tesnya; commit (c) dokumentasi.
+- **Sebelumnya (10 Des 2026):** Tahap G (animasi greepy) selesai dalam tiga commit di cabang `feature/greepy-anim`:
   - (a) atlas `greepy-anim.png`, skrip pasca-proses, dan prompt;
   - (b) mesin keadaan gerak, integrasi adegan, tombol lab, dan `greepy.test.ts`;
   - (c) dokumentasi (catatan ini dan kedua `CREDITS.md`).

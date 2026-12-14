@@ -4,7 +4,13 @@
  * bingkai `HD2DScene.setViewFrame` (x negatif = geser ke kiri, perspektif dan
  * cahaya tetap). `height` = tinggi bingkai pandangan dasar.
  */
-import { STALL_PANEL_MARGIN, STALL_SPAN_NDC } from '../kasir-logic';
+import {
+    STALL_PANEL_MARGIN,
+    STALL_SPAN_NDC,
+    STALL_SPAN_NDC_Y,
+    kasirShiftFrame,
+} from '../kasir-logic';
+import type { ViewFrame } from '@/hd2d/scene/hd2d-scene';
 
 export type SceneRoom = {
     /** Lebar dan tinggi kanvas adegan (layar penuh). */
@@ -54,4 +60,80 @@ export function berandaSceneShift(room: SceneRoom): number {
         (room.left + room.right - STALL_PANEL_MARGIN) / 2;
 
     return Math.max(0, Math.round(fits ? toClear : toCenter));
+}
+
+/**
+ * Calon geseran adegan untuk memberi greepy lantai di Beranda (Tahap G2).
+ * `step` = jarak antarcalon (px); naik paling tinggi `maxRaise` × tinggi
+ * layar, dan naik dihitung `raiseCost` kali lebih mahal dari geser datar
+ * (adegan yang naik memotong atap dan memperlihatkan lebih banyak jalan).
+ */
+export const CRITTER_VIEW = {
+    step: 20,
+    maxRaise: 0.25,
+    raiseCost: 1.5,
+} as const;
+
+/**
+ * Bingkai adegan kasir Beranda yang boleh dipakai, urut dari perubahan
+ * terkecil terhadap geseran B6 (`berandaSceneShift`, yang selalu pertama).
+ * Geseran datar: lapak tetap utuh di ruang terbuka (dari tepi kiri ruang
+ * sampai 24 px dari panel); bila lapak tidak muat utuh, geseran datar tetap.
+ * Naik: puncak lapak tetap paling tidak 24 px di bawah kepala halaman (`top`),
+ * jadi lapak dan zombie selalu terlihat. Adegan memilih calon pertama yang
+ * memberi greepy lintasan cukup (`pickCritterFrame`). null = tanpa geseran.
+ */
+export function berandaFrames(
+    room: SceneRoom & { top: number },
+): (ViewFrame | null)[] {
+    const base = berandaSceneShift(room);
+    const { width, height } = room;
+    const first = kasirShiftFrame(width, height, base);
+
+    if (width <= 0 || height <= 0) {
+        return [first];
+    }
+
+    const stall = stallSpan(width, height);
+    // Geseran (px ke kiri) supaya lapak 24 px dari panel, dan supaya tepi kiri
+    // lapak tepat di tepi kiri ruang terbuka.
+    const lo = Math.ceil(stall.right - (room.right - STALL_PANEL_MARGIN));
+    const hi = Math.floor(stall.left - room.left);
+    const shifts = new Set([base]);
+
+    if (lo <= hi) {
+        for (let s = lo; s < hi; s += CRITTER_VIEW.step) {
+            shifts.add(s);
+        }
+
+        shifts.add(hi);
+    }
+
+    const stallTop = ((1 - STALL_SPAN_NDC_Y.top) / 2) * height;
+    const maxRaise = Math.max(
+        0,
+        Math.min(
+            Math.floor(CRITTER_VIEW.maxRaise * height),
+            Math.floor(stallTop - (room.top + STALL_PANEL_MARGIN)),
+        ),
+    );
+    const options: { shift: number; raise: number; cost: number }[] = [];
+
+    for (const shift of shifts) {
+        for (let raise = 0; raise <= maxRaise; raise += CRITTER_VIEW.step) {
+            options.push({
+                shift,
+                raise,
+                cost: Math.abs(shift - base) + CRITTER_VIEW.raiseCost * raise,
+            });
+        }
+    }
+
+    options.sort((a, b) => a.cost - b.cost || a.raise - b.raise);
+
+    return options.map(({ shift, raise }) =>
+        shift === base && raise === 0
+            ? first
+            : { x: -shift || 0, y: -raise || 0, width, height },
+    );
 }

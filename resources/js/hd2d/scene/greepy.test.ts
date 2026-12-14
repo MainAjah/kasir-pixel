@@ -1,12 +1,7 @@
 import { readFileSync, statSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vite-plus/test';
-import { berandaSceneShift } from '@/components/hd2d/beranda/scene-logic';
-import {
-    kasirPanelWidth,
-    kasirShiftFrame,
-    kasirViewFrame,
-} from '@/components/hd2d/kasir-logic';
+import { kasirViewFrame } from '@/components/hd2d/kasir-logic';
 import { loginPanelSpan } from '@/components/hd2d/login-logic';
 import { CRITTER_SPRITE, critterCell } from './assets';
 import {
@@ -433,45 +428,8 @@ describe('greepy di tata letak halaman (tidak keluar bingkai, tidak di bawah pan
         },
     );
 
-    it.each([
-        // Lebar, tinggi, tepi kiri isi halaman (menu samping), atas dialog penjaga
-        // (terukur di Playwright, 9 Des 2026), lalu terlihat atau tidak.
-        [1920, 1080, 272, 938, true],
-        [1366, 768, 60, 626, true],
-        [1366, 768, 272, 626, false],
-        [1280, 800, 60, 650, false],
-        [1024, 768, 272, 579, false],
-        [900, 700, 60, 560, false],
-        [768, 1024, 60, 880, false],
-        [768, 600, 60, 450, false],
-    ])(
-        'kasir di Beranda %i×%i, menu %i px: di kiri kotak kerja, di atas dialog penjaga',
-        (w, h, left, guardTop, shown) => {
-            const panelLeft = w - 20 - kasirPanelWidth(w, w - left - 40)!;
-            const shift = berandaSceneShift({
-                width: w,
-                height: h,
-                left,
-                right: panelLeft,
-            });
-            const frame = kasirShiftFrame(w, h, shift) ?? {
-                x: 0,
-                y: 0,
-                width: w,
-                height: h,
-            };
-            const result = staysInside(frame, {
-                left,
-                top: 66,
-                right: panelLeft,
-                bottom: guardTop,
-            });
-
-            // Jalur lama ada di kiri bawah: di bawah menu samping atau dialog
-            // penjaga greepy disembunyikan, bukan tertutup.
-            expect(result.visible > 0).toBe(shown);
-        },
-    );
+    // Kasir di Beranda (menu samping, kotak kerja, dialog penjaga): jalur
+    // lantai dinamis Tahap G2, dites di critter-floor.test.ts.
 });
 
 /** PNG RGBA 8 bit (semua filter baris). */
@@ -688,10 +646,10 @@ describe('integrasi adegan', () => {
         );
     });
 
-    it('Beranda memberi area greepy dari menu samping, kotak kerja, dan dialog penjaga', () => {
-        expect(beranda).toContain(
-            'scene.setCritterArea(measureCritterArea());',
-        );
-        expect(beranda).toContain("'.hd-kasir__penjaga'");
+    it('Beranda memberi ruang greepy dari menu samping, kotak kerja, dan dialog penjaga', () => {
+        expect(beranda).toContain('scene.setCritterSpace(');
+        expect(beranda).toContain('measureCritterSpace(),');
+        expect(beranda).toContain("['.hd-kasir__panel', '.hd-kasir__penjaga']");
+        expect(scene).toContain('critterRoute(frame, this.critterSpace)');
     });
 });

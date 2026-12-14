@@ -114,13 +114,15 @@ import {
 } from './logic';
 import type { DripLevel, MotionSettings, QualityMode } from './logic';
 import { AMBIENT, FOG, HORIZON_DRIFT_PERIOD, SKY, SPILL } from './palette';
-import { Critter, CRITTER_PX, critterVisibility } from './critter';
-import type {
-    CritterMotion,
-    CritterPose,
-    RunLength,
-    ScreenRect,
+import {
+    Critter,
+    CRITTER_LOOP,
+    CRITTER_PX,
+    critterVisibility,
 } from './critter';
+import type { CritterMotion, CritterPose, RunLength } from './critter';
+import { critterRoute, pickCritterFrame } from './critter-floor';
+import type { CritterSpace } from './critter-floor';
 import { ALL_POST, HdPost } from './post';
 import type { PostSwitches } from './post';
 import { Puddles } from './puddles';
@@ -258,8 +260,13 @@ export class HD2DScene {
     private critterShadow: Mesh<PlaneGeometry, MeshBasicMaterial> | null = null;
     /** Tekstur greepy adalah atlas (bukan gumpalan cadangan satu bingkai). */
     private critterAtlas = false;
-    /** Area kanvas tempat greepy boleh terlihat (px CSS); null = seluruh kanvas. */
-    private critterArea: ScreenRect | null = null;
+    /**
+     * Ruang terbuka greepy di Beranda (px CSS kanvas, Tahap G2); null = jalur
+     * angka delapan di seluruh kanvas (login, lab).
+     */
+    private critterSpace: CritterSpace | null = null;
+    /** Masukan `setCritterSpace` terakhir, supaya pemanggilan sama dilewati. */
+    private critterKey = '';
     private critterLabel: string | null = null;
 
     private qualityMode: QualityMode;
@@ -1133,43 +1140,81 @@ export class HD2DScene {
     }
 
     /**
-     * Area kanvas (px CSS, dari kiri atas kanvas) tempat greepy boleh terlihat:
-     * di luar menu samping, panel kerja, dan dialog. Greepy hanya memakai
-     * potongan jalur yang selnya (sampai puncak loncat) utuh di dalam area,
-     * berjarak 24 px dari tepinya. null = seluruh kanvas.
+     * Beranda (Tahap G2): ruang terbuka untuk greepy (px CSS kanvas: isi
+     * halaman, dikurangi panel kerja dan dialog penjaga) dan calon bingkai
+     * pandangan, urut dari yang paling disukai (null = seluruh kanvas). Adegan
+     * memakai calon pertama yang memberi greepy lintasan cukup
+     * (`pickCritterFrame`), lalu jalur lantai terpanjang di ruang itu
+     * (`critterRoute`); tanpa lintasan yang cukup greepy disembunyikan.
+     * Mengembalikan bingkai yang dipakai. `space` null = jalur angka delapan
+     * di seluruh kanvas.
      */
-    setCritterArea(area: ScreenRect | null): void {
-        const values = area && [area.left, area.top, area.right, area.bottom];
+    setCritterSpace(
+        space: CritterSpace | null,
+        frames: readonly (ViewFrame | null)[] = [this.viewFrame],
+    ): ViewFrame | null {
+        const round = (r: {
+            left: number;
+            top: number;
+            right: number;
+            bottom: number;
+        }) => ({
+            left: Math.round(r.left),
+            top: Math.round(r.top),
+            right: Math.round(r.right),
+            bottom: Math.round(r.bottom),
+        });
         const next =
-            area && values?.every(Number.isFinite)
+            space &&
+            [space.bounds, ...space.blocked].every((r) =>
+                [r.left, r.top, r.right, r.bottom].every(Number.isFinite),
+            )
                 ? {
-                      left: Math.round(area.left),
-                      top: Math.round(area.top),
-                      right: Math.round(area.right),
-                      bottom: Math.round(area.bottom),
+                      bounds: round(space.bounds),
+                      blocked: space.blocked.map(round),
                   }
                 : null;
-        const prev = this.critterArea;
+        const options = frames.length > 0 ? frames : [null];
+        const key = JSON.stringify([next, options, this.width, this.height]);
 
-        if (
-            this.disposed ||
-            (next === null && prev === null) ||
-            (next &&
-                prev &&
-                next.left === prev.left &&
-                next.top === prev.top &&
-                next.right === prev.right &&
-                next.bottom === prev.bottom)
-        ) {
-            return;
+        if (this.disposed || key === this.critterKey) {
+            return this.viewFrame;
         }
 
-        this.critterArea = next;
-        this.updateCritterArea();
+        this.critterKey = key;
+        this.critterSpace = next;
+        let index = 0;
+
+        if (next && options.length > 1) {
+            const whole = {
+                x: 0,
+                y: 0,
+                width: this.width,
+                height: this.height,
+            };
+            index = pickCritterFrame(
+                options.map((f) => f ?? whole),
+                next,
+            ).index;
+        }
+
+        const before = this.viewFrame;
+        this.setViewFrame(options[index]);
+
+        // setViewFrame menghitung ulang jalur bila bingkainya berubah.
+        if (this.viewFrame === before) {
+            this.updateCritterArea();
+        }
+
         this.loop.invalidate();
+
+        return this.viewFrame;
     }
 
-    /** Hitung ulang potongan jalur greepy yang terlihat (ukuran, bingkai, area). */
+    /**
+     * Hitung ulang jalur greepy (ukuran, bingkai, ruang terbuka): jalur lantai
+     * di Beranda, potongan angka delapan yang terlihat di tempat lain.
+     */
     private updateCritterArea(): void {
         const frame = this.viewFrame ?? {
             x: 0,
@@ -1177,15 +1222,21 @@ export class HD2DScene {
             width: this.width,
             height: this.height,
         };
-        const area = this.critterArea;
-        const bounds = {
-            left: Math.max(0, area?.left ?? 0),
-            top: Math.max(0, area?.top ?? 0),
-            right: Math.min(this.width, area?.right ?? this.width),
-            bottom: Math.min(this.height, area?.bottom ?? this.height),
-        };
+
+        if (this.critterSpace) {
+            const route = critterRoute(frame, this.critterSpace);
+            this.critter.setPath(route?.path ?? null, route?.flags ?? null);
+
+            return;
+        }
+
         this.critter.setArea(
-            critterVisibility(this.critter.path.points, frame, bounds),
+            critterVisibility(CRITTER_LOOP.points, frame, {
+                left: 0,
+                top: 0,
+                right: this.width,
+                bottom: this.height,
+            }),
         );
     }
 

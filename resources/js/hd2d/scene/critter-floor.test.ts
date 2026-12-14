@@ -1,0 +1,597 @@
+import { describe, expect, it } from 'vite-plus/test';
+import {
+    CRITTER_VIEW,
+    berandaFrames,
+    berandaSceneShift,
+    stallSpan,
+} from '@/components/hd2d/beranda/scene-logic';
+import {
+    STALL_PANEL_MARGIN,
+    STALL_SPAN_NDC_Y,
+    kasirShiftFrame,
+    kasirViewFrame,
+} from '@/components/hd2d/kasir-logic';
+import type { ViewFrame } from './hd2d-scene';
+import {
+    CRITTER_MAX_LIFT,
+    CRITTER_MIN_PATH,
+    CRITTER_SAFE_MARGIN,
+    Critter,
+    RUN,
+    critterScreenBox,
+    sampleLine,
+} from './critter';
+import type {
+    CanvasFrame,
+    CritterContext,
+    CritterPose,
+    ScreenRect,
+} from './critter';
+import {
+    CRITTER_ROOMY,
+    ZOMBIE_VISIBLE,
+    critterRoute,
+    floorCheck,
+    pickCritterFrame,
+} from './critter-floor';
+import type { CritterSpace } from './critter-floor';
+import { CAMERA, ZOMBIE, projectNdc } from './layout';
+
+/*
+ * Tahap G2: jalur greepy di Beranda dari lantai yang terbuka. Ukuran kotak
+ * di bawah terukur di Playwright (14 Des 2026, admin, Beranda kasir):
+ * [kiri, atas, kanan, bawah] px. Isi halaman selalu mulai 66 px (kepala
+ * halaman); menu samping terbuka 272 px, terlipat 60 px.
+ */
+
+type Rect4 = readonly [number, number, number, number];
+type Layout = {
+    width: number;
+    height: number;
+    /** Tepi kiri isi halaman (kanan menu samping). */
+    left: number;
+    panel: Rect4;
+    guard: Rect4;
+    /** Kotak kasir di samping (absolut); false = bertumpuk. */
+    side: boolean;
+};
+
+const HEADER = 66;
+
+const LAYOUTS: Record<string, Layout> = {
+    '768×1024 buka': {
+        width: 768,
+        height: 1024,
+        left: 272,
+        panel: [292, 175, 748, 1008],
+        guard: [292, 78, 748, 167],
+        side: false,
+    },
+    '900×700 buka': {
+        width: 900,
+        height: 700,
+        left: 272,
+        panel: [292, 175, 880, 684],
+        guard: [292, 78, 880, 167],
+        side: false,
+    },
+    '1024×768 buka': {
+        width: 1024,
+        height: 768,
+        left: 272,
+        panel: [539, 78, 1004, 752],
+        guard: [292, 579, 515, 752],
+        side: true,
+    },
+    '1200×800 buka': {
+        width: 1200,
+        height: 800,
+        left: 272,
+        panel: [672, 78, 1180, 784],
+        guard: [292, 658, 648, 784],
+        side: true,
+    },
+    '1280×720 buka': {
+        width: 1280,
+        height: 720,
+        left: 272,
+        panel: [733, 78, 1260, 704],
+        guard: [292, 578, 709, 704],
+        side: true,
+    },
+    '1366×768 buka': {
+        width: 1366,
+        height: 768,
+        left: 272,
+        panel: [799, 78, 1346, 752],
+        guard: [292, 626, 712, 752],
+        side: true,
+    },
+    '1600×900 buka': {
+        width: 1600,
+        height: 900,
+        left: 272,
+        panel: [976, 78, 1580, 884],
+        guard: [292, 758, 712, 884],
+        side: true,
+    },
+    '1920×1080 buka': {
+        width: 1920,
+        height: 1080,
+        left: 272,
+        panel: [1260, 78, 1900, 1064],
+        guard: [292, 938, 712, 1064],
+        side: true,
+    },
+    '2560×1440 buka': {
+        width: 2560,
+        height: 1440,
+        left: 272,
+        panel: [1900, 78, 2540, 1424],
+        guard: [292, 1298, 712, 1424],
+        side: true,
+    },
+    '768×1024 lipat': {
+        width: 768,
+        height: 1024,
+        left: 60,
+        panel: [344, 78, 748, 1008],
+        guard: [80, 859, 320, 1008],
+        side: true,
+    },
+    '900×700 lipat': {
+        width: 900,
+        height: 700,
+        left: 60,
+        panel: [444, 78, 880, 684],
+        guard: [80, 535, 420, 684],
+        side: true,
+    },
+    '1024×768 lipat': {
+        width: 1024,
+        height: 768,
+        left: 60,
+        panel: [539, 78, 1004, 752],
+        guard: [80, 626, 500, 752],
+        side: true,
+    },
+    '1200×800 lipat': {
+        width: 1200,
+        height: 800,
+        left: 60,
+        panel: [672, 78, 1180, 784],
+        guard: [80, 658, 500, 784],
+        side: true,
+    },
+    '1280×720 lipat': {
+        width: 1280,
+        height: 720,
+        left: 60,
+        panel: [733, 78, 1260, 704],
+        guard: [80, 578, 500, 704],
+        side: true,
+    },
+    '1366×768 lipat': {
+        width: 1366,
+        height: 768,
+        left: 60,
+        panel: [799, 78, 1346, 752],
+        guard: [80, 626, 500, 752],
+        side: true,
+    },
+    '1600×900 lipat': {
+        width: 1600,
+        height: 900,
+        left: 60,
+        panel: [976, 78, 1580, 884],
+        guard: [80, 758, 500, 884],
+        side: true,
+    },
+    '1920×1080 lipat': {
+        width: 1920,
+        height: 1080,
+        left: 60,
+        panel: [1260, 78, 1900, 1064],
+        guard: [80, 938, 500, 1064],
+        side: true,
+    },
+    '2560×1440 lipat': {
+        width: 2560,
+        height: 1440,
+        left: 60,
+        panel: [1900, 78, 2540, 1424],
+        guard: [80, 1298, 500, 1424],
+        side: true,
+    },
+    '390×844': {
+        width: 390,
+        height: 844,
+        left: 0,
+        panel: [16, 305, 374, 828],
+        guard: [16, 217, 374, 297],
+        side: false,
+    },
+};
+
+const rect = ([left, top, right, bottom]: Rect4): ScreenRect => ({
+    left,
+    top,
+    right,
+    bottom,
+});
+
+/** Calon bingkai seperti `measureFrames` di beranda/scene.tsx. */
+function framesFor(l: Layout, guard: boolean): (ViewFrame | null)[] {
+    if (l.width >= 768) {
+        return l.side
+            ? berandaFrames({
+                  width: l.width,
+                  height: l.height,
+                  left: l.left,
+                  top: HEADER,
+                  right: l.panel[0],
+              })
+            : [null];
+    }
+
+    return [
+        kasirViewFrame(
+            l.width,
+            guard ? Math.min(l.panel[1], l.guard[1]) : l.panel[1],
+        ),
+    ];
+}
+
+/** Ruang terbuka seperti `measureCritterSpace` di beranda/scene.tsx. */
+function spaceFor(l: Layout, guard: boolean): CritterSpace {
+    return {
+        bounds: { left: l.left, top: HEADER, right: l.width, bottom: l.height },
+        blocked: guard ? [rect(l.panel), rect(l.guard)] : [rect(l.panel)],
+    };
+}
+
+/** Bingkai dan jalur yang dipakai adegan (sama dengan `setCritterSpace`). */
+function resolve(l: Layout, guard: boolean) {
+    const frames = framesFor(l, guard);
+    const space = spaceFor(l, guard);
+    const whole = { x: 0, y: 0, width: l.width, height: l.height };
+    const index =
+        frames.length > 1
+            ? pickCritterFrame(
+                  frames.map((f) => f ?? whole),
+                  space,
+              ).index
+            : 0;
+    const frame: CanvasFrame = frames[index] ?? whole;
+
+    return { frames, index, frame, space, route: critterRoute(frame, space) };
+}
+
+const STEP = 1 / 30;
+const DRY: CritterContext = { motion: true, isWet: () => false };
+
+function simulate(critter: Critter, seconds: number): CritterPose[] {
+    const poses: CritterPose[] = [];
+
+    for (let i = 0; i < seconds / STEP; i++) {
+        poses.push(critter.update(STEP, DRY).pose);
+    }
+
+    return poses;
+}
+
+const overlaps = (a: ScreenRect, b: ScreenRect) =>
+    a.left < b.right &&
+    a.right > b.left &&
+    a.top < b.bottom &&
+    a.bottom > b.top;
+
+/** Bagian zombie yang terlihat di atas meja (dihitung lewat `projectNdc`). */
+function zombieRect(frame: CanvasFrame): ScreenRect {
+    const aspect = frame.width / frame.height;
+    const a = Math.atan2(
+        CAMERA.position[0] - ZOMBIE.x,
+        CAMERA.position[2] - ZOMBIE.z,
+    );
+    const dx = Math.cos(a) * ZOMBIE_VISIBLE.halfWidth;
+    const dz = -Math.sin(a) * ZOMBIE_VISIBLE.halfWidth;
+    const pts = [ZOMBIE_VISIBLE.bottom, ZOMBIE_VISIBLE.top].flatMap((y) =>
+        [-1, 1].map((k) => {
+            const [nx, ny] = projectNdc(
+                [ZOMBIE.x + k * dx, y, ZOMBIE.z + k * dz],
+                aspect,
+            );
+
+            return [
+                frame.x + ((nx + 1) / 2) * frame.width,
+                frame.y + ((1 - ny) / 2) * frame.height,
+            ];
+        }),
+    );
+
+    return {
+        left: Math.min(...pts.map((p) => p[0])),
+        top: Math.min(...pts.map((p) => p[1])),
+        right: Math.max(...pts.map((p) => p[0])),
+        bottom: Math.max(...pts.map((p) => p[1])),
+    };
+}
+
+/**
+ * Hasil di tiap tata letak, dengan dialog penjaga tampil: panjang jalur
+ * paling tidak `min` satuan, atau null = greepy disembunyikan (tidak ada
+ * ruang, lihat PROGRESS.md Tahap G2).
+ */
+const EXPECTED: Record<string, number | null> = {
+    // Menu terbuka di 768/900: isi halaman < 660 px, dialog dan kotak kasir
+    // bertumpuk menutupi seluruh adegan.
+    '768×1024 buka': null,
+    '900×700 buka': null,
+    // Lapak (272 px) lebih lebar dari ruang antara menu dan kotak (243 px);
+    // lantai di depannya tertutup dialog, di belakangnya tertutup lapak.
+    '1024×768 buka': null,
+    '1200×800 buka': 2.1,
+    '1280×720 buka': 3.2,
+    '1366×768 buka': 3.2,
+    '1600×900 buka': 3.2,
+    '1920×1080 buka': 4.2,
+    '2560×1440 buka': 7.2,
+    // Ruang antara menu dan kotak 260 px, lapak 363 px: kolom sempit di depan
+    // lapak, greepy akan tertutup lapak atau menutupi zombie.
+    '768×1024 lipat': null,
+    '900×700 lipat': CRITTER_MIN_PATH,
+    '1024×768 lipat': 3.2,
+    '1200×800 lipat': 3.2,
+    '1280×720 lipat': 5,
+    '1366×768 lipat': 5,
+    '1600×900 lipat': 6.5,
+    '1920×1080 lipat': 8.4,
+    '2560×1440 lipat': 9.8,
+    '390×844': 12,
+};
+
+describe('jalur lantai greepy di Beranda (Tahap G2)', () => {
+    for (const guard of [true, false]) {
+        const label = guard ? 'dialog penjaga tampil' : 'tanpa dialog penjaga';
+
+        it.each(Object.keys(LAYOUTS))(
+            `%s, ${label}: tidak pernah di bawah menu, kotak, atau dialog`,
+            (name) => {
+                const l = LAYOUTS[name];
+                const { frame, space, route } = resolve(l, guard);
+                const expected = EXPECTED[name];
+
+                if (guard) {
+                    if (expected === null) {
+                        expect(route).toBeNull();
+                    } else {
+                        expect(route?.length ?? 0).toBeGreaterThanOrEqual(
+                            expected - 1e-9,
+                        );
+                    }
+                } else if (expected !== null) {
+                    // Tanpa dialog ruangnya hanya bertambah.
+                    expect(route?.length ?? 0).toBeGreaterThanOrEqual(
+                        Math.min(expected, CRITTER_ROOMY) - 0.3,
+                    );
+                }
+
+                if (route) {
+                    expect(route.length).toBeGreaterThanOrEqual(
+                        CRITTER_MIN_PATH,
+                    );
+                }
+
+                const zombie = zombieRect(frame);
+
+                for (const seed of [3, 11]) {
+                    const critter = new Critter(seed);
+                    critter.setPath(route?.path ?? null, route?.flags ?? null);
+                    let shown = 0;
+
+                    for (const p of simulate(critter, 60)) {
+                        if (!p.visible) {
+                            continue;
+                        }
+
+                        shown++;
+                        const box = critterScreenBox(p.x, p.z, frame);
+                        const m = CRITTER_SAFE_MARGIN - 0.5;
+                        expect(box.left).toBeGreaterThanOrEqual(
+                            space.bounds.left + m,
+                        );
+                        expect(box.right).toBeLessThanOrEqual(
+                            space.bounds.right - m,
+                        );
+                        expect(box.top).toBeGreaterThanOrEqual(
+                            space.bounds.top + m,
+                        );
+                        expect(box.bottom).toBeLessThanOrEqual(
+                            space.bounds.bottom - m,
+                        );
+
+                        for (const b of space.blocked) {
+                            expect(
+                                overlaps(box, {
+                                    left: b.left - m,
+                                    top: b.top - m,
+                                    right: b.right + m,
+                                    bottom: b.bottom + m,
+                                }),
+                            ).toBe(false);
+                        }
+
+                        expect(overlaps(box, zombie)).toBe(false);
+                        expect(p.y).toBeLessThanOrEqual(CRITTER_MAX_LIFT);
+                    }
+
+                    expect(shown > 0).toBe(route !== null);
+                }
+            },
+        );
+    }
+
+    it.each(Object.keys(LAYOUTS).filter((n) => LAYOUTS[n].side))(
+        '%s: bingkai terpilih tetap memperlihatkan lapak dan zombie',
+        (name) => {
+            const l = LAYOUTS[name];
+            const { frames, index, frame } = resolve(l, true);
+            const span = stallSpan(l.width, l.height);
+            const base = berandaSceneShift({
+                width: l.width,
+                height: l.height,
+                left: l.left,
+                right: l.panel[0],
+            });
+
+            // Calon pertama = geseran B6 apa adanya.
+            expect(frames[0]).toEqual(kasirShiftFrame(l.width, l.height, base));
+
+            const raise = -frame.y;
+            const shift = -frame.x;
+            expect(raise).toBeGreaterThanOrEqual(0);
+            expect(raise).toBeLessThanOrEqual(
+                Math.floor(CRITTER_VIEW.maxRaise * l.height),
+            );
+            // Puncak lapak tetap di bawah kepala halaman.
+            const stallTop =
+                ((1 - STALL_SPAN_NDC_Y.top) / 2) * l.height - raise;
+            expect(stallTop).toBeGreaterThanOrEqual(
+                HEADER + STALL_PANEL_MARGIN - 1,
+            );
+
+            if (shift !== base) {
+                // Geseran datar baru hanya bila lapak tetap utuh di ruang terbuka.
+                expect(span.left - shift).toBeGreaterThanOrEqual(l.left - 1);
+                expect(span.right - shift).toBeLessThanOrEqual(
+                    l.panel[0] - STALL_PANEL_MARGIN + 1,
+                );
+            }
+
+            // Lapak yang sudah utuh tidak digeser ke bawah kotak kasir.
+            if (
+                index > 0 &&
+                span.right - base <= l.panel[0] - STALL_PANEL_MARGIN
+            ) {
+                expect(span.right - shift).toBeLessThanOrEqual(
+                    l.panel[0] - STALL_PANEL_MARGIN + 1,
+                );
+            }
+        },
+    );
+
+    it('bingkai tidak berubah bila geseran B6 sudah memberi jalur yang cukup', () => {
+        for (const name of [
+            '1920×1080 lipat',
+            '2560×1440 buka',
+            '1366×768 lipat',
+        ]) {
+            expect(resolve(LAYOUTS[name], true).index).toBe(0);
+        }
+    });
+
+    it('menu terbuka 1200–1366 px: adegan dinaikkan sedikit agar lantai di depan lapak terlihat', () => {
+        for (const name of [
+            '1200×800 buka',
+            '1280×720 buka',
+            '1366×768 buka',
+        ]) {
+            const { frame, route } = resolve(LAYOUTS[name], true);
+            expect(frame.y).toBeLessThan(0);
+            expect(route).not.toBeNull();
+        }
+    });
+
+    it('bendahara (tanpa kotak kasir dan dialog): seluruh isi halaman, tanpa geseran', () => {
+        const space: CritterSpace = {
+            bounds: { left: 272, top: HEADER, right: 1366, bottom: 768 },
+            blocked: [],
+        };
+        const route = critterRoute(
+            { x: 0, y: 0, width: 1366, height: 768 },
+            space,
+        );
+
+        expect(route?.length ?? 0).toBeGreaterThanOrEqual(CRITTER_ROOMY);
+    });
+
+    it('pemeriksa lantai menolak titik di bawah menu, di tapak lapak, dan di balik lapak', () => {
+        const frame = { x: 0, y: 0, width: 1920, height: 1080 };
+        const ok = floorCheck(frame, {
+            bounds: { left: 0, top: 0, right: 1920, bottom: 1080 },
+            blocked: [],
+        });
+
+        // Lantai terbuka di depan pintu.
+        expect(ok(-5.5, 2.4)).toBe(true);
+        // Tapak lapak dan bangku.
+        expect(ok(0.3, 3.2)).toBe(false);
+        expect(ok(-3.9, 1.1)).toBe(false);
+        // Di belakang lapak (tertutup), dan di dinding.
+        expect(ok(0.3, 0.5)).toBe(false);
+        expect(ok(-5.5, -4)).toBe(false);
+
+        const menu = floorCheck(frame, {
+            bounds: { left: 1000, top: 0, right: 1920, bottom: 1080 },
+            blocked: [],
+        });
+        expect(menu(-5.5, 2.4)).toBe(false);
+    });
+});
+
+describe('pilihan gerak mengikuti panjang jalur (Tahap G2)', () => {
+    const line = (length: number) => sampleLine([-6, 2], [-6 + length, 2]);
+
+    function motions(length: number, seconds = 240) {
+        const critter = new Critter(21);
+        critter.setPath(line(length));
+        const poses = simulate(critter, seconds);
+        const xs = poses.map((p) => p.x);
+
+        return {
+            states: new Set(poses.map((p) => p.state)),
+            runs: new Set(poses.flatMap((p) => (p.run ? [p.run] : []))),
+            visible: poses.every((p) => p.visible),
+            min: Math.min(...xs),
+            max: Math.max(...xs),
+        };
+    }
+
+    it(`lebih pendek dari ${CRITTER_MIN_PATH} satuan: disembunyikan`, () => {
+        const critter = new Critter(4);
+        critter.setPath(line(CRITTER_MIN_PATH - 0.1));
+        expect(critter.update(STEP, DRY).pose.visible).toBe(false);
+        critter.setPath(line(CRITTER_MIN_PATH + 0.1));
+        expect(critter.update(STEP, DRY).pose.visible).toBe(true);
+        critter.setPath(null);
+        expect(critter.update(STEP, DRY).pose.visible).toBe(false);
+    });
+
+    it('jalur pendek (1,6): hanya loncat, putar, diam, dan lari pendek', () => {
+        const m = motions(1.6);
+        expect(m.visible).toBe(true);
+        expect(m.states.has('gelinding')).toBe(false);
+        expect([...m.runs].every((r) => r === 'pendek')).toBe(true);
+        expect(m.states.has('loncat')).toBe(true);
+        expect(m.states.has('putar')).toBe(true);
+        expect(m.min).toBeGreaterThanOrEqual(-6 - 1e-6);
+        expect(m.max).toBeLessThanOrEqual(-6 + 1.6 + 1e-6);
+    });
+
+    it('jalur sedang (3,6): menggelinding dan lari sedang, belum lari jauh', () => {
+        const m = motions(3.6);
+        expect(m.states.has('gelinding')).toBe(true);
+        expect(m.runs.has('sedang')).toBe(true);
+        expect(m.runs.has('jauh')).toBe(false);
+    });
+
+    it(`jalur panjang (8): lari jauh muncul (perlu ${RUN.jauh.distance[0]} satuan)`, () => {
+        const m = motions(8, 400);
+        expect(m.runs.has('jauh')).toBe(true);
+        expect(
+            ['lari', 'loncat', 'gelinding', 'putar'].every((s) =>
+                m.states.has(s as CritterPose['state']),
+            ),
+        ).toBe(true);
+    });
+});
