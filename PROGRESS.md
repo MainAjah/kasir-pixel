@@ -55,7 +55,8 @@ Tidak ada yang wajib. Semua butir di bawah kecil, dan sebagian perlu izin karena
   - (c) dokumentasi (catatan ini).
 
   Tanpa gambar baru dan tanpa kredit Higgsfield. Rinciannya di arsip "Tahap G2" (di dalam bagian Tahap G).
-- **Berikutnya:** pemilik meninjau cabang `feature/greepy-anim`, terutama adegan yang dinaikkan di 1200–1366 px (menu terbuka) dan 1024 px (menu terlipat). Judul dan deskripsi PR ada di `tmp/pr-greepy-anim.md`; PR belum dibuat dan tidak di-merge.
+- **Keputusan pemilik (14 Des 2026):** adegan Beranda yang dinaikkan (sampai 180 px) disetujui.
+- **Berikutnya:** pemilik meninjau cabang `feature/greepy-anim`. Judul dan deskripsi PR ada di `tmp/pr-greepy-anim.md`; PR belum dibuat dan tidak di-merge.
   - Saran model: Sonnet dengan upaya sedang untuk butir kecil yang tersisa (gerak dikurangi di Beranda, ukuran yang masih menyembunyikan greepy).
 - **Sebelumnya (10 Des 2026):** Tahap G (animasi greepy) selesai dalam tiga commit di cabang `feature/greepy-anim`:
   - (a) atlas `greepy-anim.png`, skrip pasca-proses, dan prompt;
@@ -230,7 +231,7 @@ Di Beranda kasir jalur angka delapan yang tetap (kiri bawah) tertutup menu sampi
   - 1024×768 menu terbuka, 768×1024 menu terlipat, dan 768/900 px menu terbuka: greepy tetap disembunyikan (alasan di atas). Pilihan bila pemilik mau: izinkan greepy lewat di depan zombie, atau kecilkan adegan (zoom keluar) di ukuran itu.
   - Gerak dikurangi: greepy tetap duduk di titik tetap (−8,3; 2,5), yang di Beranda bisa di bawah menu samping atau dialog (tidak terlihat).
   - Hitung ulang 26–36 ms dijalankan tiap bingkai selama jendela ditarik ubah ukuran; bisa ditunda (debounce) bila terasa tersendat.
-  - Komposisi Beranda berubah di 1200–1366 px menu terbuka dan 900–1024 px menu terlipat (adegan naik sampai 180 px); mohon ditinjau di lembar kontak.
+  - ~~Komposisi Beranda berubah di 1200–1366 px menu terbuka dan 900–1024 px menu terlipat (adegan naik sampai 180 px)~~: disetujui pemilik (14 Des 2026).
 
 ## Perbaikan CI GitHub (9 Des 2026, selesai)
 
