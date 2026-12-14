@@ -1390,6 +1390,29 @@ body:has(.hd-halaman) [data-sidebar='sidebar'][data-mobile='true'] {
         image-rendering: pixelated;
     }
 
+    /* Tahap H: ikon HD-2D 20×20 tepat 4×. */
+    .hd-pratinjau-gambar[data-asal='ikon'] img {
+        width: 80px;
+        height: 80px;
+        max-width: none;
+        max-height: none;
+    }
+
+    .hd-pratinjau {
+        display: grid;
+        justify-items: center;
+        gap: 6px;
+        width: 120px;
+        margin: 0;
+    }
+
+    .hd-pratinjau__asal {
+        font-size: 0.8125rem;
+        line-height: 1.3;
+        color: var(--hd-krem-redup);
+        text-align: center;
+    }
+
     /* ---- Laporan: saringan periode, bagian, batang, baris jumlah ------ */
 
     /*

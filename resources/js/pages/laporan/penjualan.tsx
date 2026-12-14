@@ -3,6 +3,7 @@ import ApiSalesReportController from '@/actions/App/Http/Controllers/Api/Reports
 import SalesReportController from '@/actions/App/Http/Controllers/Reports/SalesReportController';
 import { HdApiError, HdApiLoading } from '@/components/hd2d/halaman/api-status';
 import HdGuardCorner from '@/components/hd2d/halaman/guard-corner';
+import HdProductThumb from '@/components/hd2d/halaman/product-thumb';
 import HdPeriodFilter, {
     filtersFromQuery,
 } from '@/components/hd2d/halaman/period-filter';
@@ -270,7 +271,17 @@ function SalesReportBody({ report, busy }: { report: Report; busy: boolean }) {
                             )}
                             {top.rows.map((p) => (
                                 <tr key={p.product_id}>
-                                    <td>{p.name}</td>
+                                    <td>
+                                        <div className="flex items-center gap-3">
+                                            <HdProductThumb
+                                                name={p.name}
+                                                url={null}
+                                            />
+                                            <span className="min-w-0">
+                                                {p.name}
+                                            </span>
+                                        </div>
+                                    </td>
                                     <td className="hd-tabel__kanan hd-tabel__angka">
                                         {formatNumber(p.qty)}{' '}
                                         <span className="hd-tabel__redup">

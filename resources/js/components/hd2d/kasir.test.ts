@@ -41,6 +41,7 @@ import {
     xpProgress,
 } from './kasir-logic';
 import { berandaSceneShift } from './beranda/scene-logic';
+import { HD_ICON_ALIASES, hdIconUrl, productIconSource } from './product-icon';
 
 /*
  * Tahap B4: halaman kasir HD-2D. Hanya logika tampilan; jual, stok, dan
@@ -646,6 +647,104 @@ describe('ikon barang', () => {
         expect(productIcon({ name: 'Lampu', image_url: null })).toBe(
             FALLBACK_ICON,
         );
+    });
+});
+
+describe('alias nama barang ke ikon HD-2D (Tahap H)', () => {
+    it.each([
+        ['Mie instan', 'mi-instan'],
+        ['Mie instan goreng 85 g', 'mi-instan'],
+        ['Mi goreng', 'mi-instan'],
+        ['Indomie', 'mi-instan'],
+        ['INDOMIE Soto', 'mi-instan'],
+        ['Coklat', 'cokelat'],
+        ['Coklat batang', 'cokelat'],
+        ['Susu UHT', 'susu-kotak'],
+        ['susu uht cokelat 200 ml', 'susu-kotak'],
+        ['Minyak 2 L', 'minyak-goreng'],
+        ['Minyak goreng 2 L', 'minyak-goreng'],
+        ['Aqua', 'air-mineral'],
+        ['AQUA 600 ml', 'air-mineral'],
+        ['Aqua galon 19 L', 'air-galon'],
+        ['Telor ayam', 'telur'],
+        ['Rinso 800 g', 'deterjen'],
+        ['Sunlight jeruk nipis', 'sabun-cuci-piring'],
+        ['Pepsodent 190 g', 'pasta-gigi'],
+        ['Shampoo sachet', 'sampo'],
+        ['Tissue wajah', 'tisu'],
+        ['Kapal Api 165 g', 'kopi'],
+        ['Teh Pucuk Harum', 'teh-botol'],
+        ['Coca-Cola kaleng', 'minuman-kaleng'],
+    ])('"%s" → %s', (name, key) => {
+        expect(hdIconKey(name)).toBe(key);
+        expect(productIcon({ name, image_url: '/unggahan.png' })).toBe(
+            `/assets/hd2d/ikon/${key}.png`,
+        );
+    });
+
+    it('tidak peka huruf besar-kecil, spasi, dan tanda baca', () => {
+        expect(hdIconKey('  mIe   INSTAN  ')).toBe('mi-instan');
+        expect(hdIconKey('Susu-UHT, 1 L')).toBe('susu-kotak');
+        expect(hdIconKey('Cokelat')).toBe('cokelat');
+    });
+
+    it('utuh per kata dan hanya di awal nama', () => {
+        // Bukan awalan kata: "Milo" bukan mi, "Aquarium" bukan Aqua.
+        expect(hdIconKey('Milo 200 ml')).toBeNull();
+        expect(hdIconKey('Aquarium mini')).toBeNull();
+        // Nama ikon di tengah nama tidak dicocokkan.
+        expect(hdIconKey('Biskuit coklat')).toBe('biskuit');
+        expect(hdIconKey('Gelas susu')).toBeNull();
+    });
+
+    it('pengecualian: nama yang mirip tetapi bukan barang itu', () => {
+        expect(hdIconKey('Minyak kayu putih 60 ml')).toBeNull();
+        expect(hdIconKey('Minyak tanah')).toBeNull();
+        expect(hdIconKey('Soda kue')).toBeNull();
+    });
+
+    it('nama yang tidak cocok: gambar unggahan, lalu peti kayu', () => {
+        expect(productIcon({ name: 'Obat nyamuk', image_url: '/o.png' })).toBe(
+            '/o.png',
+        );
+        expect(productIcon({ name: 'Obat nyamuk', image_url: null })).toBe(
+            FALLBACK_ICON,
+        );
+        expect(
+            productIconSource({ name: 'Obat nyamuk', image_url: null }),
+        ).toBe('peti');
+        expect(
+            productIconSource({ name: 'Obat nyamuk', image_url: '/o.png' }),
+        ).toBe('unggahan');
+        expect(
+            productIconSource({ name: 'Indomie', image_url: '/o.png' }),
+        ).toBe('ikon');
+    });
+
+    it('produk contoh (DemoProductSeeder) mencakup semua ikon, satu nama satu ikon', () => {
+        const seeder = read(
+            '../../../../database/seeders/DemoProductSeeder.php',
+        );
+        const names = [...seeder.matchAll(/\['DM-[\w]+', '([^']+)'/g)].map(
+            (m) => m[1],
+        );
+        const keys = names.map((name) => hdIconKey(name));
+
+        expect(names).toHaveLength(HD_ICON_KEYS.length);
+        expect(keys).not.toContain(null);
+        expect(new Set(keys)).toEqual(new Set(HD_ICON_KEYS));
+    });
+
+    it('setiap alias menunjuk ke ikon yang ada (atau null) dan ditulis seperti slugify', () => {
+        for (const [alias, key] of Object.entries(HD_ICON_ALIASES)) {
+            expect(slugify(alias)).toBe(alias);
+
+            if (key !== null) {
+                expect(HD_ICON_KEYS).toContain(key);
+                expect(hdIconKey(alias)).toBe(key);
+                expect(hdIconUrl(key)).toBe(`/assets/hd2d/ikon/${key}.png`);
+            }
+        }
     });
 });
 

@@ -13,7 +13,7 @@ import { HdFormErrors, HdSelect } from '@/components/hd2d/halaman/form';
 import HdTable, { HdTh } from '@/components/hd2d/halaman/table';
 import HdInput from '@/components/hd2d/input';
 import HdPanel from '@/components/hd2d/panel';
-import { FALLBACK_ICON } from '@/components/hd2d/product-icon';
+import { productIcon, productIconSource } from '@/components/hd2d/product-icon';
 import { useApi } from '@/hooks/use-api';
 import { useApiForm } from '@/hooks/use-api-form';
 import { hdPageLayout } from '@/layouts/hd2d/page-layout';
@@ -45,16 +45,63 @@ type Category = { id: number; name: string };
 
 const IMAGE_TYPES = 'image/png,image/webp,image/gif,image/jpeg';
 
-/** Kotak pratinjau gambar barang; tanpa gambar dipakai peti kayu HD-2D. */
-function ImagePreview({ src, alt }: { src: string | null; alt: string }) {
+const ICON_SOURCE_TEXT = {
+    ikon: 'Ikon HD-2D (nama cocok)',
+    unggahan: 'Gambar unggahan',
+    peti: 'Peti kayu (tanpa ikon dan gambar)',
+} as const;
+
+const ICON_HELP =
+    'Tampil di kasir dan tabel barang. Nama yang cocok dengan ikon HD-2D (mis. Air mineral, Indomie, Susu UHT) memakai ikon itu; selain itu gambar unggahan, lalu peti kayu. Pakai PNG berlatar transparan, paling besar 2 MB.';
+
+/**
+ * Pratinjau ikon barang (Tahap H): sama dengan yang tampil di kasir dan tabel
+ * (`productIcon`), mengikuti nama yang sedang diketik. Ikon HD-2D 20×20
+ * tampil tepat 4× (80 px). Nama barang sudah tertulis di isian, jadi alt
+ * kosong; asal ikon ditulis di bawahnya.
+ */
+function ImagePreview({
+    name,
+    imageUrl,
+}: {
+    name: string;
+    imageUrl: string | null;
+}) {
+    const product = { name, image_url: imageUrl };
+    const source = productIconSource(product);
+
     return (
-        <div className="hd-pratinjau-gambar">
-            {src ? (
-                <img src={src} alt={alt} />
-            ) : (
-                <img src={FALLBACK_ICON} alt="" aria-hidden="true" />
-            )}
-        </div>
+        <figure className="hd-pratinjau">
+            <div className="hd-pratinjau-gambar" data-asal={source}>
+                <img src={productIcon(product)} alt="" />
+            </div>
+            <figcaption className="hd-pratinjau__asal">
+                {ICON_SOURCE_TEXT[source]}
+            </figcaption>
+        </figure>
+    );
+}
+
+/** Gambar unggahan ada, tetapi kalah oleh ikon HD-2D yang cocok dengan nama. */
+function UploadShadowed({
+    name,
+    imageUrl,
+}: {
+    name: string;
+    imageUrl: string | null;
+}) {
+    if (
+        !imageUrl ||
+        productIconSource({ name, image_url: imageUrl }) !== 'ikon'
+    ) {
+        return null;
+    }
+
+    return (
+        <p className="hd-pesan">
+            Gambar unggahan tetap tersimpan, tetapi kasir memakai ikon HD-2D
+            karena namanya cocok.
+        </p>
     );
 }
 
@@ -64,9 +111,12 @@ function ImagePreview({ src, alt }: { src: string | null; alt: string }) {
  */
 function ProductImageSection({
     product,
+    name,
     onChange,
 }: {
     product: ProductData;
+    /** Nama yang sedang diketik (pratinjau mengikutinya). */
+    name: string;
     onChange: (imageUrl: string | null) => void;
 }) {
     const form = useApiForm<{ image: File | null }>({ image: null });
@@ -78,16 +128,11 @@ function ProductImageSection({
             <h3 id="judul-gambar" className="hd-formulir__judul">
                 Gambar barang
             </h3>
-            <p className="hd-pesan">
-                Tampil di kartu kasir. Pakai PNG berlatar transparan, paling
-                besar 2 MB. Tanpa gambar, dipakai ikon peti kayu.
-            </p>
+            <p className="hd-pesan">{ICON_HELP}</p>
             <div className="flex flex-wrap items-start gap-4">
-                <ImagePreview
-                    src={product.image_url}
-                    alt={`Gambar ${product.name}`}
-                />
+                <ImagePreview name={name} imageUrl={product.image_url} />
                 <div className="grid min-w-0 flex-1 gap-2">
+                    <UploadShadowed name={name} imageUrl={product.image_url} />
                     <HdInput
                         key={inputKey}
                         label="Pilih gambar barang"
@@ -160,10 +205,13 @@ function ProductImageSection({
  * dipasang server setelah produk tersimpan. Pratinjau dari berkas lokal.
  */
 function NewImagePicker({
+    name,
     file,
     onChange,
     error,
 }: {
+    /** Nama yang sedang diketik (pratinjau mengikutinya). */
+    name: string;
     file: File | null;
     onChange: (file: File | null) => void;
     error?: string;
@@ -189,13 +237,11 @@ function NewImagePicker({
             <h3 id="judul-gambar" className="hd-formulir__judul">
                 Gambar barang
             </h3>
-            <p className="hd-pesan">
-                Opsional. Tampil di kartu kasir. Pakai PNG berlatar transparan,
-                paling besar 2 MB. Tanpa gambar, dipakai ikon peti kayu.
-            </p>
+            <p className="hd-pesan">Opsional. {ICON_HELP}</p>
             <div className="flex flex-wrap items-start gap-4">
-                <ImagePreview src={preview} alt="Pratinjau gambar barang" />
+                <ImagePreview name={name} imageUrl={preview} />
                 <div className="grid min-w-0 flex-1 gap-2">
+                    <UploadShadowed name={name} imageUrl={preview} />
                     <HdInput
                         key={inputKey}
                         label="Pilih gambar barang"
@@ -460,10 +506,12 @@ function ProductFormBody({
                     {product ? (
                         <ProductImageSection
                             product={{ ...product, image_url: imageUrl }}
+                            name={form.data.name}
                             onChange={setImageUrl}
                         />
                     ) : (
                         <NewImagePicker
+                            name={form.data.name}
                             file={form.data.image}
                             onChange={(file) => form.setData('image', file)}
                             error={form.errors.image}

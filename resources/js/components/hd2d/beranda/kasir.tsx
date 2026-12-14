@@ -2,7 +2,11 @@ import { useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import PosController from '@/actions/App/Http/Controllers/Api/Pos/PosController';
 import HdButton from '@/components/hd2d/button';
-import { KASIR_LINES, shiftStatus } from '@/components/hd2d/kasir-logic';
+import {
+    KASIR_LINES,
+    productIcon,
+    shiftStatus,
+} from '@/components/hd2d/kasir-logic';
 import type { KasirLine } from '@/components/hd2d/kasir-logic';
 import KasirEffects from '@/components/hd2d/kasir/effects';
 import KasirOpenShift from '@/components/hd2d/kasir/open-shift';
@@ -55,6 +59,13 @@ export default function BerandaKasir({ scene, stageRef, frameRef }: Props) {
     const [line, setLine] = useState<KasirLine | null>(null);
     const xpRef = useRef<HTMLDivElement>(null);
     const status = shiftStatus(pos !== null, pos?.shift ?? null);
+    // Ikon yang terbang ke keranjang sama dengan ikon di daftar barang.
+    const iconFor = (name: string) =>
+        productIcon({
+            name,
+            image_url:
+                pos?.catalog.find((p) => p.name === name)?.image_url ?? null,
+        });
 
     // Kalimat bawaan menurut keadaan; aksi kasir menggantinya.
     const shown: KasirLine =
@@ -132,6 +143,7 @@ export default function BerandaKasir({ scene, stageRef, frameRef }: Props) {
                 stageRef={stageRef}
                 frameRef={frameRef}
                 xpRef={xpRef}
+                iconFor={iconFor}
             />
         </div>
     );

@@ -5,6 +5,7 @@ import { HdApiError, HdApiLoading } from '@/components/hd2d/halaman/api-status';
 import HdBadge from '@/components/hd2d/halaman/badge';
 import type { HdBadgeTone } from '@/components/hd2d/halaman/badge';
 import HdGuardCorner from '@/components/hd2d/halaman/guard-corner';
+import HdProductThumb from '@/components/hd2d/halaman/product-thumb';
 import HdPeriodFilter, {
     filtersFromQuery,
 } from '@/components/hd2d/halaman/period-filter';
@@ -254,7 +255,17 @@ function InventoryReportBody({
                         )}
                         {restock.rows.map((p) => (
                             <tr key={p.id}>
-                                <td>{p.name}</td>
+                                <td>
+                                    <div className="flex items-center gap-3">
+                                        <HdProductThumb
+                                            name={p.name}
+                                            url={null}
+                                        />
+                                        <span className="min-w-0">
+                                            {p.name}
+                                        </span>
+                                    </div>
+                                </td>
                                 <td className="hd-tabel__kanan hd-tabel__angka">
                                     {formatNumber(p.stock)}{' '}
                                     <span className="hd-tabel__redup">
@@ -317,7 +328,17 @@ function InventoryReportBody({
                         {products.rows.map((p) => (
                             <tr key={p.id}>
                                 <td className="font-mono text-xs">{p.sku}</td>
-                                <td>{p.name}</td>
+                                <td>
+                                    <div className="flex items-center gap-3">
+                                        <HdProductThumb
+                                            name={p.name}
+                                            url={null}
+                                        />
+                                        <span className="min-w-0">
+                                            {p.name}
+                                        </span>
+                                    </div>
+                                </td>
                                 <td>{p.category ?? '-'}</td>
                                 <td className="hd-tabel__kanan hd-tabel__angka">
                                     {formatNumber(p.stock)}{' '}

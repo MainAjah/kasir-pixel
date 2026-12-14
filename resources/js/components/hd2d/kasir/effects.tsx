@@ -41,6 +41,12 @@ type Props = {
     frameRef?: RefObject<ViewFrame | null>;
     /** Kotak level dan XP di bilah status: tujuan koin. */
     xpRef: RefObject<HTMLElement | null>;
+    /**
+     * Ikon barang yang terbang ke keranjang, dari nama di peristiwa
+     * `item.scanned` (Tahap H: sama dengan ikon di daftar barang). Tanpa ini:
+     * ikon HD-2D bila namanya cocok, selain itu peti kayu.
+     */
+    iconFor?: (product: string) => string;
 };
 
 /**
@@ -56,6 +62,7 @@ export default function KasirEffects({
     stageRef,
     frameRef,
     xpRef,
+    iconFor,
 }: Props) {
     const layerRef = useRef<HTMLDivElement>(null);
     const reducedMotion = useReducedMotion();
@@ -139,14 +146,17 @@ export default function KasirEffects({
         spawn(
             'hd-efek hd-efek-barang',
             [
-                { transform: at(from, 0.6), opacity: 0 },
-                { transform: at(apex, 1.1), opacity: 1, offset: 0.5 },
+                // Ikon 40 px (20×20 tepat 2×): 1× di awal dan akhir, 2× di puncak.
+                { transform: at(from, 0.5), opacity: 0 },
+                { transform: at(apex, 1), opacity: 1, offset: 0.5 },
                 { transform: at(to, 0.5), opacity: 0.2 },
             ],
             { duration: KASIR_EFFECTS.flyMs, easing: EASE_ARC },
             (el) => {
                 const img = document.createElement('img');
-                img.src = productIcon({ name: product, image_url: null });
+                img.src =
+                    iconFor?.(product) ??
+                    productIcon({ name: product, image_url: null });
                 img.alt = '';
                 el.append(img);
             },

@@ -17,6 +17,7 @@ use App\Models\StockMovement;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\DemoDataSeeder;
+use Database\Seeders\DemoProductSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
@@ -67,16 +68,18 @@ test('DatabaseSeeder tidak membuat data contoh di database tes', function () {
         ->and(Category::count())->toBe(0);
 });
 
-test('seeder lokal membuat kategori, empat produk bergambar dengan satuan dan barcode', function () {
+test('seeder lokal membuat kategori dan produk contoh untuk tiap ikon, dengan satuan dan barcode', function () {
     akunDemo();
     sebagaiLokal(fn () => $this->seed(DemoDataSeeder::class));
 
+    // Empat produk contoh lama tetap ada (Tahap 6), ditambah satu barang per ikon HD-2D (Tahap H).
     expect(Category::where('name', 'Minuman')->exists())->toBeTrue()
-        ->and(Product::orderBy('sku')->pluck('name')->all())
+        ->and(Product::count())->toBe(count(DemoProductSeeder::PRODUCTS))
+        ->and(Product::whereIn('sku', ['DM-101', 'DM-201', 'DM-202', 'DM-203'])->orderBy('sku')->pluck('name')->all())
         ->toBe(['Air mineral 600 ml', 'Biskuit kelapa', 'Keripik singkong', 'Cokelat batang']);
 
-    // Tiap produk contoh bergambar, dan berkasnya ada di disk public.
-    foreach (Product::all() as $product) {
+    // Produk contoh lama bergambar, dan berkasnya ada di disk public.
+    foreach (Product::whereIn('sku', ['DM-101', 'DM-201', 'DM-202', 'DM-203'])->get() as $product) {
         expect($product->image_path)->not->toBeNull();
         Storage::disk('public')->assertExists($product->image_path);
     }
@@ -90,7 +93,8 @@ test('seeder lokal membuat kategori, empat produk bergambar dengan satuan dan ba
     expect(ProductUnit::where('conversion', '>', 1)->exists())->toBeTrue()
         ->and(ProductUnit::pluck('barcode')->unique()->count())->toBe(ProductUnit::count());
 
-    expect(Category::where('name', 'Minuman')->first()->products()->count())->toBe(1);
+    $minuman = collect(DemoProductSeeder::PRODUCTS)->where(2, 'Minuman')->count();
+    expect(Category::where('name', 'Minuman')->first()->products()->count())->toBe($minuman);
 });
 
 test('stok awal lewat ledger dengan campuran kosong, sedikit, setengah, dan penuh', function () {
@@ -201,9 +205,9 @@ test('simulasi hanya memilih produk yang punya stok dan aktif', function () {
     $nonaktif = Product::withStock()->get()->first(fn ($p) => $p->stock > 0);
     $nonaktif->update(['is_active' => false]);
 
-    // Data contoh kini empat produk: setelah satu dinonaktifkan tersisa 31 unit
-    // berstok, dan satu simulasi paling banyak 2 barang × 3, jadi 5 kali tidak
-    // pernah menghabiskan stok.
+    // Setelah satu produk dinonaktifkan masih banyak barang berstok, dan satu
+    // simulasi paling banyak 2 barang × 3, jadi 5 kali tidak pernah menghabiskan
+    // stok.
     for ($i = 0; $i < 5; $i++) {
         app(SimulateSale::class)->handle();
     }

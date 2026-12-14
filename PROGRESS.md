@@ -50,10 +50,13 @@ Tidak ada yang wajib. Semua butir di bawah kecil, dan sebagian perlu izin karena
 
 ## Keadaan terakhir dan langkah berikutnya
 
-- **Terakhir (14 Des 2026):** Tahap H berjalan di cabang `feature/greepy-anim`. Commit H (a) selesai: greepy tidak lagi menembus bangku. Tapak properti kini dijauhi ke segala arah, dan aturan yang sama dipakai di Beranda, login, dan lab. Rinciannya di arsip "Tahap H".
-- **Berikutnya:** Tahap H bagian 2:
-  - H (b): alias nama ke ikon, pratinjau formulir memakai `productIcon()`, produk contoh untuk semua ikon (seeder terpisah yang idempotent), dan ikon di semua tampilan produk;
-  - H (c): dekor ikon barang di lapak adegan.
+- **Terakhir (14 Des 2026):** Tahap H berjalan di cabang `feature/greepy-anim`.
+  - H (a) selesai: greepy tidak lagi menembus bangku. Tapak properti kini dijauhi ke segala arah, dan aturan yang sama dipakai di Beranda, login, dan lab.
+  - H (b) selesai: nama barang dan merek umum dicocokkan ke ikon (alias), pratinjau formulir memakai `productIcon()`, ada produk contoh untuk ke-36 ikon (`DemoProductSeeder`, idempotent), dan ikon tampil di keranjang, ikon terbang, satuan besar, dan laporan.
+
+  Rinciannya di arsip "Tahap H".
+- **Berikutnya:** H (c): dekor ikon barang di lapak adegan (login, Beranda, lab). Sesudahnya: uji akhir, ukur, dan laporan.
+- **Untuk pemilik:** produk contoh bisa ditambahkan ke database pengembangan dengan `php artisan db:seed --class=DemoProductSeeder`. Perintah ini hanya menambah, tidak mengubah data yang ada, dan aman dijalankan ulang. Sudah dicoba di salinan database pengembangan: 32 barang ditambah, 22 produk lama dan mutasinya tetap sama.
 - **Sebelumnya (14 Des 2026):** Tahap G3 (dua perbaikan kecil setelah G2) selesai dalam tiga commit di cabang `feature/greepy-anim`:
   - (a) hitung ulang jalur greepy di Beranda ditunda sampai ukuran tenang (120 ms); greepy disembunyikan selama menunggu;
   - (b) gerak dikurangi: greepy duduk di awal jalur lantai Beranda, atau tersembunyi tanpa jalur;
@@ -120,6 +123,29 @@ Cabang `feature/greepy-anim` (belum di-merge ke `main`). Atlas, mesin keadaan ge
   - aturan yang sama dipakai jalur lantai Beranda dan angka delapan di login dan lab (`LOOP_CLEAR`, digabung dengan `critterVisibility` di `HD2DScene.updateCritterArea`). Loncat, gelinding, putar, dan duduk berada di titik jalur, jadi ikut aman.
 - **Hasil:** tidak ada tata letak yang kehilangan jalur. Angka delapan bebas seluruhnya (288 dari 288 titik), jadi login dan lab tidak berubah. Empat tata letak Beranda (dengan dialog) jalurnya lebih pendek, tetapi tetap paling tidak 3,2 satuan, sehingga keempat gerak tampil: 1920×1080 buka 4,4 → 4,05; 1280×720 lipat 5,25 → 4,6; 1366×768 lipat 5,15 → 3,6; 1600×900 lipat 6,7 → 6,15. Angka minimum di tes G2 disesuaikan dengan catatan alasannya. Jalur terdekat ke tapak kini 0,82 satuan (meja lapak, 1200×800 lipat).
 - **Tes** (`critter-floor.test.ts`, 46 tes baru): daftar tapak lengkap; di 19 tata letak G2, dengan dan tanpa dialog penjaga, semua titik lintasan, semua pose gerak (dua benih, 60 detik), dan pose duduk berjarak paling tidak `FOOT_GAP` dari setiap tapak (jarak dihitung ulang di tes); titik tepat di depan kaki bangku kini ditolak; angka delapan dan titik duduk login/lab bebas; gerak di login 1920/1366/390 dan lab 1920/1366 tidak menembus properti.
+
+### Bagian 2 butir 1 sampai 3: aset barang terpakai (commit H (b))
+
+- **Cek usulan audit aset ikon:**
+
+  | Butir | Status sebelum Tahap H |
+  | --- | --- |
+  | (a) alias nama ke kunci ikon, tidak peka huruf besar-kecil, termasuk merek umum | Belum. Dikerjakan di H (b). |
+  | (b) pratinjau formulir produk memakai `productIcon()` | Belum. Dikerjakan di H (b). |
+  | (c) ikon HD-2D di atas foto unggahan | Sudah, sejak 4236bf8 (B4a, 2 Des 2026); pindah ke `product-icon.ts` di 5f10325 (B6 langkah 1). |
+  | (d) sekitar 10 produk contoh di `DemoDataSeeder` | Belum. Tinggal 4 produk sejak bd86f9b (23 Nov, atas permintaan pemilik). Dikerjakan di H (b), sekarang 36. |
+
+- **Alias** (`HD_ICON_ALIASES` di `product-icon.ts`): kunci ikon dan alias dicocokkan dengan awal nama yang sudah di-slug, utuh per kata, dan awalan terpanjang menang. Contohnya: Mie/Mi/Indomie/Sarimi menjadi mi-instan, Coklat/SilverQueen menjadi cokelat, Susu UHT/Ultra Milk menjadi susu-kotak, Minyak/Bimoli menjadi minyak-goreng, Aqua/Le Minerale menjadi air-mineral, dan Aqua galon menjadi air-galon. Ada juga pengecualian bernilai null: minyak kayu putih, minyak tanah, minyak rambut, dan soda kue. Kopiko sengaja tidak dialiaskan (tes lama).
+- **Formulir produk:** pratinjau mengikuti nama yang sedang diketik. Ikon HD-2D tampil 80 px (tepat 4×). Di bawahnya tertulis asalnya (Ikon HD-2D, Gambar unggahan, atau Peti kayu). Bila gambar unggahan kalah oleh ikon, ada pesan bahwa gambarnya tetap tersimpan.
+- **Produk contoh** (`DemoProductSeeder`, dipanggil `DemoDataSeeder`):
+  - isinya empat produk lama (SKU dan barcode sama) dan 32 barang DM-H01 sampai DM-H32, satu per ikon, dalam kategori Sembako, Minuman, Makanan ringan, dan Kebutuhan rumah;
+  - stok minimum per barang, dengan campuran habis, menipis, dan aman; satuan lain dus, tray, atau renceng;
+  - barcode seri 2xxxx agar tidak bentrok dengan produk contoh lama yang sudah dihapus di database pengembangan (DM-001 sampai DM-304, barcode 89900001…);
+  - barang dilewati bila SKU-nya ada (termasuk yang dihapus, yang tidak dipulihkan), barcode-nya terpakai, atau produk aktif bernama sama ada. Produk yang ada tidak disentuh, kecuali gambar contoh lama lewat `DemoDataSeeder` seperti dulu.
+- **Ikon di tampilan produk:** daftar barang kasir (satuan besar kini 40 px, dulu 28), keranjang (kolom ikon 40 px, disembunyikan di bawah 480 px agar nama terbaca), ikon terbang (40 px; skala 0,5 → 1 → 0,5, dulu 32 px 0,6/1,1/0,5; gambar unggahan diambil dari katalog kasir lewat `iconFor`, isi peristiwa `item.scanned` tidak berubah), laporan inventaris (perlu diisi ulang, semua produk), dan laporan penjualan (produk terlaris). Daftar, kartu stok, stok keluar, dan barang masuk sudah memakai `HdProductThumb` sejak B6. Beranda tidak punya panel daftar "Stok menipis". Kartu "Hari Ini" hanya angka, dan barang menipis tampil di daftar kasir dengan ikonnya, jadi tidak ada kueri baru.
+- **Tes:**
+  - Vitest: alias dan pencocokan (Mie instan, Coklat, Susu UHT, Minyak 2 L, Indomie, Aqua, dan lainnya), batas kata, pengecualian, dan jatuh ke unggahan lalu peti; tiap alias menunjuk ikon yang ada; nama produk di seeder mencakup ke-36 ikon;
+  - Pest: `DemoProductSeederTest` (6 tes: hanya lokal, isi dan stok, ulang tanpa ganda, tidak mengubah yang ada atau memulihkan yang dihapus, melewati barcode atau nama bentrok, tanpa admin gagal jelas); `DemoDataTest` disesuaikan dari empat produk ke 36.
 
 ## Tahap G: animasi gerak greepy (9–10 Des 2026, selesai)
 

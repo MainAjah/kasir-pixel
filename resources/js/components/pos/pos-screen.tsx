@@ -16,6 +16,7 @@ import KasirReceipt from '@/components/hd2d/kasir/receipt';
 import {
     KASIR_LINES,
     decideEnter,
+    productIcon,
     receiptFromSale,
 } from '@/components/hd2d/kasir-logic';
 import type { KasirLine, KasirRow } from '@/components/hd2d/kasir-logic';
@@ -474,6 +475,14 @@ export default function PosScreen({
 
             <KasirCart
                 cart={cart}
+                iconFor={(line) =>
+                    productIcon({
+                        name: line.product_name,
+                        image_url:
+                            catalog.find((p) => p.id === line.product_id)
+                                ?.image_url ?? null,
+                    })
+                }
                 count={count}
                 total={total}
                 onQty={setQty}

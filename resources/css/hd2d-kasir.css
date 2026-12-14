@@ -283,14 +283,9 @@
     padding-left: 40px;
 }
 
+/* Tahap H: ikon tetap 40 px (20×20 tepat 2×), hanya redup. */
 .hd-kasir .hd-kasir__satuan .hd-baris__ikon {
-    width: 28px;
     opacity: 0.55;
-}
-
-.hd-kasir .hd-kasir__satuan .hd-baris__ikon img {
-    width: 28px;
-    height: 28px;
 }
 
 .hd-kasir__kosong {
@@ -470,11 +465,37 @@
 
 .hd-kasir__item {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    grid-template-columns: 40px minmax(0, 1fr) auto auto auto;
     align-items: center;
     gap: 4px 8px;
     padding: 6px 4px;
     border-bottom: 1px dashed rgb(184 149 79 / 0.35);
+}
+
+/* Tahap H: ikon barang di keranjang, 20×20 tepat 2×. */
+.hd-kasir__item-ikon {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+}
+
+.hd-kasir__item-ikon img {
+    width: 40px;
+    height: 40px;
+    object-fit: contain;
+    image-rendering: pixelated;
+}
+
+/* Layar sempit: ikon keranjang disembunyikan agar nama barang tetap terbaca. */
+@media (max-width: 479.98px) {
+    .hd-kasir__item {
+        grid-template-columns: minmax(0, 1fr) auto auto auto;
+    }
+
+    .hd-kasir__item-ikon {
+        display: none;
+    }
 }
 
 .hd-kasir__item:last-child {
@@ -939,16 +960,18 @@
     transform: rotate(90deg);
 }
 
+/* Tahap H: ikon 20×20 tepat 2× (40 px) pada skala 1. */
 .hd-efek-barang {
-    width: 32px;
-    height: 32px;
-    margin: -16px 0 0 -16px;
+    width: 40px;
+    height: 40px;
+    margin: -20px 0 0 -20px;
     filter: drop-shadow(0 0 6px rgb(227 194 122 / 0.8));
 }
 
 .hd-efek-barang img {
-    width: 32px;
-    height: 32px;
+    width: 40px;
+    height: 40px;
+    object-fit: contain;
     image-rendering: pixelated;
 }
 

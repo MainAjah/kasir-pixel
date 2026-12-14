@@ -4,6 +4,7 @@ import { formatNumber, formatRupiah } from '@/lib/format';
 import type { MemberHit } from '@/types';
 import HdButton from '../button';
 import HdInput from '../input';
+import { productIcon } from '../product-icon';
 import KasirMemberField from './member-field';
 
 const QUICK_AMOUNTS = [20000, 50000, 100000];
@@ -51,11 +52,14 @@ function TrashIcon() {
 
 function CartRow({
     line,
+    icon,
     failed,
     onQty,
     onRemove,
 }: {
     line: CartLine;
+    /** Ikon barang (sama dengan daftar barang), 40 px; nama tetap tertulis. */
+    icon: string;
     failed: boolean;
     onQty: (qty: number) => void;
     onRemove: () => void;
@@ -64,6 +68,9 @@ function CartRow({
 
     return (
         <li className="hd-kasir__item" data-gagal={failed ? '' : undefined}>
+            <span className="hd-kasir__item-ikon" aria-hidden="true">
+                <img src={icon} alt="" />
+            </span>
             <div className="min-w-0">
                 <p className="hd-kasir__item-nama">{line.product_name}</p>
                 <p className="hd-kasir__item-detail hd-angka">
@@ -142,6 +149,11 @@ function CartRow({
 
 type Props = {
     cart: CartLine[];
+    /**
+     * Ikon tiap baris keranjang (Tahap H), mis. dari katalog kasir. Tanpa ini:
+     * ikon HD-2D bila namanya cocok, selain itu peti kayu.
+     */
+    iconFor?: (line: CartLine) => string;
     count: number;
     total: number;
     onQty: (unitId: number, qty: number) => void;
@@ -180,6 +192,7 @@ type Props = {
  */
 export default function KasirCart({
     cart,
+    iconFor,
     count,
     total,
     onQty,
@@ -275,6 +288,13 @@ export default function KasirCart({
                             <CartRow
                                 key={l.product_unit_id}
                                 line={l}
+                                icon={
+                                    iconFor?.(l) ??
+                                    productIcon({
+                                        name: l.product_name,
+                                        image_url: null,
+                                    })
+                                }
                                 failed={l.product_id === failedProductId}
                                 onQty={(qty) => onQty(l.product_unit_id, qty)}
                                 onRemove={() => onRemove(l.product_unit_id)}
