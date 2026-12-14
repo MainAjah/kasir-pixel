@@ -121,7 +121,7 @@ import {
     critterVisibility,
 } from './critter';
 import type { CritterMotion, CritterPose, RunLength } from './critter';
-import { critterRoute, pickCritterFrame } from './critter-floor';
+import { LOOP_CLEAR, critterRoute, pickCritterFrame } from './critter-floor';
 import type { CritterSpace } from './critter-floor';
 import { ALL_POST, HdPost } from './post';
 import type { PostSwitches } from './post';
@@ -1267,13 +1267,15 @@ export class HD2DScene {
             return;
         }
 
+        // Login dan lab: potongan angka delapan yang terlihat utuh dan tidak
+        // menembus tapak properti (Tahap H).
         this.critter.setArea(
             critterVisibility(CRITTER_LOOP.points, frame, {
                 left: 0,
                 top: 0,
                 right: this.width,
                 bottom: this.height,
-            }),
+            }).map((visible, i) => visible && LOOP_CLEAR[i]),
         );
     }
 

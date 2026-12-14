@@ -9,8 +9,9 @@
  * - kotak greepy (selebar sel, dari lantai sampai puncak loncat tertinggi)
  *   utuh di dalam isi halaman dan tidak menyentuh panel atau dialog, dengan
  *   jarak aman `CRITTER_SAFE_MARGIN` (24 px) dari semuanya;
- * - di depan kaki dinding, dan tidak di tapak properti (lapak, bangku, tong,
- *   tiang lampu, dan lainnya);
+ * - di depan kaki dinding, dan badan greepy berjarak `FOOT_GAP` dari tapak
+ *   properti (lapak, bangku, tong, tiang lampu, dan lainnya) ke segala arah
+ *   (`clearOfFeet`, Tahap H; juga dipakai angka delapan di login dan lab);
  * - tidak di belakang properti yang akan menutupinya (tiang lampu yang tipis
  *   boleh dilewati di belakangnya, seperti jalur B2b);
  * - tidak menutupi zombie (bagiannya yang terlihat di atas meja lapak).
@@ -40,6 +41,7 @@ import {
     sampleLine,
 } from './critter';
 import type { CanvasFrame, Point2, SampledPath, ScreenRect } from './critter';
+import type { SpriteKey } from './assets';
 
 /**
  * Ruang terbuka untuk greepy (px kanvas adegan): di dalam `bounds` (isi
@@ -70,6 +72,15 @@ const WALL_CLEARANCE = 0.7;
 const BODY_HALF = 18 / TEXELS_PER_UNIT;
 const FOOT_CLEARANCE = 0.25;
 
+/**
+ * Tahap H: badan greepy dianggap bulat (jari-jari `BODY_HALF`), jadi titik
+ * lantai sah bila jaraknya ke persegi tapak setiap properti paling tidak
+ * `FOOT_GAP` ke segala arah, termasuk ke depan dan ke belakang. Dulu hanya ke
+ * samping; ke depan cukup 0,45 dari papan bangku, sehingga kaki greepy sejajar
+ * kaki depan bangku dan badannya tampak menembus bangku.
+ */
+export const FOOT_GAP = BODY_HALF + FOOT_CLEARANCE;
+
 /** Jarak antartitik garis yang dipasang (satuan). */
 const LINE_STEP = 0.05;
 
@@ -91,19 +102,42 @@ export type FloorObstacle = {
     height: number;
     occludes: boolean;
     /** Tapak di jalan: setengah lebar dan jarak ke belakang/depan; null = tergantung. */
-    foot: { half: number; back: number; front: number } | null;
+    foot: FloorFoot | null;
 };
+
+/** Tapak di jalan (satuan): setengah lebar, ke belakang dan ke depan papan. */
+export type FloorFoot = { half: number; back: number; front: number };
+
+/**
+ * Tapak properti yang berdiri di lantai (Tahap H): luas lantai benda
+ * sebenarnya. Kaki gambar (sisi bawah papan) adalah sisi depan benda, jadi
+ * tapak hanya 0,1 di depan papan dan meluas ke belakang. Lebar 0,8 × lebar
+ * gambar, kecuali tiang lampu (alas tiang) dan pohon (batang, bukan tajuk).
+ */
+export function floorFoot(key: SpriteKey, scale = 1, id = ''): FloorFoot {
+    const [w] = spriteWorldSize(key, scale);
+
+    if (key === 'lampuJalan') {
+        return { half: 0.25, back: 0.25, front: 0.25 };
+    }
+
+    if (key === 'pohonKecil') {
+        return { half: 0.45 * scale, back: 0.45, front: 0.1 };
+    }
+
+    // Meja lapak berkedalaman ±1 satuan di belakang papannya.
+    return {
+        half: (w / 2) * 0.8,
+        back: id === STALL.id ? 1.0 : 0.45,
+        front: 0.1,
+    };
+}
 
 export const FLOOR_OBSTACLES: readonly FloorObstacle[] = ALL_PLACEMENTS.map(
     (p) => {
         const [w, h] = spriteWorldSize(p.key, p.scale);
         const lamp = p.key === 'lampuJalan';
         const grounded = (p.y ?? 0) < 0.3;
-        // Meja lapak berkedalaman ±1 satuan di belakang papannya.
-        const depth =
-            p.id === STALL.id
-                ? { back: 1.0, front: 0.6 }
-                : { back: 0.45, front: 0.45 };
 
         return {
             id: p.id,
@@ -114,11 +148,53 @@ export const FLOOR_OBSTACLES: readonly FloorObstacle[] = ALL_PLACEMENTS.map(
             height: h,
             // Tiang lampu tipis: boleh lewat di belakangnya (seperti jalur B2b).
             occludes: !lamp,
-            foot: grounded
-                ? { half: lamp ? 0.25 : (w / 2) * 0.8, ...depth }
-                : null,
+            foot: grounded ? floorFoot(p.key, p.scale, p.id) : null,
         };
     },
+);
+
+/** Tapak yang berdiri di lantai, di posisinya. */
+const FEET = FLOOR_OBSTACLES.flatMap((o) =>
+    o.foot ? [{ id: o.id, x: o.x, z: o.z, ...o.foot }] : [],
+);
+
+/** Jarak titik lantai (x, z) ke persegi tapak (0 = di dalam tapak). */
+export function footDistance(
+    foot: FloorFoot & { x: number; z: number },
+    x: number,
+    z: number,
+): number {
+    const dx = Math.max(Math.abs(x - foot.x) - foot.half, 0);
+    const dz =
+        z >= foot.z
+            ? Math.max(z - foot.z - foot.front, 0)
+            : Math.max(foot.z - foot.back - z, 0);
+
+    return Math.hypot(dx, dz);
+}
+
+/**
+ * Titik lantai yang tidak menembus tapak properti mana pun: badan greepy
+ * (bulat) ditambah jarak aman, ke segala arah. Dipakai jalur lantai Beranda
+ * dan angka delapan di login dan lab.
+ */
+export function clearOfFeet(x: number, z: number): boolean {
+    for (const foot of FEET) {
+        if (footDistance(foot, x, z) < FOOT_GAP) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * Titik angka delapan yang bebas tapak (login, lab): digabung dengan
+ * `critterVisibility`, jadi loncat, gelinding, putar, dan duduk yang semuanya
+ * berada di titik jalur tidak menembus properti.
+ */
+export const LOOP_CLEAR: readonly boolean[] = CRITTER_LOOP.points.map(
+    ([x, z]) => clearOfFeet(x, z),
 );
 
 /** Puncak meja lapak di atas jalan (satuan). */
@@ -266,9 +342,6 @@ function sceneCheck(
         z: o.z,
         rect: billboardRect(project, o.x, o.y, o.z, o.halfWidth, o.height),
     }));
-    const feet = FLOOR_OBSTACLES.flatMap((o) =>
-        o.foot ? [{ x: o.x, z: o.z, ...o.foot }] : [],
-    );
     const zombie = billboardRect(
         project,
         ZOMBIE.x,
@@ -285,14 +358,8 @@ function sceneCheck(
             return false;
         }
 
-        for (const foot of feet) {
-            if (
-                z > foot.z - foot.back &&
-                z < foot.z + foot.front &&
-                Math.abs(x - foot.x) < foot.half + BODY_HALF + FOOT_CLEARANCE
-            ) {
-                return false;
-            }
+        if (!clearOfFeet(x, z)) {
+            return false;
         }
 
         for (const cover of covers) {

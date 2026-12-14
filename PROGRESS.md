@@ -13,6 +13,7 @@ Aplikasi tugas kuliah Laravel untuk toko koperasi: kasir, inventaris berbasis le
 | Tambahan | 10, 11B–11E: REST API, semua halaman membaca dan menulis lewat API | Selesai |
 | Tambahan | Z: waktu disimpan UTC, ditampilkan WITA | Selesai |
 | Tambahan | G: animasi gerak greepy (diam, lari, loncat, menggelinding, berputar); G2: jalur greepy di Beranda; G3: hitung ulang ditunda, gerak dikurangi di jalur lantai | Selesai di `feature/greepy-anim`, belum di-merge |
+| Tambahan | H: greepy tidak menembus properti; ikon barang HD-2D dipakai di semua tampilan produk dan adegan | Berjalan di `feature/greepy-anim` |
 | 3, bonus | 7: SHU dan pinjaman sederhana | Tidak dikerjakan |
 | 3, bonus | 8: Reverb dan layar diorama terpisah | Tidak dikerjakan |
 
@@ -49,14 +50,16 @@ Tidak ada yang wajib. Semua butir di bawah kecil, dan sebagian perlu izin karena
 
 ## Keadaan terakhir dan langkah berikutnya
 
-- **Terakhir (14 Des 2026):** Tahap G3 (dua perbaikan kecil setelah G2) selesai dalam tiga commit di cabang `feature/greepy-anim`:
+- **Terakhir (14 Des 2026):** Tahap H berjalan di cabang `feature/greepy-anim`. Commit H (a) selesai: greepy tidak lagi menembus bangku. Tapak properti kini dijauhi ke segala arah, dan aturan yang sama dipakai di Beranda, login, dan lab. Rinciannya di arsip "Tahap H".
+- **Berikutnya:** Tahap H bagian 2:
+  - H (b): alias nama ke ikon, pratinjau formulir memakai `productIcon()`, produk contoh untuk semua ikon (seeder terpisah yang idempotent), dan ikon di semua tampilan produk;
+  - H (c): dekor ikon barang di lapak adegan.
+- **Sebelumnya (14 Des 2026):** Tahap G3 (dua perbaikan kecil setelah G2) selesai dalam tiga commit di cabang `feature/greepy-anim`:
   - (a) hitung ulang jalur greepy di Beranda ditunda sampai ukuran tenang (120 ms); greepy disembunyikan selama menunggu;
   - (b) gerak dikurangi: greepy duduk di awal jalur lantai Beranda, atau tersembunyi tanpa jalur;
   - (c) dokumentasi (catatan ini).
 
   Tanpa gambar baru dan tanpa kredit Higgsfield. Rinciannya di arsip "Tahap G3" (di dalam bagian Tahap G).
-- **Berikutnya:** pemilik meninjau cabang `feature/greepy-anim`. Judul dan deskripsi PR ada di `tmp/pr-greepy-anim.md`; PR belum dibuat dan tidak di-merge.
-  - Saran model: Sonnet dengan upaya sedang bila ukuran yang masih menyembunyikan greepy ingin dikerjakan.
 - **Sebelumnya (14 Des 2026):** Tahap G2 (jalur greepy di Beranda) selesai dalam tiga commit di cabang `feature/greepy-anim`:
   - (a) jalur lantai dinamis (`critter-floor.ts`), jalur terbuka, ambang 1,5 satuan, dan pilihan gerak menurut panjang jalur;
   - (b) pemasangan di Beranda (`setCritterSpace`, calon geseran adegan) dan tesnya;
@@ -99,6 +102,24 @@ Tidak ada yang wajib. Semua butir di bawah kecil, dan sebagian perlu izin karena
 # Arsip catatan tahap
 
 Catatan rinci tiap tahap, yang terbaru di atas. Butir terbuka di dalam catatan lama sudah dirangkum di bagian "Butir terbuka" di atas; yang tidak ada di sana sudah diselesaikan di tahap berikutnya.
+
+## Tahap H: greepy tidak menembus properti, dan aset barang terpakai (14 Des 2026, berjalan)
+
+Cabang `feature/greepy-anim` (belum di-merge ke `main`). Atlas, mesin keadaan gerak, aset, logika bisnis, API, database, dan hak akses tidak berubah. Tanpa gambar baru dan tanpa kredit Higgsfield.
+
+### Bagian 1: greepy menembus kursi (commit H (a))
+
+- **Reproduksi** (Playwright, posisi greepy dipaksa dan gerak nyata direkam; potongan di `tmp/greepy-anim/h/`, tidak di-commit):
+  - lab dan login (angka delapan): tidak ada titik jalur di tapak properti. Yang terdekat: tiang lampu kiri yang sengaja dikitari (±1,25 satuan) dan tajuk pohon kiri;
+  - Beranda (jalur lantai G2): garis lantai lewat **0,45 satuan di depan papan bangku**, yaitu tepat di garis kaki depan bangku. Terjadi di 1366×768 lipat, 1200×800 dan 1280×720 lipat, 1600×900 buka, 1920×1080 buka dan lipat, 2560×1440 buka, dan 390×844 tanpa dialog. Garis yang sama juga menempel di sudut kiri depan meja lapak (0,6). Kaki greepy sejajar kaki depan bangku, sehingga badannya tampak berdiri di dalam bangku dan saat meloncat menembus dudukan dan sandaran. Duduk saat gerak dikurangi (titik awal garis) jatuh di sudut bangku.
+- **Penyebab: (a) lintasan melewati tapak benda.** `sceneCheck` memeriksa jarak samping (badan + 0,25), tetapi ke depan dan ke belakang hanya tapak ±0,45 tanpa badan dan tanpa jarak aman. Login dan lab sama sekali tidak memeriksa tapak; angka delapannya kebetulan bebas.
+- **Bukan (b).** Semua properti dan greepy adalah papan tegak menghadap kamera (putar sumbu y saja), bahan `alphaTest` dengan tulis kedalaman, jadi urutan gambar mengikuti posisi lantai masing-masing papan. Mesh greepy tidak diputar saat gerak putar dan gelinding; yang berganti hanya sel atlas. Saat meloncat, papannya tetap di z lantainya. Diperiksa di login 1920×1080: di belakang tiang lampu, tiang menutupi greepy (juga saat meloncat); di depannya, greepy menutupi tiang.
+- **Perbaikan** (`critter-floor.ts`):
+  - daftar tapak per properti di lantai (`floorFoot`): luas lantai benda sebenarnya, karena kaki gambar adalah sisi depan benda. Depan 0,1 dan belakang 0,45 (meja lapak 1,0), lebar 0,8 × lebar gambar. Tiang lampu memakai alas tiangnya (0,25), pohon memakai batangnya (0,45), bukan tajuknya. Benda yang tergantung atau berdiri di atas benda lain (keranjang di bangku, papan nama, lampion, kotak bunga) bukan penghalang;
+  - badan greepy dianggap bulat: titik lantai sah bila jaraknya ke persegi tapak paling tidak `FOOT_GAP` = 18 px badan + 0,25 jarak aman = 0,81 satuan ke segala arah (`clearOfFeet`). Di depan bangku menjadi ≥ 0,91 dari papannya (dulu 0,45). Jarak 0,45, 0,81, 0,96, dan 1,26 dibandingkan di 1366×768; mulai 0,81 kaki greepy jelas di depan kaki bangku;
+  - aturan yang sama dipakai jalur lantai Beranda dan angka delapan di login dan lab (`LOOP_CLEAR`, digabung dengan `critterVisibility` di `HD2DScene.updateCritterArea`). Loncat, gelinding, putar, dan duduk berada di titik jalur, jadi ikut aman.
+- **Hasil:** tidak ada tata letak yang kehilangan jalur. Angka delapan bebas seluruhnya (288 dari 288 titik), jadi login dan lab tidak berubah. Empat tata letak Beranda (dengan dialog) jalurnya lebih pendek, tetapi tetap paling tidak 3,2 satuan, sehingga keempat gerak tampil: 1920×1080 buka 4,4 → 4,05; 1280×720 lipat 5,25 → 4,6; 1366×768 lipat 5,15 → 3,6; 1600×900 lipat 6,7 → 6,15. Angka minimum di tes G2 disesuaikan dengan catatan alasannya. Jalur terdekat ke tapak kini 0,82 satuan (meja lapak, 1200×800 lipat).
+- **Tes** (`critter-floor.test.ts`, 46 tes baru): daftar tapak lengkap; di 19 tata letak G2, dengan dan tanpa dialog penjaga, semua titik lintasan, semua pose gerak (dua benih, 60 detik), dan pose duduk berjarak paling tidak `FOOT_GAP` dari setiap tapak (jarak dihitung ulang di tes); titik tepat di depan kaki bangku kini ditolak; angka delapan dan titik duduk login/lab bebas; gerak di login 1920/1366/390 dan lab 1920/1366 tidak menembus properti.
 
 ## Tahap G: animasi gerak greepy (9–10 Des 2026, selesai)
 

@@ -13,6 +13,7 @@ import {
 } from '@/components/hd2d/kasir-logic';
 import type { ViewFrame } from './hd2d-scene';
 import {
+    CRITTER_LOOP,
     CRITTER_MAX_LIFT,
     CRITTER_MIN_PATH,
     CRITTER_SAFE_MARGIN,
@@ -20,6 +21,7 @@ import {
     Critter,
     RUN,
     critterScreenBox,
+    critterVisibility,
     longestRun,
     pathAt,
     sampleLine,
@@ -32,7 +34,11 @@ import type {
 } from './critter';
 import {
     CRITTER_ROOMY,
+    FLOOR_OBSTACLES,
+    FOOT_GAP,
+    LOOP_CLEAR,
     ZOMBIE_VISIBLE,
+    clearOfFeet,
     critterRoute,
     floorCheck,
     pickCritterFrame,
@@ -337,7 +343,12 @@ const EXPECTED: Record<string, number | null> = {
     '1280×720 buka': 3.2,
     '1366×768 buka': 3.2,
     '1600×900 buka': 3.2,
-    '1920×1080 buka': 4.2,
+    // Tahap H: tapak properti dijauhi ke segala arah (`FOOT_GAP`), jadi garis
+    // di depan bangku bergeser ke depan, ke lantai yang lebih sempit di antara
+    // menu, kotak, dan dialog. Terukur sebelum → sesudah: 1920 buka 4,4 → 4,05;
+    // 1280 lipat 5,25 → 4,6; 1366 lipat 5,15 → 3,6; 1600 lipat 6,7 → 6,15.
+    // Semuanya tetap paling tidak `CRITTER_ROOMY` (keempat gerak tampil).
+    '1920×1080 buka': 4,
     '2560×1440 buka': 7.2,
     // Ruang antara menu dan kotak 260 px, lapak 363 px: kolom sempit di depan
     // lapak, greepy akan tertutup lapak atau menutupi zombie.
@@ -345,9 +356,9 @@ const EXPECTED: Record<string, number | null> = {
     '900×700 lipat': CRITTER_MIN_PATH,
     '1024×768 lipat': 3.2,
     '1200×800 lipat': 3.2,
-    '1280×720 lipat': 5,
-    '1366×768 lipat': 5,
-    '1600×900 lipat': 6.5,
+    '1280×720 lipat': 4.5,
+    '1366×768 lipat': 3.5,
+    '1600×900 lipat': 6,
     '1920×1080 lipat': 8.4,
     '2560×1440 lipat': 9.8,
     '390×844': 12,
@@ -719,4 +730,166 @@ describe('gerak dikurangi di Beranda (Tahap G3)', () => {
         expect(at(b)).toEqual(at(a));
         expect(pathAt(line, 0)).toMatchObject({ x: 0, z: 3 });
     });
+});
+
+/*
+ * Tahap H: greepy tidak menembus kursi, bangku, meja, tong, dan properti lain
+ * yang berdiri di lantai. Jarak dihitung ulang di sini (tidak memakai
+ * `clearOfFeet`): dari titik lantai ke persegi tapak tiap properti.
+ */
+const FEET = FLOOR_OBSTACLES.flatMap((o) =>
+    o.foot ? [{ id: o.id, x: o.x, z: o.z, ...o.foot }] : [],
+);
+
+/** Tapak terdekat dari titik lantai (x, z) dan jaraknya (0 = di dalam). */
+function nearestFoot(x: number, z: number): { id: string; gap: number } {
+    let best = { id: '', gap: Infinity };
+
+    for (const f of FEET) {
+        const dx = Math.max(0, Math.abs(x - f.x) - f.half);
+        const dz = Math.max(0, z - (f.z + f.front), f.z - f.back - z);
+        const gap = Math.hypot(dx, dz);
+
+        if (gap < best.gap) {
+            best = { id: f.id, gap };
+        }
+    }
+
+    return best;
+}
+
+/** Pose di antara dua titik sampel jalur boleh sedikit lebih dekat. */
+const BETWEEN_SAMPLES = 0.01;
+
+function expectClear(x: number, z: number, slack = 0): void {
+    const near = nearestFoot(x, z);
+    expect(
+        near.gap,
+        `(${x.toFixed(2)}, ${z.toFixed(2)}) dekat ${near.id}`,
+    ).toBeGreaterThanOrEqual(FOOT_GAP - slack - 1e-9);
+}
+
+describe('greepy tidak menembus tapak properti (Tahap H)', () => {
+    it('tapak meliputi bangku, meja lapak, tong, peti, karung, tiang lampu, dan lainnya di lantai', () => {
+        const ids = FEET.map((f) => f.id);
+
+        for (const id of [
+            'bangku',
+            'meja-lapak',
+            'tong',
+            'peti',
+            'karung',
+            'lampu-kiri',
+            'lampu-kanan',
+            'tong-air-hujan',
+            'pagar',
+            'pohon-kiri',
+        ]) {
+            expect(ids).toContain(id);
+        }
+
+        // Yang tergantung atau di atas benda lain bukan penghalang lantai.
+        expect(ids).not.toContain('keranjang');
+        expect(ids).not.toContain('papan-nama');
+        // Badan greepy (18 px) ditambah jarak aman kecil.
+        expect(FOOT_GAP).toBeCloseTo(18 / 32 + 0.25, 9);
+    });
+
+    for (const guard of [true, false]) {
+        const label = guard ? 'dialog penjaga tampil' : 'tanpa dialog penjaga';
+
+        it.each(Object.keys(LAYOUTS))(
+            `Beranda %s, ${label}: lintasan, loncat, gelinding, putar, dan duduk di luar tapak`,
+            (name) => {
+                const { route } = resolve(LAYOUTS[name], guard);
+
+                if (!route) {
+                    return;
+                }
+
+                route.path.points.forEach(([x, z], i) => {
+                    if (!route.flags || route.flags[i]) {
+                        expectClear(x, z);
+                    }
+                });
+
+                for (const seed of [3, 11]) {
+                    const critter = new Critter(seed);
+                    critter.setPath(route.path, route.flags);
+                    const states = new Set<string>();
+
+                    for (const p of simulate(critter, 60)) {
+                        if (p.visible) {
+                            states.add(p.state);
+                            expectClear(p.x, p.z, BETWEEN_SAMPLES);
+                        }
+                    }
+
+                    expect(states.size).toBeGreaterThan(1);
+                    const sit = critter.sitPose();
+                    expectClear(sit.x, sit.z);
+                }
+            },
+        );
+    }
+
+    it('bangku: titik lantai tepat di depan kaki bangku (dulu sah) sekarang ditolak', () => {
+        const frame = { x: 0, y: 0, width: 1920, height: 1080 };
+        const ok = floorCheck(frame, {
+            bounds: { left: 0, top: 0, right: 1920, bottom: 1080 },
+            blocked: [],
+        });
+        const bench = FEET.find((f) => f.id === 'bangku')!;
+
+        // 0,45 di depan papan bangku: kaki greepy sejajar kaki depan bangku.
+        expect(ok(bench.x, bench.z + 0.46)).toBe(false);
+        expect(ok(bench.x - 1.2, bench.z + 0.46)).toBe(false);
+        // Badan dan jarak aman di depan tapak: sah.
+        expect(ok(bench.x, bench.z + bench.front + FOOT_GAP + 0.05)).toBe(true);
+        expect(clearOfFeet(bench.x, bench.z + 0.46)).toBe(false);
+    });
+
+    it('angka delapan (login dan lab) seluruhnya di luar tapak, termasuk titik duduk', () => {
+        expect(LOOP_CLEAR.every(Boolean)).toBe(true);
+        expect(LOOP_CLEAR).toHaveLength(CRITTER_LOOP.points.length);
+
+        for (const [x, z] of CRITTER_LOOP.points) {
+            expectClear(x, z);
+        }
+
+        expectClear(CRITTER_SIT[0], CRITTER_SIT[1]);
+    });
+
+    it.each([
+        ['login', 1920, 1080],
+        ['login', 1366, 768],
+        ['login pita HP', 390, Math.round(844 * 0.28)],
+        ['lab', 1920, 1080],
+        ['lab', 1366, 768],
+    ])(
+        '%s %i×%i: gerak di potongan angka delapan tidak menembus properti',
+        (_, width, height) => {
+            const frame = { x: 0, y: 0, width, height };
+            const critter = new Critter(5);
+            // Sama dengan HD2DScene.updateCritterArea di luar Beranda.
+            critter.setArea(
+                critterVisibility(CRITTER_LOOP.points, frame, {
+                    left: 0,
+                    top: 0,
+                    right: width,
+                    bottom: height,
+                }).map((visible, i) => visible && LOOP_CLEAR[i]),
+            );
+            let shown = 0;
+
+            for (const p of simulate(critter, 60)) {
+                if (p.visible) {
+                    shown++;
+                    expectClear(p.x, p.z, BETWEEN_SAMPLES);
+                }
+            }
+
+            expect(shown).toBeGreaterThan(0);
+        },
+    );
 });
