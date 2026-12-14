@@ -2,7 +2,7 @@
 
 ## Status akhir proyek (8 Des 2026)
 
-Aplikasi tugas kuliah Laravel untuk toko koperasi: kasir, inventaris berbasis ledger, anggota dan simpanan, tiga peran, REST API, dan tampilan HD-2D. Tampilan HD-2D sudah di-merge ke `main`; Tahap G (animasi greepy) dan G2 (jalur greepy di Beranda) ada di cabang `feature/greepy-anim`.
+Aplikasi tugas kuliah Laravel untuk toko koperasi: kasir, inventaris berbasis ledger, anggota dan simpanan, tiga peran, REST API, dan tampilan HD-2D. Tampilan HD-2D sudah di-merge ke `main`; Tahap G (animasi greepy), G2 (jalur greepy di Beranda), dan G3 (hitung ulang ditunda, gerak dikurangi di jalur lantai) ada di cabang `feature/greepy-anim`.
 
 | Lapis | Tahap | Status |
 | --- | --- | --- |
@@ -12,11 +12,11 @@ Aplikasi tugas kuliah Laravel untuk toko koperasi: kasir, inventaris berbasis le
 | 3, bonus | 9: review ringan, README, bahan presentasi; diperbarui di B7 | Selesai |
 | Tambahan | 10, 11B–11E: REST API, semua halaman membaca dan menulis lewat API | Selesai |
 | Tambahan | Z: waktu disimpan UTC, ditampilkan WITA | Selesai |
-| Tambahan | G: animasi gerak greepy (diam, lari, loncat, menggelinding, berputar); G2: jalur greepy di Beranda | Selesai di `feature/greepy-anim`, belum di-merge |
+| Tambahan | G: animasi gerak greepy (diam, lari, loncat, menggelinding, berputar); G2: jalur greepy di Beranda; G3: hitung ulang ditunda, gerak dikurangi di jalur lantai | Selesai di `feature/greepy-anim`, belum di-merge |
 | 3, bonus | 7: SHU dan pinjaman sederhana | Tidak dikerjakan |
 | 3, bonus | 8: Reverb dan layar diorama terpisah | Tidak dikerjakan |
 
-- **Tes (14 Des 2026, Tahap G2):** Pest 632 (3.436 assertion), Vitest 345, ditambah Pint, tsc, lint, `vp check`, dan build, semuanya lulus.
+- **Tes (14 Des 2026, Tahap G3):** Pest 632 (3.436 assertion), Vitest 395, ditambah Pint, tsc, lint, `vp check`, dan build, semuanya lulus.
 - **Dokumentasi:**
   - `README.md`: cara menjalankan, `APP_LOCALE=id`, WITA, lab, dan port;
   - `docs/hd2d-ringkasan.md`: konsep, teknologi, keputusan, hasil ukur, dan batasan;
@@ -45,12 +45,18 @@ Tidak ada yang wajib. Semua butir di bawah kecil, dan sebagian perlu izin karena
 | Tahap 7 (SHU dan pinjaman) | Bonus, belum dikerjakan |
 | Kotak centang "Ingat saya" di login masih 18×18 px (Lighthouse login tetap 100 karena jaraknya cukup) | Samakan dengan `HdCheckbox` bila perlu |
 | ~~Greepy di Beranda kasir tertutup menu samping atau dialog penjaga di 1024–1366 px~~ | Selesai di Tahap G2: jalur lantai dinamis. Sisa: greepy tetap disembunyikan di 1024×768 menu terbuka, 768×1024 menu terlipat, dan 768/900 px menu terbuka (tidak ada lantai yang terlihat utuh, alasan di arsip Tahap G2) |
-| Gerak dikurangi di Beranda: greepy duduk di titik tetap (−8,3; 2,5) yang bisa jatuh di bawah menu samping atau dialog (tidak terlihat) | Sembunyikan atau dudukkan di jalur lantai; mengubah tampilan gerak dikurangi, jadi perlu izin |
+| ~~Gerak dikurangi di Beranda: greepy duduk di titik tetap (−8,3; 2,5) yang bisa jatuh di bawah menu samping atau dialog~~ | Selesai di Tahap G3: duduk di awal jalur lantai, atau tersembunyi tanpa jalur |
 
 ## Keadaan terakhir dan langkah berikutnya
 
-- **Terakhir (14 Des 2026):** Tahap G3 (dua perbaikan kecil setelah G2) sedang berjalan di cabang `feature/greepy-anim`. Commit (a): hitung ulang jalur greepy di Beranda ditunda sampai ukuran tenang (120 ms); greepy disembunyikan selama menunggu. Commit (b): gerak dikurangi, greepy duduk di awal jalur lantai Beranda, atau tersembunyi tanpa jalur.
-- **Berikutnya:** commit (c) dokumentasi.
+- **Terakhir (14 Des 2026):** Tahap G3 (dua perbaikan kecil setelah G2) selesai dalam tiga commit di cabang `feature/greepy-anim`:
+  - (a) hitung ulang jalur greepy di Beranda ditunda sampai ukuran tenang (120 ms); greepy disembunyikan selama menunggu;
+  - (b) gerak dikurangi: greepy duduk di awal jalur lantai Beranda, atau tersembunyi tanpa jalur;
+  - (c) dokumentasi (catatan ini).
+
+  Tanpa gambar baru dan tanpa kredit Higgsfield. Rinciannya di arsip "Tahap G3" (di dalam bagian Tahap G).
+- **Berikutnya:** pemilik meninjau cabang `feature/greepy-anim`. Judul dan deskripsi PR ada di `tmp/pr-greepy-anim.md`; PR belum dibuat dan tidak di-merge.
+  - Saran model: Sonnet dengan upaya sedang bila ukuran yang masih menyembunyikan greepy ingin dikerjakan.
 - **Sebelumnya (14 Des 2026):** Tahap G2 (jalur greepy di Beranda) selesai dalam tiga commit di cabang `feature/greepy-anim`:
   - (a) jalur lantai dinamis (`critter-floor.ts`), jalur terbuka, ambang 1,5 satuan, dan pilihan gerak menurut panjang jalur;
   - (b) pemasangan di Beranda (`setCritterSpace`, calon geseran adegan) dan tesnya;
@@ -58,8 +64,6 @@ Tidak ada yang wajib. Semua butir di bawah kecil, dan sebagian perlu izin karena
 
   Tanpa gambar baru dan tanpa kredit Higgsfield. Rinciannya di arsip "Tahap G2" (di dalam bagian Tahap G).
 - **Keputusan pemilik (14 Des 2026):** adegan Beranda yang dinaikkan (sampai 180 px) disetujui.
-- **Berikutnya:** pemilik meninjau cabang `feature/greepy-anim`. Judul dan deskripsi PR ada di `tmp/pr-greepy-anim.md`; PR belum dibuat dan tidak di-merge.
-  - Saran model: Sonnet dengan upaya sedang untuk butir kecil yang tersisa (gerak dikurangi di Beranda, ukuran yang masih menyembunyikan greepy).
 - **Sebelumnya (10 Des 2026):** Tahap G (animasi greepy) selesai dalam tiga commit di cabang `feature/greepy-anim`:
   - (a) atlas `greepy-anim.png`, skrip pasca-proses, dan prompt;
   - (b) mesin keadaan gerak, integrasi adegan, tombol lab, dan `greepy.test.ts`;
@@ -231,9 +235,51 @@ Di Beranda kasir jalur angka delapan yang tetap (kiri bawah) tertutup menu sampi
   - gerak dikurangi tidak diubah (lihat butir terbuka).
 - **Butir terbuka:**
   - 1024×768 menu terbuka, 768×1024 menu terlipat, dan 768/900 px menu terbuka: greepy tetap disembunyikan (alasan di atas). Pilihan bila pemilik mau: izinkan greepy lewat di depan zombie, atau kecilkan adegan (zoom keluar) di ukuran itu.
-  - Gerak dikurangi: greepy tetap duduk di titik tetap (−8,3; 2,5), yang di Beranda bisa di bawah menu samping atau dialog (tidak terlihat).
-  - Hitung ulang 26–36 ms dijalankan tiap bingkai selama jendela ditarik ubah ukuran; bisa ditunda (debounce) bila terasa tersendat.
+  - ~~Gerak dikurangi: greepy tetap duduk di titik tetap (−8,3; 2,5), yang di Beranda bisa di bawah menu samping atau dialog~~: selesai di Tahap G3.
+  - ~~Hitung ulang 26–36 ms dijalankan tiap bingkai selama jendela ditarik ubah ukuran~~: ditunda di Tahap G3.
   - ~~Komposisi Beranda berubah di 1200–1366 px menu terbuka dan 900–1024 px menu terlipat (adegan naik sampai 180 px)~~: disetujui pemilik (14 Des 2026).
+
+### Tahap G3: hitung ulang ditunda dan gerak dikurangi di jalur lantai (14 Des 2026, selesai)
+
+Dua butir terbuka Tahap G2. Mesin keadaan gerak, atlas, aset, logika bisnis, API, dan halaman lain tidak berubah; tanpa gambar baru dan tanpa kredit Higgsfield.
+
+- **Hitung ulang ditunda** (`critterRecalc` di `beranda/scene-logic.ts`, dipakai `beranda/scene.tsx`):
+  - ukuran jendela berubah (ditarik, dimaksimalkan, layar diputar): greepy langsung disembunyikan, lalu jalur dan bingkai dihitung sekali **120 ms** setelah ukuran tidak berubah lagi (trailing). Greepy mulai lagi di jalur baru (dari titik terdekat, dengan jeda diam bila pindah jauh);
+  - tata letak berubah tanpa ukuran jendela (kotak kasir dimuat, menu samping dibuka atau diciutkan): dihitung langsung. Menu samping beranimasi 200 ms, jadi menghitung langsung di tiap bingkai animasi juga berat; bila perubahan berlanjut dalam 120 ms, greepy disembunyikan dan jalur dihitung sekali setelah menu diam;
+  - `HD2DScene.holdCritter()`: greepy disembunyikan dan jalurnya tidak dihitung sampai `setCritterSpace` berikutnya. Adegan juga menahan greepy sendiri saat kanvas Beranda berubah ukuran (ruang terbuka diukur dalam px kanvas lama). Login dan lab tidak terpengaruh;
+  - selama jendela ditarik, geseran adegan (bingkai) ikut menunggu: skala adegan tetap, lalu bingkai berubah sekali setelah tenang.
+- **Gerak dikurangi** (`Critter.sitPose` di `critter.ts`): di Beranda greepy duduk (pose `greepy-40` asli, sama seperti sebelumnya) di titik awal jalur lantai hasil hitungan, jadi di ruang terbuka; tanpa jalur yang sah ia disembunyikan. Login dan lab tetap di titik tetap (−8,3; 2,5) dan selalu terlihat. Adegan tetap diam: hanya satu bingkai digambar ulang saat ukuran atau jalur berubah, tanpa loop render.
+- **Hasil ukur** (Playwright Chromium headless, Beranda 1366×768 menu terbuka; seret = lebar 1366 → 1200 px dalam 24 langkah, satu langkah per bingkai):
+
+  | | Tahap G2 | Tahap G3 |
+  | --- | --- | --- |
+  | Seret: `setCritterSpace` selama seret | 48 kali, 1.135–1.198 ms, paling lama 48–55 ms | 0 kali; greepy tersembunyi di 24 dari 24 bingkai |
+  | Seret: hitung jalur (`updateCritterArea`) | 72 kali, 414–429 ms | 24 kali dilewati (0 ms) |
+  | Seret: sesudah tenang | – | 1 kali, 15–26 ms; bingkai akhir sama dengan G2 (geser 41 px, naik 180 px) |
+  | Menu diciutkan / dibuka | 11 / 14 kali, 162 / 191 ms | 2 / 2 kali, 42 / 38 ms; greepy tersembunyi di tengah animasi; bingkai akhir sama |
+  | Lab 1366×768 tingkat 0: FPS | 27,0–27,2 | 27,2–27,4 |
+  | Lab: draw call / geometri / tekstur | 99 / 81 / 62 | 99 (sekali 139) / 81 / 62 |
+  | Lab 20× pasang/lepas | sisa 0 / 0 | sisa 0 / 0, heap 24,2 MB |
+  | Beranda: FPS | 27,5 | 27,5 |
+  | Beranda: draw call | 99 (sekali 141) | 99–218, juga saat baru dimuat (percikan dan riak hujan), jadi bukan dari keluar-masuk |
+  | Beranda 20× keluar-masuk (lewat Produk) | geometri/tekstur 81 / 62, kanvas 2, heap 30,9 MB (tanpa GC paksa) | geometri/tekstur 81 / 62, kanvas 2; heap sesudah GC paksa 15,8 / 16,5 / 16,8 MB setelah 20 / 40 / 60 kali (baru dimuat 10,6 MB) |
+
+  Heap G2 dan G3 diukur dengan cara berbeda (G3 memakai GC paksa), jadi angkanya tidak bisa dibandingkan langsung. Yang sama: tidak ada geometri, tekstur, atau kanvas yang tertinggal.
+- **Gerak dikurangi di peramban** (Playwright, `prefers-reduced-motion: reduce`): loop render berhenti dan tidak ada bingkai baru selama 1 detik. Greepy duduk di awal jalur di 1366×768 menu terbuka, 1024×768 menu terlipat, 1920×1080 menu terbuka, dan 390×844 (di potongan angka delapan yang terlihat). Di 1024×768 menu terbuka ia tersembunyi. Saat jendela ditarik, satu bingkai diam digambar ulang tiap perubahan ukuran (seperti sebelumnya), greepy tersembunyi, lalu duduk di awal jalur baru. Tangkapan (tidak di-commit): `tmp/greepy-anim/g3/gerak-dikurangi-*.png`; angka ukur di `tmp/greepy-anim/g3/ukur-sebelum.json` dan `ukur-sesudah.json`.
+- **Tes:**
+  - `beranda.test.ts` (8 tes baru, pewaktu palsu): jendela ditarik 24 bingkai (disembunyikan sekali, dihitung sekali tepat 120 ms setelah tenang), dimaksimalkan, kotak kasir dimuat (langsung, tanpa disembunyikan), animasi menu 200 ms, perubahan saat jendela masih ditarik, perubahan baru setelah tenang, dibatalkan saat adegan dibuang, dan pemasangan di Beranda dan adegan.
+  - `critter-floor.test.ts` (42 tes baru): di 19 tata letak, dengan dan tanpa dialog penjaga, greepy duduk di awal jalur lantai, paling tidak 16 px dari menu, kotak, dan dialog, tidak menutupi zombie, dan tersembunyi tanpa jalur. Juga: jalur terlalu pendek, jalur hilang lalu muncul lagi, login dan lab tidak berubah, gerak biasa tidak berubah.
+  - Pest 632, Vitest 395, Pint, tsc, lint, `vp check`, dan build lulus. Semua berkas LF.
+- **Keputusan yang diambil sendiri:**
+  - selama menunggu greepy **disembunyikan**, bukan dijeda di tempat: jalur lama bisa sudah di bawah kotak kasir atau di depan zombie;
+  - perubahan menu samping juga ditunda bila beranimasi (perubahan tunggal tetap langsung), karena animasinya 200 ms dan menghitung di tiap bingkainya sama beratnya dengan jendela ditarik;
+  - bingkai adegan ikut menunggu (berubah sekali setelah tenang), supaya bingkai dan jalur selalu dihitung bersama;
+  - sprite duduk 8% lebih lebar dari sel, jadi jaraknya ke menu, kotak, dan dialog paling tidak 16 px (bukan 24 px seperti kotak gerak);
+  - gerak dikurangi di login dan lab tidak diubah.
+- **Butir terbuka:**
+  - Greepy masih disembunyikan di 1024×768 menu terbuka, 768×1024 menu terlipat, dan 768/900 px menu terbuka (dari Tahap G2).
+  - Selama jendela ditarik, geseran adegan tidak mengikuti ukuran (skala tetap, lalu berubah sekali setelah tenang). Bila terasa janggal, geseran B6 bisa diterapkan langsung dan hanya jalur greepy yang ditunda (ada dua kali loncatan bingkai).
+  - Saat menu samping beranimasi, hitungan langsung pertama (±25 ms) masih berjalan di bingkai pertama animasi.
 
 ## Perbaikan CI GitHub (9 Des 2026, selesai)
 
