@@ -8,8 +8,10 @@
  * Greepy hanya bergerak di titik jalur, jadi tetap menjauhi lapak, lampu, dan
  * panel (dites). Bila sebagian jalur tidak terlihat utuh (layar sempit, menu
  * samping, panel kerja), ia memakai potongan jalur terpanjang yang terlihat
- * (`setArea`) dan bolak-balik di dalamnya; tanpa potongan sama sekali ia
- * disembunyikan.
+ * (`setArea`) dan bolak-balik di dalamnya. Di Beranda jalurnya dibuat dari
+ * lantai yang terbuka (`setPath`, Tahap G2, lihat critter-floor.ts). Potongan
+ * yang lebih pendek dari `CRITTER_MIN_PATH` membuatnya disembunyikan, dan
+ * pilihan gerak mengikuti ruang yang tersisa di depan atau di belakangnya.
  *
  * Dites Vitest tanpa three.js.
  */
@@ -145,6 +147,14 @@ export const RUN_WEIGHTS: Record<RunLength, number> = {
 /** Gerak terpendek yang masih layak dijalankan (satuan). */
 const MIN_RUN = 0.6;
 
+/**
+ * Panjang jalur terlihat paling pendek (satuan) agar greepy tampil (Tahap G2):
+ * cukup untuk satu loncat terjauh (1,2) atau satu lari pendek (1,2–1,5),
+ * ditambah sedikit ruang; berputar dan diam di tempat selalu muat. Lebih
+ * pendek dari ini greepy disembunyikan.
+ */
+export const CRITTER_MIN_PATH = 1.5;
+
 // ---- Jalur ---------------------------------------------------------------------
 
 /** Titik Catmull-Rom tertutup pada segmen i, parameter t 0…1. */
@@ -172,8 +182,11 @@ function catmull(
 
 export type SampledPath = {
     points: [number, number][];
+    /** Jarak dari titik pertama; jalur tertutup punya satu entri penutup. */
     cumulative: number[];
     length: number;
+    /** Tertutup (angka delapan) atau terbuka (garis lantai Beranda, Tahap G2). */
+    closed: boolean;
 };
 
 /** Jalur sebagai deretan titik berjarak sama (untuk gerak berkecepatan tetap). */
@@ -199,17 +212,47 @@ export function samplePath(
         );
     }
 
-    return { points: sampled, cumulative, length: cumulative[sampled.length] };
+    return {
+        points: sampled,
+        cumulative,
+        length: cumulative[sampled.length],
+        closed: true,
+    };
 }
 
-/** Posisi dan arah pada jarak `s` di sepanjang jalur (berputar). */
+/** Jalur angka delapan bawaan (login, lab, dan gerak dikurangi). */
+export const CRITTER_LOOP: SampledPath = samplePath();
+
+/** Garis lurus terbuka dari `a` ke `b`, titik berjarak paling jauh `step`. */
+export function sampleLine(a: Point2, b: Point2, step = 0.05): SampledPath {
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const count = Math.max(1, Math.ceil(length / step));
+    const points: [number, number][] = [];
+    const cumulative: number[] = [];
+
+    for (let i = 0; i <= count; i++) {
+        const t = i / count;
+        points.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+        cumulative.push(length * t);
+    }
+
+    return { points, cumulative, length, closed: false };
+}
+
+/**
+ * Posisi dan arah pada jarak `s` di sepanjang jalur: berputar di jalur
+ * tertutup, dijepit ke ujung di jalur terbuka.
+ */
 export function pathAt(
     path: SampledPath,
     s: number,
 ): { x: number; z: number; dx: number; dz: number } {
-    const d = ((s % path.length) + path.length) % path.length;
+    const n = path.points.length;
+    const d = path.closed
+        ? ((s % path.length) + path.length) % path.length
+        : Math.min(path.length, Math.max(0, s));
     let lo = 0;
-    let hi = path.points.length;
+    let hi = path.closed ? n : n - 1;
 
     while (hi - lo > 1) {
         const mid = (lo + hi) >> 1;
@@ -222,7 +265,7 @@ export function pathAt(
     }
 
     const a = path.points[lo];
-    const b = path.points[(lo + 1) % path.points.length];
+    const b = path.points[(lo + 1) % n];
     const span = path.cumulative[lo + 1] - path.cumulative[lo] || 1;
     const t = (d - path.cumulative[lo]) / span;
 
@@ -428,7 +471,7 @@ const SIT_POSE: CritterPose = {
 };
 
 export class Critter {
-    readonly path = samplePath();
+    private route: SampledPath = CRITTER_LOOP;
     private readonly rand: () => number;
     /** Jarak di jalur (boleh melewati panjang jalur; `pathAt` memutar). */
     private s = 0;
@@ -448,6 +491,11 @@ export class Critter {
 
     constructor(seed = 5) {
         this.rand = seededRandom(seed);
+    }
+
+    /** Jalur yang sedang dipakai (angka delapan, atau garis lantai Beranda). */
+    get path(): SampledPath {
+        return this.route;
     }
 
     private between(range: readonly [number, number]): number {
@@ -471,51 +519,93 @@ export class Critter {
     }
 
     /**
-     * Titik jalur yang terlihat utuh (dari `critterVisibility`), atau null =
-     * seluruh jalur. Greepy memakai deret terpanjang; posisinya dipindah ke
-     * dalamnya bila sedang di luar.
+     * Titik jalur angka delapan yang terlihat utuh (dari `critterVisibility`),
+     * atau null = seluruh jalur.
      */
     setArea(flags: readonly boolean[] | null): void {
-        const run = flags ? longestRun(flags) : null;
+        this.setPath(CRITTER_LOOP, flags);
+    }
 
-        if (flags && !run) {
+    /**
+     * Ganti jalur (Tahap G2). `flags` = titik yang boleh dipakai; greepy
+     * memakai deret terpanjang (null = seluruh jalur). `path` null, tanpa
+     * titik yang boleh, atau potongan lebih pendek dari `CRITTER_MIN_PATH`:
+     * disembunyikan. Posisi pindah ke titik terdekat di potongan baru; bila
+     * jauh dari tempat semula, greepy berhenti dulu (jeda diam).
+     */
+    setPath(
+        path: SampledPath | null,
+        flags: readonly boolean[] | null = null,
+    ): void {
+        const run = path && flags ? longestRun(flags) : null;
+
+        if (!path || (flags && !run)) {
             this.hidden = true;
-            this.span = null;
 
             return;
         }
 
+        const { cumulative, length, points } = path;
+        let span: { lo: number; hi: number } | null = null;
+
+        if (run && run.count < points.length) {
+            const last = run.start + run.count - 1;
+            span = {
+                lo: cumulative[run.start],
+                hi:
+                    last < points.length
+                        ? cumulative[last]
+                        : cumulative[last - points.length] + length,
+            };
+        } else if (!path.closed) {
+            span = { lo: 0, hi: length };
+        }
+
+        if ((span ? span.hi - span.lo : length) < CRITTER_MIN_PATH) {
+            this.hidden = true;
+
+            return;
+        }
+
+        const here = pathAt(this.route, this.s);
+        const changed = path !== this.route;
+        this.route = path;
+        this.span = span;
         this.hidden = false;
 
-        if (!run || run.count >= this.path.points.length) {
-            this.span = null;
+        if (!changed && span && path.closed) {
+            // Jarak di jalur tertutup: cari putaran yang jatuh di potongan.
+            const s = ((this.s % length) + length) % length;
+            this.s = s < span.lo && s + length <= span.hi ? s + length : s;
+        }
 
+        if (!changed && (!span || (this.s >= span.lo && this.s <= span.hi))) {
             return;
         }
 
-        const { cumulative, length, points } = this.path;
-        const lo = cumulative[run.start];
-        const last = run.start + run.count - 1;
-        const hi =
-            last < points.length
-                ? cumulative[last]
-                : cumulative[last - points.length] + length;
-        this.span = { lo, hi };
+        // Titik terdekat di potongan (jarak di jalur tertutup boleh melewati
+        // panjang jalur; `pathAt` memutarnya).
+        let best = span ? span.lo : 0;
+        let bestD = Infinity;
+        const first = run && span ? run.start : 0;
+        const count = run && span ? run.count : points.length;
 
-        // Pindahkan posisi ke dalam potongan (lewat jarak melingkar terdekat).
-        const s = ((this.s % length) + length) % length;
-        const inside = [s, s + length].find((v) => v >= lo && v <= hi);
+        for (let k = 0; k < count; k++) {
+            const i = (first + k) % points.length;
+            const d = Math.hypot(points[i][0] - here.x, points[i][1] - here.z);
 
-        if (inside !== undefined) {
-            this.s = inside;
-        } else {
-            const toLo = Math.min(Math.abs(s - lo), length - Math.abs(s - lo));
-            const toHi = Math.min(
-                Math.abs(s - (hi % length)),
-                length - Math.abs(s - (hi % length)),
-            );
-            this.s = toLo <= toHi ? lo : hi;
+            if (d < bestD) {
+                bestD = d;
+                best =
+                    cumulative[i] + (first + k >= points.length ? length : 0);
+            }
+        }
+
+        this.s = best;
+
+        if (bestD > 0.05) {
             // Sedang bergerak: berhenti dulu di tempat yang baru.
+            this.queue = [];
             this.begin({ kind: 'diam', duration: this.between(PAUSE) });
         }
     }
@@ -605,6 +695,62 @@ export class Critter {
         this.landed = false;
     }
 
+    /**
+     * Ruang paling lapang di potongan jalur (satuan): ke depan atau ke
+     * belakang dari posisi sekarang. Jalur tertutup utuh: tak terbatas.
+     */
+    room(): number {
+        if (!this.span) {
+            return Infinity;
+        }
+
+        return Math.max(this.span.hi - this.s, this.s - this.span.lo);
+    }
+
+    /**
+     * Gerak acak yang muat di ruang yang tersisa (Tahap G2): lari hanya bila
+     * lari pendek muat, dan hanya jenis lari yang jarak terpendeknya muat (lari
+     * jauh perlu 5,5 satuan); menggelinding hanya bila satu putaran badan
+     * (3,14 satuan) muat. Loncat, berputar, dan diam selalu boleh.
+     */
+    private choose(lite: boolean): Plan {
+        const room = this.room();
+        const base = lite ? MOTION_WEIGHTS.ringan : MOTION_WEIGHTS.penuh;
+        const motion = this.pick({
+            lari: room >= RUN.pendek.distance[0] ? base.lari : 0,
+            loncat: base.loncat,
+            gelinding: room >= ROLL_TURN ? base.gelinding : 0,
+            putar: base.putar,
+        });
+
+        if (motion === 'lari') {
+            const run = this.pick(
+                Object.fromEntries(
+                    (Object.keys(RUN) as RunLength[]).map((k) => [
+                        k,
+                        RUN[k].distance[0] <= room ? RUN_WEIGHTS[k] : 0,
+                    ]),
+                ) as Record<RunLength, number>,
+            );
+            const [min, max] = RUN[run].distance;
+
+            return {
+                kind: 'lari',
+                run,
+                distance: this.between([min, Math.min(max, room)]),
+            };
+        }
+
+        if (motion === 'gelinding') {
+            return {
+                kind: 'gelinding',
+                turns: room >= 2 * ROLL_TURN && this.rand() >= 0.7 ? 2 : 1,
+            };
+        }
+
+        return this.planFor(motion);
+    }
+
     /** Gerak berikutnya: antrean dulu, lalu jeda diam, lalu pilihan acak berbobot. */
     private advance(lite: boolean): void {
         const queued = this.queue.shift();
@@ -614,10 +760,7 @@ export class Critter {
         } else if (this.plan.kind !== 'diam') {
             this.begin({ kind: 'diam', duration: this.between(PAUSE) });
         } else {
-            const motion = this.pick(
-                lite ? MOTION_WEIGHTS.ringan : MOTION_WEIGHTS.penuh,
-            );
-            this.begin(this.planFor(motion));
+            this.begin(this.choose(lite));
         }
     }
 
