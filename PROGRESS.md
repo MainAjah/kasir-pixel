@@ -2,7 +2,7 @@
 
 ## Status akhir proyek (8 Des 2026)
 
-Aplikasi tugas kuliah Laravel untuk toko koperasi: kasir, inventaris berbasis ledger, anggota dan simpanan, tiga peran, REST API, dan tampilan HD-2D. Tampilan HD-2D sudah di-merge ke `main`; Tahap G (animasi greepy), G2 (jalur greepy di Beranda), dan G3 (hitung ulang ditunda, gerak dikurangi di jalur lantai) ada di cabang `feature/greepy-anim`.
+Aplikasi tugas kuliah Laravel untuk toko koperasi: kasir, inventaris berbasis ledger, anggota dan simpanan, tiga peran, REST API, dan tampilan HD-2D. Tampilan HD-2D sudah di-merge ke `main`; Tahap G (animasi greepy), G2 (jalur greepy di Beranda), dan G3 (hitung ulang ditunda, gerak dikurangi di jalur lantai) dan H (greepy tidak menembus properti, aset barang terpakai) ada di cabang `feature/greepy-anim`.
 
 | Lapis | Tahap | Status |
 | --- | --- | --- |
@@ -13,11 +13,11 @@ Aplikasi tugas kuliah Laravel untuk toko koperasi: kasir, inventaris berbasis le
 | Tambahan | 10, 11B–11E: REST API, semua halaman membaca dan menulis lewat API | Selesai |
 | Tambahan | Z: waktu disimpan UTC, ditampilkan WITA | Selesai |
 | Tambahan | G: animasi gerak greepy (diam, lari, loncat, menggelinding, berputar); G2: jalur greepy di Beranda; G3: hitung ulang ditunda, gerak dikurangi di jalur lantai | Selesai di `feature/greepy-anim`, belum di-merge |
-| Tambahan | H: greepy tidak menembus properti; ikon barang HD-2D dipakai di semua tampilan produk dan adegan | Berjalan di `feature/greepy-anim` |
+| Tambahan | H: greepy tidak menembus properti; ikon barang HD-2D dipakai di semua tampilan produk dan adegan | Selesai di `feature/greepy-anim`, belum di-merge |
 | 3, bonus | 7: SHU dan pinjaman sederhana | Tidak dikerjakan |
 | 3, bonus | 8: Reverb dan layar diorama terpisah | Tidak dikerjakan |
 
-- **Tes (14 Des 2026, Tahap G3):** Pest 632 (3.436 assertion), Vitest 395, ditambah Pint, tsc, lint, `vp check`, dan build, semuanya lulus.
+- **Tes (14 Des 2026, Tahap H):** Pest 638 (3.894 assertion), Vitest 484, ditambah Pint, tsc, lint, `vp check`, dan build, semuanya lulus.
 - **Dokumentasi:**
   - `README.md`: cara menjalankan, `APP_LOCALE=id`, WITA, lab, dan port;
   - `docs/hd2d-ringkasan.md`: konsep, teknologi, keputusan, hasil ukur, dan batasan;
@@ -47,16 +47,22 @@ Tidak ada yang wajib. Semua butir di bawah kecil, dan sebagian perlu izin karena
 | Kotak centang "Ingat saya" di login masih 18×18 px (Lighthouse login tetap 100 karena jaraknya cukup) | Samakan dengan `HdCheckbox` bila perlu |
 | ~~Greepy di Beranda kasir tertutup menu samping atau dialog penjaga di 1024–1366 px~~ | Selesai di Tahap G2: jalur lantai dinamis. Sisa: greepy tetap disembunyikan di 1024×768 menu terbuka, 768×1024 menu terlipat, dan 768/900 px menu terbuka (tidak ada lantai yang terlihat utuh, alasan di arsip Tahap G2) |
 | ~~Gerak dikurangi di Beranda: greepy duduk di titik tetap (−8,3; 2,5) yang bisa jatuh di bawah menu samping atau dialog~~ | Selesai di Tahap G3: duduk di awal jalur lantai, atau tersembunyi tanpa jalur |
+| Ikon dekor di adegan 20 px dunia (1 piksel = 1 texel), jadi kecil di 1366 px ke bawah | Ikon dekor yang lebih besar perlu gambar baru (kredit Higgsfield); tunggu izin pemilik |
+| Ikon cadangan peti (47×49) tampil di kotak 40 px, bukan kelipatan bulat | Potong peti ke 40×40 atau 20×20 bila perlu (berkas baru, perlu izin) |
+| Beranda tidak punya panel daftar "Stok menipis" (kartu "Hari Ini" hanya angka) | Tambahkan bila diminta; datanya sudah ada di katalog kasir |
+| Etalase di adegan tidak dihias ikon barang (teksturnya sudah penuh botol ramuan) | Biarkan, atau ganti isi etalase lewat aset baru |
 
 ## Keadaan terakhir dan langkah berikutnya
 
-- **Terakhir (14 Des 2026):** Tahap H berjalan di cabang `feature/greepy-anim`.
+- **Terakhir (14 Des 2026):** Tahap H selesai di cabang `feature/greepy-anim` (tiga commit kerja dan satu commit dokumentasi, sudah di-push, belum di-merge, tanpa PR).
   - H (a) selesai: greepy tidak lagi menembus bangku. Tapak properti kini dijauhi ke segala arah, dan aturan yang sama dipakai di Beranda, login, dan lab.
   - H (b) selesai: nama barang dan merek umum dicocokkan ke ikon (alias), pratinjau formulir memakai `productIcon()`, ada produk contoh untuk ke-36 ikon (`DemoProductSeeder`, idempotent), dan ikon tampil di keranjang, ikon terbang, satuan besar, dan laporan.
   - H (c) selesai: enam ikon barang menghias meja lapak, peti, tong, dan bangku di adegan (login, Beranda, lab), dalam satu atlas dan satu draw call. Di Beranda, ikon yang semua barangnya habis dikosongkan (rak mengikuti stok, dari katalog kasir yang sudah dimuat).
 
   Rinciannya di arsip "Tahap H".
-- **Berikutnya:** uji akhir Tahap H (Pest, Pint, tsc, Vitest, lint, vp check, build), tangkapan sesudah, dan laporan.
+  - Uji akhir lulus: Pest 638, Vitest 484, Pint, tsc, lint, `vp check`, dan build. Tangkapan sebelum dan sesudah ada di `tmp/greepy-anim/h/sebelum/` dan `sesudah/` (tidak di-commit).
+- **Berikutnya:** pemilik meninjau cabang `feature/greepy-anim` (draf PR di `tmp/pr-greepy-anim.md`; PR belum dibuat dan tidak di-merge) dan menjalankan perintah produk contoh di bawah bila mau.
+  - Saran model: Sonnet dengan upaya sedang untuk butir terbuka kecil; Opus dengan upaya tinggi bila ikon atau aset baru dibuat.
 - **Untuk pemilik:** produk contoh bisa ditambahkan ke database pengembangan dengan `php artisan db:seed --class=DemoProductSeeder`. Perintah ini hanya menambah, tidak mengubah data yang ada, dan aman dijalankan ulang. Sudah dicoba di salinan database pengembangan: 32 barang ditambah, 22 produk lama dan mutasinya tetap sama.
 - **Sebelumnya (14 Des 2026):** Tahap G3 (dua perbaikan kecil setelah G2) selesai dalam tiga commit di cabang `feature/greepy-anim`:
   - (a) hitung ulang jalur greepy di Beranda ditunda sampai ukuran tenang (120 ms); greepy disembunyikan selama menunggu;
@@ -107,7 +113,7 @@ Tidak ada yang wajib. Semua butir di bawah kecil, dan sebagian perlu izin karena
 
 Catatan rinci tiap tahap, yang terbaru di atas. Butir terbuka di dalam catatan lama sudah dirangkum di bagian "Butir terbuka" di atas; yang tidak ada di sana sudah diselesaikan di tahap berikutnya.
 
-## Tahap H: greepy tidak menembus properti, dan aset barang terpakai (14 Des 2026, berjalan)
+## Tahap H: greepy tidak menembus properti, dan aset barang terpakai (14 Des 2026, selesai)
 
 Cabang `feature/greepy-anim` (belum di-merge ke `main`). Atlas, mesin keadaan gerak, aset, logika bisnis, API, database, dan hak akses tidak berubah. Tanpa gambar baru dan tanpa kredit Higgsfield.
 
@@ -183,6 +189,13 @@ Cabang `feature/greepy-anim` (belum di-merge ke `main`). Atlas, mesin keadaan ge
 
   Di kasir_test, `Kecap manis 520 ml` berstok 0, jadi ikon kecap di meja lapak Beranda kosong; di login dan lab tampil. Tangkapan (tidak di-commit): `tmp/greepy-anim/h/cek-c/`.
 - **Tes** (`decor.test.ts`, 14 tes): ikon ada; kerapatan piksel; titik di dalam sprite alas; ikon lapak di luar kolom zombie; posisi layar sama dengan titik sprite di aspek 16:9, 4:3, dan 390×844; dorongan ke kamera dan arah hadap; bukan penghalang greepy; sel atlas dan UV; indeks dengan barang habis; tingkat mutu; aturan rak mengikuti stok; Beranda memakai katalog yang sudah dimuat; gambar ulang saat gerak dikurangi.
+
+### Uji akhir Tahap H
+
+- Pest 638 (3.894 assertion), Vitest 484 (21 berkas), Pint, tsc, lint, `vp check` (196 berkas), dan build lulus. Berkas yang diubah ber-LF.
+- Pengujian di server uji 8002 dengan `kasir_test` (diisi ulang dengan penjagaan nama database sesudah Pest). Database pengembangan tidak disentuh: 22 produk, 42 mutasi, 11 penjualan.
+- Tangkapan sebelum dan sesudah, 1920×1080, 1366×768, dan 390×844, untuk login, Beranda (kasir), inventaris, kartu stok, formulir, stok keluar, barang masuk, laporan inventaris, dan lab: `tmp/greepy-anim/h/sebelum/` dan `tmp/greepy-anim/h/sesudah/`. Pemeriksaan per bagian ada di `cek-b/` (ikon barang) dan `cek-c/` (dekor). Semuanya tidak di-commit.
+- Kontras keterangan asal gambar di formulir 8,77:1. Gerak dikurangi tetap diam (perubahan rak menggambar ulang satu bingkai).
 
 ## Tahap G: animasi gerak greepy (9–10 Des 2026, selesai)
 
