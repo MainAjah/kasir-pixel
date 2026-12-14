@@ -47,6 +47,13 @@ Tidak ada aset baru dan tidak ada pemanggilan Higgsfield. Halaman kasir memakai 
 - `properti/peti.png`: ikon cadangan bila tidak ada ikon atau gambar unggahan;
 - `latar/konsep-senja.png`: latar cadangan saat WebGL tidak tersedia.
 
+### Dipakai ulang di Tahap H (14 Desember 2026)
+
+Tidak ada aset baru dan tidak ada pemanggilan Higgsfield. Ikon `ikon/*.png` kini juga dipakai di:
+
+- keranjang kasir, satuan besar, formulir produk (pratinjau 80 px, tepat 4×), dan tabel laporan inventaris dan penjualan (40 px, tepat 2×);
+- dekor adegan (login, Beranda, lab): `telur` dan `kecap` di ujung meja lapak, `beras` di tutup peti, `kerupuk` dan `minyak-goreng` di mulut tong, `roti` di dudukan bangku. Keenamnya digambar ke satu atlas kanvas saat adegan dibangun, dengan 1 piksel ikon = 1 texel (32 per satuan, sama dengan properti). Lihat `resources/js/hd2d/scene/decor.ts`.
+
 Koin, kilau, dan "+XP" digambar dengan CSS. Potret penjaga adalah karakter zombie milik pemilik (lihat di bawah).
 
 ### Struk perkamen (Tahap B5, 7 Desember 2026)

@@ -43,6 +43,15 @@ import {
 } from './assets';
 import type { SpriteKey, TextureKey } from './assets';
 import {
+    DECOR,
+    DECOR_ICON_PX,
+    decorAtlasLayout,
+    decorGeometry,
+    decorIconUrl,
+    decorIcons,
+    decorIndex,
+} from './decor';
+import {
     FACADE,
     GROUND,
     LAYER_NO_REFLECTION,
@@ -50,7 +59,7 @@ import {
     WINDOW_GLOW,
     spriteWorldSize,
 } from './layout';
-import type { Placement } from './layout';
+import type { Placement, Vec3 } from './layout';
 import { seededRandom } from './logic';
 import { CLOUD, SKY, SPILL, WET_STREET } from './palette';
 import {
@@ -911,6 +920,76 @@ export function buildCroppedSprite(
     mesh.position.copy(center);
 
     return mesh;
+}
+
+/**
+ * Dekor barang dagangan (Tahap H, lihat decor.ts): ikon HD-2D yang dipakai
+ * digambar ke satu atlas kanvas (satu tekstur), lalu semua persegi digabung
+ * jadi satu mesh (satu draw call). Tidak berbayangan dan tidak dipantulkan
+ * genangan, jadi tidak menambah draw call di peta bayangan atau pantulan.
+ * Ikon yang gagal dimuat dibiarkan kosong di atlas (persegi tak terlihat).
+ */
+export async function buildDecor(
+    camera: Vec3,
+    bag: Bag,
+): Promise<{ mesh: Mesh; missing: string[] }> {
+    const icons = decorIcons(DECOR);
+    const images = await Promise.all(
+        icons.map((icon) => loadImage(decorIconUrl(icon))),
+    );
+    const atlas = decorAtlasLayout(icons);
+    const canvas = document.createElement('canvas');
+    canvas.width = atlas.width;
+    canvas.height = atlas.height;
+    const ctx = canvas.getContext('2d');
+    const missing: string[] = [];
+
+    icons.forEach((icon, i) => {
+        const image = images[i];
+
+        if (!image) {
+            missing.push(decorIconUrl(icon));
+
+            return;
+        }
+
+        if (ctx) {
+            ctx.imageSmoothingEnabled = false;
+            const cell = atlas.cells[icon];
+            ctx.drawImage(image, cell.x, cell.y, DECOR_ICON_PX, DECOR_ICON_PX);
+        }
+    });
+
+    const data = decorGeometry(DECOR, camera);
+    const geometry = bag.add(new BufferGeometry());
+    geometry.setAttribute(
+        'position',
+        new Float32BufferAttribute(data.positions, 3),
+    );
+    geometry.setAttribute(
+        'normal',
+        new Float32BufferAttribute(data.normals, 3),
+    );
+    geometry.setAttribute('uv', new Float32BufferAttribute(data.uvs, 2));
+    geometry.setIndex(decorIndex(DECOR));
+    geometry.computeBoundingSphere();
+
+    const mesh = new Mesh(
+        geometry,
+        bag.add(
+            new MeshLambertMaterial({
+                map: pixelTexture(canvas, bag),
+                alphaTest: 0.5,
+                side: DoubleSide,
+            }),
+        ),
+    );
+    mesh.name = 'dekor-barang';
+    mesh.castShadow = false;
+    mesh.receiveShadow = true;
+    mesh.layers.set(LAYER_NO_REFLECTION);
+
+    return { mesh, missing };
 }
 
 /** Bayangan kontak lonjong di kaki sprite agar menapak. */

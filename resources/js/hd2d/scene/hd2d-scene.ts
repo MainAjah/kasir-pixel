@@ -67,6 +67,7 @@ import {
     buildFireflies,
     buildGround,
     buildCroppedSprite,
+    buildDecor,
     buildHalo,
     buildLayeredSprite,
     buildMoon,
@@ -83,6 +84,7 @@ import {
     softDotTexture,
 } from './build';
 import { CRITTER_SPRITE, SPRITES, critterCell } from './assets';
+import { DECOR, decorIndex, decorVisible } from './decor';
 import type { Luminance, SkyLayer } from './build';
 import {
     CAMERA,
@@ -253,6 +255,10 @@ export class HD2DScene {
     private fireflies: { points: Points; material: ShaderMaterial } | null =
         null;
     private zombie: Mesh | null = null;
+    /** Dekor barang dagangan (Tahap H): satu mesh untuk semua ikon. */
+    private decor: Mesh | null = null;
+    /** Ikon dekor yang barangnya habis (rak mengikuti stok, Beranda). */
+    private decorEmpty: ReadonlySet<string> = new Set();
     private zombieFrames: Texture[] = [];
     private missing: string[] = [];
     private readonly critter = new Critter(5);
@@ -374,11 +380,15 @@ export class HD2DScene {
             4,
             this.renderer.capabilities.getMaxAnisotropy(),
         );
-        const [assets] = await Promise.all([
+        const [assets, , decor] = await Promise.all([
             loadAssets(this.bag, anisotropy),
             loadReferences().catch(() => undefined),
+            buildDecor(
+                [this.baseCamera.x, this.baseCamera.y, this.baseCamera.z],
+                this.bag,
+            ),
         ]);
-        this.missing = assets.missing;
+        this.missing = [...assets.missing, ...decor.missing];
         const dot = softDotTexture(this.bag);
         const scene = this.scene;
 
@@ -562,6 +572,11 @@ export class HD2DScene {
         }
 
         this.buildZombie(dot);
+
+        // Dekor barang dagangan di meja lapak, peti, tong, dan bangku.
+        this.decor = decor.mesh;
+        this.applyDecorEmpty();
+        scene.add(this.decor);
 
         // Sehabis hujan (tidak ada hujan turun): tetesan lambat yang menimbulkan
         // riak, percikan kecil, dan titik air bercahaya di sekitar cahaya.
@@ -1098,7 +1113,24 @@ export class HD2DScene {
             motion: this.motion.drips,
             splashes: ripples,
         });
+
+        if (this.decor) {
+            this.decor.visible = decorVisible(this.tier);
+        }
+
         this.shadowsDirty = true;
+    }
+
+    /** Isi buffer indeks dekor yang sama diperbarui (tanpa buffer GPU baru). */
+    private applyDecorEmpty(): void {
+        const index = this.decor?.geometry.getIndex();
+
+        if (index) {
+            (index.array as Uint16Array | Uint32Array).set(
+                decorIndex(DECOR, this.decorEmpty),
+            );
+            index.needsUpdate = true;
+        }
     }
 
     // ---- API untuk halaman --------------------------------------------------------
@@ -1150,6 +1182,28 @@ export class HD2DScene {
     /** Lab: paksa satu gerak greepy sekarang (lalu kembali acak). */
     forceCritter(motion: CritterMotion, run?: RunLength): void {
         this.critter.force(motion, run);
+    }
+
+    /**
+     * Rak mengikuti stok (Tahap H): ikon dekor yang barangnya habis
+     * dikosongkan (lihat `decorEmptyIcons`). Daftar kosong = semua tampil.
+     * Hanya tampilan; datanya dari katalog kasir yang sudah dimuat halaman.
+     */
+    setDecorEmpty(icons: readonly string[]): void {
+        const next = new Set(icons);
+
+        if (
+            next.size === this.decorEmpty.size &&
+            [...next].every((icon) => this.decorEmpty.has(icon))
+        ) {
+            return;
+        }
+
+        this.decorEmpty = next;
+        this.applyDecorEmpty();
+        // Gerak dikurangi: adegan diam digambar ulang satu bingkai. Dekor tidak
+        // terpantul di genangan, jadi pantulan tidak perlu digambar ulang.
+        this.loop.invalidate();
     }
 
     /**

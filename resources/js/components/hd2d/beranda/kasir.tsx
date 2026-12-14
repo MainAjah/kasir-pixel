@@ -1,9 +1,10 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import PosController from '@/actions/App/Http/Controllers/Api/Pos/PosController';
 import HdButton from '@/components/hd2d/button';
 import {
     KASIR_LINES,
+    hdIconKey,
     productIcon,
     shiftStatus,
 } from '@/components/hd2d/kasir-logic';
@@ -15,6 +16,7 @@ import { HdCorners } from '@/components/hd2d/panel';
 import HdShopkeeperDialog from '@/components/hd2d/shopkeeper-dialog';
 import type { CatalogProduct, PosShift } from '@/components/pos/catalog';
 import PosScreen from '@/components/pos/pos-screen';
+import { decorEmptyIcons } from '@/hd2d/scene/decor-items';
 import type { HD2DScene, ViewFrame } from '@/hd2d/scene/hd2d-scene';
 import { useApi } from '@/hooks/use-api';
 import '../../../../css/hd2d-kasir.css';
@@ -59,6 +61,16 @@ export default function BerandaKasir({ scene, stageRef, frameRef }: Props) {
     const [line, setLine] = useState<KasirLine | null>(null);
     const xpRef = useRef<HTMLDivElement>(null);
     const status = shiftStatus(pos !== null, pos?.shift ?? null);
+    const catalog = pos?.catalog;
+
+    // Rak mengikuti stok (Tahap H): dekor barang yang semua barangnya habis di
+    // katalog kasir dikosongkan. Tanpa katalog (belum dimuat), semua tampil.
+    useEffect(() => {
+        scene?.setDecorEmpty(
+            catalog ? decorEmptyIcons(catalog, hdIconKey) : [],
+        );
+    }, [scene, catalog]);
+
     // Ikon yang terbang ke keranjang sama dengan ikon di daftar barang.
     const iconFor = (name: string) =>
         productIcon({

@@ -53,9 +53,10 @@ Tidak ada yang wajib. Semua butir di bawah kecil, dan sebagian perlu izin karena
 - **Terakhir (14 Des 2026):** Tahap H berjalan di cabang `feature/greepy-anim`.
   - H (a) selesai: greepy tidak lagi menembus bangku. Tapak properti kini dijauhi ke segala arah, dan aturan yang sama dipakai di Beranda, login, dan lab.
   - H (b) selesai: nama barang dan merek umum dicocokkan ke ikon (alias), pratinjau formulir memakai `productIcon()`, ada produk contoh untuk ke-36 ikon (`DemoProductSeeder`, idempotent), dan ikon tampil di keranjang, ikon terbang, satuan besar, dan laporan.
+  - H (c) selesai: enam ikon barang menghias meja lapak, peti, tong, dan bangku di adegan (login, Beranda, lab), dalam satu atlas dan satu draw call. Di Beranda, ikon yang semua barangnya habis dikosongkan (rak mengikuti stok, dari katalog kasir yang sudah dimuat).
 
   Rinciannya di arsip "Tahap H".
-- **Berikutnya:** H (c): dekor ikon barang di lapak adegan (login, Beranda, lab). Sesudahnya: uji akhir, ukur, dan laporan.
+- **Berikutnya:** uji akhir Tahap H (Pest, Pint, tsc, Vitest, lint, vp check, build), tangkapan sesudah, dan laporan.
 - **Untuk pemilik:** produk contoh bisa ditambahkan ke database pengembangan dengan `php artisan db:seed --class=DemoProductSeeder`. Perintah ini hanya menambah, tidak mengubah data yang ada, dan aman dijalankan ulang. Sudah dicoba di salinan database pengembangan: 32 barang ditambah, 22 produk lama dan mutasinya tetap sama.
 - **Sebelumnya (14 Des 2026):** Tahap G3 (dua perbaikan kecil setelah G2) selesai dalam tiga commit di cabang `feature/greepy-anim`:
   - (a) hitung ulang jalur greepy di Beranda ditunda sampai ukuran tenang (120 ms); greepy disembunyikan selama menunggu;
@@ -146,6 +147,42 @@ Cabang `feature/greepy-anim` (belum di-merge ke `main`). Atlas, mesin keadaan ge
 - **Tes:**
   - Vitest: alias dan pencocokan (Mie instan, Coklat, Susu UHT, Minyak 2 L, Indomie, Aqua, dan lainnya), batas kata, pengecualian, dan jatuh ke unggahan lalu peti; tiap alias menunjuk ikon yang ada; nama produk di seeder mencakup ke-36 ikon;
   - Pest: `DemoProductSeederTest` (6 tes: hanya lokal, isi dan stok, ulang tanpa ganda, tidak mengubah yang ada atau memulihkan yang dihapus, melewati barcode atau nama bentrok, tanpa admin gagal jelas); `DemoDataTest` disesuaikan dari empat produk ke 36.
+
+### Bagian 2 butir 4 dan 5: dekor barang di adegan, rak mengikuti stok (commit H (c))
+
+- **Titik penempatan** (diperiksa di sprite yang diperbesar 4×, lalu di adegan 1920, 1366, dan 390):
+  - meja lapak: `telur` di ujung kiri dan `kecap` di ujung kanan permukaan meja depan (baris 91). Zombie menempati kolom 28 sampai 80 sprite lapak, botol ramuan di palang belakang, jadi ikon hanya di kolom 4–24 dan 92–112;
+  - peti: `beras` di sisi kiri tutup. Sisi kanannya tertutup papan petunjuk di depannya dari sudut kamera, jadi tidak dipakai;
+  - tong: `kerupuk` dan `minyak-goreng` di mulut tong;
+  - bangku: `roti` di dudukan kiri, di sebelah keranjang buah;
+  - etalase tidak dihias, karena teksturnya sudah penuh botol ramuan. Karung dan ember juga tidak dihias (bentuk bulat, tidak ada permukaan datar yang terlihat).
+- **Cara gambar** (`decor.ts`, `decor-items.ts`, `buildDecor` di `build.ts`):
+  - keenam ikon digambar ke satu atlas kanvas (celah 2 px) dan satu geometri gabungan, dengan satu bahan Lambert `alphaTest` 0,5: **+1 draw call dan +1 tekstur**;
+  - 1 piksel ikon = 1 texel (20 px = 0,625 satuan, 32 per satuan seperti properti), menghadap kamera seperti properti;
+  - titiknya di bidang papan benda alasnya lalu didorong 0,04 satuan ke arah kamera, sehingga posisinya di layar tidak bergeser dan tidak berimpit dengan benda alas;
+  - tidak memantul di genangan (`LAYER_NO_REFLECTION`) dan tidak melempar bayangan;
+  - dekor tidak di lantai, jadi bukan penghalang greepy, dan tidak masuk daftar tapak `critter-floor.ts`;
+  - tingkat mutu 0 sampai 3 dengan dekor; di tingkat 4 (paling ringan) dekor disembunyikan. `tierSettings` tidak diubah;
+  - geometri, bahan, dan tekstur atlas masuk `bag`, jadi dilepas `dispose()`.
+- **Rak mengikuti stok** (butir 5, tanpa kueri atau API baru):
+  - Beranda sudah memuat katalog kasir (`GET /api/v1/kasir`, berisi stok tiap barang). `decorEmptyIcons` mencari barang katalog yang ikonnya sama (`hdIconKey`), dan ikon dikosongkan hanya bila **semua** barang yang cocok habis (stok ≤ 0). Ikon tanpa barang yang cocok tetap tampil, sebagai hiasan;
+  - pengosongan memakai buffer indeks yang sama (segitiga kosong, panjang tetap), tanpa buffer GPU baru. Saat gerak dikurangi, satu bingkai diam digambar ulang;
+  - login, lab, dan peran tanpa akses kasir (bendahara) tidak punya katalog, jadi semua dekor tampil;
+  - Beranda hanya mengimpor `decor-items.ts` (tanpa impor, 0,6 kB), bukan modul adegan.
+- **Hasil ukur** (Playwright Chromium headless, server uji 8002 dengan `kasir_test`):
+
+  | Ukuran | G3 | H (c) |
+  | --- | --- | --- |
+  | Lab 1366×768 tingkat 0: FPS | 27,2–27,4 | 26,8–27,5, sama dengan dekor disembunyikan (26,8–27,3) |
+  | Lab: draw call / geometri / tekstur | 99 (sekali 139) / 81 / 62 | 100 (sekali 140) / 82 / 63; tingkat 4: 80 tanpa dekor |
+  | Lab 20× pasang/lepas | sisa 0 / 0 | sisa 0 / 0, heap 18,4 MB |
+  | Beranda 1366×768: FPS / draw call | 27,5 / 99–218 | 27,5 / 100–177 |
+  | Beranda 20× keluar-masuk (lewat Produk) | 81 / 62, kanvas 2 | 82 / 63, kanvas 2; heap sesudah GC paksa 9,2 MB, sama dengan baru dimuat |
+  | Bundel `hd2d-scene` | 418,70 kB (gzip 108,39) | 421,20 kB (gzip 109,31) |
+  | Ikon dekor yang dimuat | – | 6 PNG, 2.065 byte (sudah ada di `ikon/`) |
+
+  Di kasir_test, `Kecap manis 520 ml` berstok 0, jadi ikon kecap di meja lapak Beranda kosong; di login dan lab tampil. Tangkapan (tidak di-commit): `tmp/greepy-anim/h/cek-c/`.
+- **Tes** (`decor.test.ts`, 14 tes): ikon ada; kerapatan piksel; titik di dalam sprite alas; ikon lapak di luar kolom zombie; posisi layar sama dengan titik sprite di aspek 16:9, 4:3, dan 390×844; dorongan ke kamera dan arah hadap; bukan penghalang greepy; sel atlas dan UV; indeks dengan barang habis; tingkat mutu; aturan rak mengikuti stok; Beranda memakai katalog yang sudah dimuat; gambar ulang saat gerak dikurangi.
 
 ## Tahap G: animasi gerak greepy (9–10 Des 2026, selesai)
 
