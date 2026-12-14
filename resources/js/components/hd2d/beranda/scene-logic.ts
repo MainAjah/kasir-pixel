@@ -137,3 +137,90 @@ export function berandaFrames(
             : { x: -shift || 0, y: -raise || 0, width, height },
     );
 }
+
+/** Jeda tenang (ms) sebelum jalur greepy dihitung ulang (Tahap G3). */
+export const CRITTER_SETTLE_MS = 120;
+
+export type CritterRecalc = {
+    /**
+     * Tata letak Beranda berubah (ResizeObserver isi halaman, kotak kasir,
+     * dialog penjaga, atau `resize` jendela), dengan ukuran jendela sekarang.
+     */
+    change(width: number, height: number): void;
+    /** Batalkan hitungan yang tertunda (adegan dibuang). */
+    cancel(): void;
+};
+
+/**
+ * Penjadwal hitung ulang jalur greepy di Beranda (Tahap G3). Menghitung jalur
+ * dan memilih bingkai makan 26–36 ms, jadi tidak dijalankan di tiap bingkai:
+ *
+ * - ukuran jendela berubah (jendela ditarik, dimaksimalkan, layar diputar):
+ *   greepy langsung disembunyikan (`hold`, jalur lama tidak sah lagi), lalu
+ *   `apply` sekali setelah ukuran tidak berubah selama `delay` ms (trailing);
+ * - tata letak berubah tanpa ukuran jendela (menu samping dibuka atau
+ *   diciutkan, kotak kasir dimuat): `apply` langsung. Bila perubahannya
+ *   berlanjut dalam `delay` ms (menu beranimasi 200 ms), greepy disembunyikan
+ *   dan `apply` menunggu sampai tata letak tenang, seperti jendela ditarik.
+ *
+ * `size` = ukuran jendela yang dipakai `apply` terakhir.
+ */
+export function critterRecalc(
+    apply: () => void,
+    hold: () => void,
+    size: readonly [number, number],
+    delay = CRITTER_SETTLE_MS,
+): CritterRecalc {
+    let [lastWidth, lastHeight] = size;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let held = false;
+
+    const settle = () => {
+        timer = null;
+
+        if (held) {
+            held = false;
+            apply();
+        }
+    };
+    const arm = () => {
+        if (timer !== null) {
+            clearTimeout(timer);
+        }
+
+        timer = setTimeout(settle, delay);
+    };
+    const wait = () => {
+        if (!held) {
+            held = true;
+            hold();
+        }
+
+        arm();
+    };
+
+    return {
+        change(width, height) {
+            const resized = width !== lastWidth || height !== lastHeight;
+            lastWidth = width;
+            lastHeight = height;
+
+            if (resized || timer !== null) {
+                wait();
+
+                return;
+            }
+
+            apply();
+            arm();
+        },
+        cancel() {
+            if (timer !== null) {
+                clearTimeout(timer);
+            }
+
+            timer = null;
+            held = false;
+        },
+    };
+}

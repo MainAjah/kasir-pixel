@@ -6,7 +6,7 @@ import type { BackdropStatus } from '@/components/hd2d/scene-backdrop';
 import type { ScreenRect } from '@/hd2d/scene/critter';
 import type { CritterSpace } from '@/hd2d/scene/critter-floor';
 import type { HD2DScene, ViewFrame } from '@/hd2d/scene/hd2d-scene';
-import { berandaFrames } from './scene-logic';
+import { berandaFrames, critterRecalc } from './scene-logic';
 
 /** Gambar senja yang sama dengan latar cadangan login. */
 const LATAR_CADANGAN = '/assets/hd2d/latar/konsep-senja.png';
@@ -114,8 +114,10 @@ type Props = {
  * kasir lama: gambar digeser ke kiri bila kotak kerja di kanan menutupi
  * lapak; di layar kecil seluruh toko di pita atas dialog penjaga. Tahap G2:
  * bila greepy tidak punya lantai yang cukup, gambar sedikit digeser atau
- * dinaikkan (lapak dan zombie tetap terlihat). Bila adegan gagal, gambar senja
- * tampil. Hanya hiasan.
+ * dinaikkan (lapak dan zombie tetap terlihat). Tahap G3: saat jendela ditarik
+ * atau menu beranimasi, greepy disembunyikan dan jalur serta bingkai dihitung
+ * sekali setelah ukuran tenang (`critterRecalc`). Bila adegan gagal, gambar
+ * senja tampil. Hanya hiasan.
  */
 export default function BerandaScene({
     onScene,
@@ -146,9 +148,17 @@ export default function BerandaScene({
                 frameRef.current = frame;
             }
         };
+        // Tahap G3: hitung ulang (26–36 ms) tidak di tiap bingkai saat jendela
+        // ditarik atau menu beranimasi; greepy disembunyikan sampai tenang.
+        const recalc = critterRecalc(apply, () => scene.holdCritter(), [
+            window.innerWidth,
+            window.innerHeight,
+        ]);
+        const onChange = () =>
+            recalc.change(window.innerWidth, window.innerHeight);
         // Ukuran isi dan kotak berubah saat jendela berubah, saat menu
         // diciutkan, dan saat kotak kasir selesai dimuat.
-        const observer = new ResizeObserver(apply);
+        const observer = new ResizeObserver(onChange);
 
         for (const selector of [
             '.hd-halaman__konten',
@@ -162,12 +172,13 @@ export default function BerandaScene({
             }
         }
 
-        window.addEventListener('resize', apply);
+        window.addEventListener('resize', onChange);
         apply();
 
         return () => {
+            recalc.cancel();
             observer.disconnect();
-            window.removeEventListener('resize', apply);
+            window.removeEventListener('resize', onChange);
         };
     }, [scene, kasir, frameRef]);
 

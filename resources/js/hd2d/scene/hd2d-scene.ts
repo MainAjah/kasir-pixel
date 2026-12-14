@@ -267,6 +267,11 @@ export class HD2DScene {
     private critterSpace: CritterSpace | null = null;
     /** Masukan `setCritterSpace` terakhir, supaya pemanggilan sama dilewati. */
     private critterKey = '';
+    /**
+     * Ruang terbuka Beranda menunggu diukur ulang (Tahap G3): greepy
+     * disembunyikan dan jalurnya tidak dihitung sampai `setCritterSpace`.
+     */
+    private critterHeld = false;
     private critterLabel: string | null = null;
 
     private qualityMode: QualityMode;
@@ -808,8 +813,16 @@ export class HD2DScene {
             return;
         }
 
+        const resized = width !== this.width || height !== this.height;
         this.width = width;
         this.height = height;
+
+        // Beranda: ruang terbuka greepy diukur dalam px kanvas lama, jadi
+        // greepy menunggu ruang baru (setCritterSpace) di tempat tersembunyi.
+        if (resized) {
+            this.holdCritter();
+        }
+
         this.pixelRatio = cappedPixelRatio(window.devicePixelRatio);
         this.renderer.setPixelRatio(this.pixelRatio);
         this.renderer.setSize(width, height, false);
@@ -1183,6 +1196,7 @@ export class HD2DScene {
 
         this.critterKey = key;
         this.critterSpace = next;
+        this.critterHeld = false;
         let index = 0;
 
         if (next && options.length > 1) {
@@ -1212,6 +1226,25 @@ export class HD2DScene {
     }
 
     /**
+     * Beranda (Tahap G3): tata letak sedang berubah (jendela ditarik, menu
+     * beranimasi), jadi jalur greepy yang lama tidak sah lagi. Greepy
+     * disembunyikan dan jalurnya tidak dihitung sampai `setCritterSpace`
+     * berikutnya (selalu dihitung ulang), lalu mulai lagi di jalur baru.
+     * Gerak dikurangi: satu bingkai diam digambar ulang tanpa greepy. Login
+     * dan lab (tanpa ruang terbuka): tidak berpengaruh.
+     */
+    holdCritter(): void {
+        if (this.disposed || !this.critterSpace || this.critterHeld) {
+            return;
+        }
+
+        this.critterHeld = true;
+        this.critterKey = '';
+        this.critter.setPath(null);
+        this.loop.invalidate();
+    }
+
+    /**
      * Hitung ulang jalur greepy (ukuran, bingkai, ruang terbuka): jalur lantai
      * di Beranda, potongan angka delapan yang terlihat di tempat lain.
      */
@@ -1224,6 +1257,10 @@ export class HD2DScene {
         };
 
         if (this.critterSpace) {
+            if (this.critterHeld) {
+                return;
+            }
+
             const route = critterRoute(frame, this.critterSpace);
             this.critter.setPath(route?.path ?? null, route?.flags ?? null);
 
