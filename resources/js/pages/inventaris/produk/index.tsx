@@ -7,7 +7,6 @@ import HdButton from '@/components/hd2d/button';
 import { HdApiError, HdApiLoading } from '@/components/hd2d/halaman/api-status';
 import HdBadge, { STOCK_BADGE } from '@/components/hd2d/halaman/badge';
 import HdCheckbox from '@/components/hd2d/halaman/checkbox';
-import HdGuardCorner from '@/components/hd2d/halaman/guard-corner';
 import HdInventoryHeader from '@/components/hd2d/halaman/inventory-header';
 import HdPagination from '@/components/hd2d/halaman/pagination';
 import HdProductThumb from '@/components/hd2d/halaman/product-thumb';
@@ -54,8 +53,9 @@ const COLUMNS: SortColumns<Row> = {
 
 /**
  * Inventaris, tab Daftar Barang. Tahap B6: tampilan HD-2D (kerangka buram,
- * kartu angka, tab bagian, tabel padat yang bisa diurutkan, penjaga
- * Inventaris di pojok). Data dan perilaku tetap sejak Tahap 11B: daftar dari
+ * kartu angka, tab bagian, tabel padat yang bisa diurutkan; penjaga
+ * Inventaris di pojok dihapus 15 Des 2026). Data dan perilaku tetap sejak
+ * Tahap 11B: daftar dari
  * `GET /api/v1/inventaris/produk` dengan pencarian dan halaman dari query
  * alamat halaman. Kasir hanya membaca; ikon aksi khusus admin.
  */
@@ -288,7 +288,6 @@ export default function ProdukIndex() {
                 ) : (
                     <span />
                 )}
-                <HdGuardCorner post="inventaris" />
             </div>
         </>
     );

@@ -12,6 +12,7 @@ import HdCheckbox from '@/components/hd2d/halaman/checkbox';
 import { HdFormErrors, HdSelect } from '@/components/hd2d/halaman/form';
 import HdTable, { HdTh } from '@/components/hd2d/halaman/table';
 import HdInput from '@/components/hd2d/input';
+import HdMoneyInput from '@/components/hd2d/money-input';
 import HdPanel from '@/components/hd2d/panel';
 import { productIcon, productIconSource } from '@/components/hd2d/product-icon';
 import { useApi } from '@/hooks/use-api';
@@ -612,22 +613,18 @@ function ProductFormBody({
                                                 />
                                             </td>
                                             <td>
-                                                <HdInput
+                                                <HdMoneyInput
                                                     label={`Harga jual baris ${row}`}
                                                     hideLabel
-                                                    type="number"
-                                                    min={0}
-                                                    numeric
                                                     leading="Rp"
                                                     className="w-40"
                                                     value={u.sell_price}
                                                     error={err(
                                                         `units.${i}.sell_price`,
                                                     )}
-                                                    onChange={(e) =>
+                                                    onValueChange={(digits) =>
                                                         setUnit(i, {
-                                                            sell_price:
-                                                                e.target.value,
+                                                            sell_price: digits,
                                                         })
                                                     }
                                                 />

@@ -7,8 +7,8 @@ import StockCardController from '@/actions/App/Http/Controllers/Inventory/StockC
 import HdButton from '@/components/hd2d/button';
 import { HdApiError, HdApiLoading } from '@/components/hd2d/halaman/api-status';
 import { HdFormErrors, HdSelect } from '@/components/hd2d/halaman/form';
-import HdGuardCorner from '@/components/hd2d/halaman/guard-corner';
 import HdInput from '@/components/hd2d/input';
+import HdMoneyInput from '@/components/hd2d/money-input';
 import HdPanel from '@/components/hd2d/panel';
 import { useApi } from '@/hooks/use-api';
 import { useApiForm } from '@/hooks/use-api-form';
@@ -182,17 +182,14 @@ function KoreksiStokForm({
                         </div>
 
                         {form.data.kind === 'opening' && (
-                            <HdInput
+                            <HdMoneyInput
                                 id="cost"
                                 label="Harga beli total (Rp, opsional)"
-                                type="number"
-                                min={0}
-                                numeric
                                 leading="Rp"
                                 value={form.data.cost_total}
                                 error={form.errors.cost_total}
-                                onChange={(e) =>
-                                    form.setData('cost_total', e.target.value)
+                                onValueChange={(digits) =>
+                                    form.setData('cost_total', digits)
                                 }
                             />
                         )}
@@ -222,7 +219,6 @@ function KoreksiStokForm({
                         </div>
                     </form>
                 </HdPanel>
-                <HdGuardCorner post="inventaris" />
             </div>
         </>
     );

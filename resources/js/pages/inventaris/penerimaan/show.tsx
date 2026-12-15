@@ -3,7 +3,6 @@ import ApiStockReceiptController from '@/actions/App/Http/Controllers/Api/Invent
 import StockReceiptController from '@/actions/App/Http/Controllers/Inventory/StockReceiptController';
 import { HdApiError, HdApiLoading } from '@/components/hd2d/halaman/api-status';
 import HdBadge from '@/components/hd2d/halaman/badge';
-import HdGuardCorner from '@/components/hd2d/halaman/guard-corner';
 import HdProductThumb from '@/components/hd2d/halaman/product-thumb';
 import HdTable, { HdTh } from '@/components/hd2d/halaman/table';
 import HdPanel from '@/components/hd2d/panel';
@@ -197,7 +196,6 @@ function PenerimaanShowBody({ entry }: { entry: Entry }) {
                         ? 'Baris tanpa harga beli tidak dihitung di nilai pembelian.'
                         : ''}
                 </p>
-                <HdGuardCorner post="inventaris" />
             </div>
         </>
     );

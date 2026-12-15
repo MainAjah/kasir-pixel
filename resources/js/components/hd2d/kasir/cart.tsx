@@ -2,10 +2,8 @@ import type { ReactNode, Ref } from 'react';
 import type { CartLine } from '@/components/pos/catalog';
 import { formatNumber, formatRupiah } from '@/lib/format';
 import HdButton from '../button';
-import HdInput from '../input';
+import HdMoneyInput from '../money-input';
 import { productIcon } from '../product-icon';
-
-const QUICK_AMOUNTS = [20000, 50000, 100000];
 
 /** Tempat sampah 8 × 8 piksel (currentColor). */
 const TRASH = [
@@ -182,8 +180,9 @@ type Props = {
 
 /**
  * Keranjang dan pembayaran kasir HD-2D (Tahap B4): baris barang dengan plus
- * dan minus, cara bayar (tunai), total besar, uang diterima dengan
- * nominal cepat, kembalian, lalu Proses Pembayaran. Hanya tampilan; semua
+ * dan minus, cara bayar (tunai), total besar, uang diterima (bertitik ribuan)
+ * dengan tombol Pas, kembalian, lalu Proses Pembayaran. Tombol nominal cepat
+ * 20rb, 50rb, 100rb dihapus 15 Des 2026. Hanya tampilan; semua
  * aksi dari layar kasir (PosScreen), harga dihitung ulang server.
  */
 export default function KasirCart({
@@ -328,20 +327,15 @@ export default function KasirCart({
                         </div>
 
                         <div className="hd-kasir__uang">
-                            <HdInput
+                            <HdMoneyInput
                                 id="tendered"
                                 ref={tenderedRef}
                                 label="Uang diterima (Rp)"
                                 hideLabel
                                 leading="Uang diterima"
-                                numeric
-                                type="number"
-                                min={0}
                                 placeholder="0"
                                 value={tendered}
-                                onChange={(e) =>
-                                    onTenderedChange(e.target.value)
-                                }
+                                onValueChange={onTenderedChange}
                                 onKeyDown={(e) => {
                                     if (e.key === 'Enter') {
                                         e.preventDefault();
@@ -356,11 +350,7 @@ export default function KasirCart({
                                 }}
                                 className="hd-kasir__uang-isian"
                             />
-                            <div
-                                role="group"
-                                aria-label="Nominal cepat"
-                                className="hd-kasir__cepat"
-                            >
+                            <div className="hd-kasir__cepat">
                                 <button
                                     type="button"
                                     className="hd-tombol hd-tombol--sekunder hd-tombol--kecil"
@@ -372,21 +362,6 @@ export default function KasirCart({
                                 >
                                     Pas
                                 </button>
-                                {QUICK_AMOUNTS.map((amount) => (
-                                    <button
-                                        key={amount}
-                                        type="button"
-                                        className="hd-tombol hd-tombol--sekunder hd-tombol--kecil"
-                                        onClick={() =>
-                                            onTenderedChange(String(amount))
-                                        }
-                                        // Nama aksesibel diawali teks yang terlihat ("20rb"), agar
-                                        // pengguna perintah suara bisa menyebutnya (WCAG 2.5.3, Tahap B7).
-                                        aria-label={`${formatNumber(amount / 1000)}rb, uang ${formatRupiah(amount)}`}
-                                    >
-                                        {formatNumber(amount / 1000)}rb
-                                    </button>
-                                ))}
                             </div>
                         </div>
 

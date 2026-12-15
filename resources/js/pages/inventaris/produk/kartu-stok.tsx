@@ -4,7 +4,6 @@ import ProductController from '@/actions/App/Http/Controllers/Inventory/ProductC
 import StockAdjustmentController from '@/actions/App/Http/Controllers/Inventory/StockAdjustmentController';
 import { HdApiError, HdApiLoading } from '@/components/hd2d/halaman/api-status';
 import HdBadge, { STOCK_BADGE } from '@/components/hd2d/halaman/badge';
-import HdGuardCorner from '@/components/hd2d/halaman/guard-corner';
 import HdPagination from '@/components/hd2d/halaman/pagination';
 import HdProductThumb from '@/components/hd2d/halaman/product-thumb';
 import HdTable, { HdTh } from '@/components/hd2d/halaman/table';
@@ -228,7 +227,6 @@ function KartuStokBody({
                     to={movements.to}
                     total={movements.total}
                 />
-                <HdGuardCorner post="inventaris" />
             </div>
         </>
     );

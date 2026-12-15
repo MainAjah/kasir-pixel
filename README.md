@@ -40,7 +40,8 @@ Peran bendahara dihapus pada 15 Des 2026 (revisi akhir), setelah halaman anggota
 - **Transaksi:**
   - cari barang atau pindai barcode, tab kategori, daftar barang dengan sisa stok;
   - keranjang dengan tombol + dan −;
-  - bayar tunai dengan kembalian dan tombol nominal cepat;
+  - bayar tunai dengan kembalian dan tombol Pas (uang pas); tombol nominal cepat 20rb, 50rb, 100rb dihapus 15 Des 2026;
+  - semua isian uang (uang diterima, kas awal, uang di laci, harga jual, harga beli) otomatis bertitik ribuan saat diketik, misalnya 10.000; yang dikirim ke server tetap angka polos;
   - panel "Transaksi berhasil" dan cetak struk lewat dialog cetak browser (belum ada printer thermal, lihat [docs/cetak-struk.md](docs/cetak-struk.md)).
 - **Riwayat transaksi:** tab Semua, Hari Ini, 7 Hari, Bulanan, dengan lencana Selesai/Batal. Kasir hanya melihat penjualannya sendiri.
 - **Produk:** daftar produk dan stok, hanya lihat.
@@ -232,7 +233,7 @@ npx vp lint
 ./vendor/bin/pint --test
 ```
 
-- Saat ini (15 Desember 2026) ada **518 tes Pest** dan **482 tes Vitest**, dan semuanya lulus.
+- Saat ini (15 Desember 2026) ada **518 tes Pest** dan **492 tes Vitest**, dan semuanya lulus.
 - Tes Pest mencakup aturan stok, kasir, pembatalan, laporan, hak akses per peran (403), kecocokan angka Beranda dengan laporan, dan REST API. Untuk REST API, skenario soal "5 barang, barang ke-4 habis, semuanya di-rollback" dites persis di `tests/Feature/Api/ApiCheckoutTest.php`.
 - Catatan: menjalankan Vitest menghapus berkas huruf milik server Vite. Bila huruf judul hilang di browser, hentikan lalu jalankan ulang `npm run dev`.
 

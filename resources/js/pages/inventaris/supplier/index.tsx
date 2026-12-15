@@ -4,7 +4,6 @@ import SupplierController from '@/actions/App/Http/Controllers/Inventory/Supplie
 import HdButton from '@/components/hd2d/button';
 import { HdApiError, HdApiLoading } from '@/components/hd2d/halaman/api-status';
 import HdBadge from '@/components/hd2d/halaman/badge';
-import HdGuardCorner from '@/components/hd2d/halaman/guard-corner';
 import HdPagination from '@/components/hd2d/halaman/pagination';
 import HdTable, { HdTh, useTableSort } from '@/components/hd2d/halaman/table';
 import type { SortColumns } from '@/components/hd2d/halaman/table';
@@ -186,7 +185,6 @@ export default function SupplierIndex() {
                 ) : (
                     <span />
                 )}
-                <HdGuardCorner post="inventaris" />
             </div>
         </>
     );

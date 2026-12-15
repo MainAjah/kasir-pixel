@@ -3,7 +3,6 @@ import ApiStockReceiptController from '@/actions/App/Http/Controllers/Api/Invent
 import StockReceiptController from '@/actions/App/Http/Controllers/Inventory/StockReceiptController';
 import { HdApiError, HdApiLoading } from '@/components/hd2d/halaman/api-status';
 import HdBadge from '@/components/hd2d/halaman/badge';
-import HdGuardCorner from '@/components/hd2d/halaman/guard-corner';
 import HdInventoryHeader from '@/components/hd2d/halaman/inventory-header';
 import HdPagination from '@/components/hd2d/halaman/pagination';
 import HdTable, { HdTh, useTableSort } from '@/components/hd2d/halaman/table';
@@ -159,7 +158,6 @@ export default function PenerimaanIndex() {
                 ) : (
                     <span />
                 )}
-                <HdGuardCorner post="inventaris" />
             </div>
         </>
     );

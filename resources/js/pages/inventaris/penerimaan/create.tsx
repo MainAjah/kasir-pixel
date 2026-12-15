@@ -7,6 +7,7 @@ import { HdApiError, HdApiLoading } from '@/components/hd2d/halaman/api-status';
 import { HdFormErrors, HdSelect } from '@/components/hd2d/halaman/form';
 import HdTable, { HdTh } from '@/components/hd2d/halaman/table';
 import HdInput from '@/components/hd2d/input';
+import HdMoneyInput from '@/components/hd2d/money-input';
 import HdPanel from '@/components/hd2d/panel';
 import { useApi } from '@/hooks/use-api';
 import { useApiForm } from '@/hooks/use-api-form';
@@ -299,22 +300,18 @@ function PenerimaanForm({
                                                 />
                                             </td>
                                             <td>
-                                                <HdInput
+                                                <HdMoneyInput
                                                     label={`Harga beli total baris ${row}`}
                                                     hideLabel
-                                                    type="number"
-                                                    min={0}
-                                                    numeric
                                                     leading="Rp"
                                                     className="w-44"
                                                     value={l.cost_total}
                                                     error={err(
                                                         `lines.${i}.cost_total`,
                                                     )}
-                                                    onChange={(e) =>
+                                                    onValueChange={(digits) =>
                                                         setLine(i, {
-                                                            cost_total:
-                                                                e.target.value,
+                                                            cost_total: digits,
                                                         })
                                                     }
                                                 />

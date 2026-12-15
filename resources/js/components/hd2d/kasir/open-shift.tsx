@@ -1,7 +1,7 @@
 import ShiftController from '@/actions/App/Http/Controllers/Api/Pos/ShiftController';
 import { useApiForm } from '@/hooks/use-api-form';
 import HdButton from '../button';
-import HdInput from '../input';
+import HdMoneyInput from '../money-input';
 
 /**
  * Buka shift bergaya HD-2D (Tahap B4). Alurnya sama dengan form lama:
@@ -37,17 +37,14 @@ export default function KasirOpenShift({ onOpened }: { onOpened: () => void }) {
                 </div>
             </header>
 
-            <HdInput
+            <HdMoneyInput
                 id="opening_cash"
                 label="Kas awal (Rp)"
                 leading="Rp"
-                numeric
-                type="number"
-                min={0}
                 autoFocus
                 placeholder="0"
                 value={form.data.opening_cash}
-                onChange={(e) => form.setData('opening_cash', e.target.value)}
+                onValueChange={(digits) => form.setData('opening_cash', digits)}
                 error={form.errors.opening_cash}
             />
 

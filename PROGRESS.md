@@ -16,6 +16,8 @@ Aplikasi tugas kuliah Laravel untuk toko koperasi: kasir, inventaris berbasis le
 | Tambahan | H: greepy tidak menembus properti; ikon barang HD-2D dipakai di semua tampilan produk dan adegan | Selesai di `feature/greepy-anim`, belum di-merge |
 | Revisi akhir | Butir 1: anggota dan simpanan dihapus (kode saja; tabel dan data dibiarkan) | Selesai dan di-commit di `feature/hapus-anggota-bendahara` |
 | Revisi akhir | Butir 2: peran bendahara dihapus (kode, tes, dan migration data) | Selesai, migration sudah dijalankan di `kasir`, di-commit di `feature/hapus-anggota-bendahara` |
+| Revisi akhir | Butir 3: gurita biru (penjaga Inventaris) dihapus dari halaman | Selesai, di-commit di `feature/hapus-anggota-bendahara` (bersama butir 4) |
+| Revisi akhir | Butir 4: tombol 20rb, 50rb, 100rb dihapus; isian uang bertitik ribuan | Selesai, di-commit di `feature/hapus-anggota-bendahara` (bersama butir 3) |
 | 3, bonus | 7: SHU dan pinjaman sederhana | Tidak dikerjakan |
 | 3, bonus | 8: Reverb dan layar diorama terpisah | Tidak dikerjakan |
 
@@ -56,11 +58,15 @@ Tidak ada yang wajib. Semua butir di bawah kecil, dan sebagian perlu izin karena
 
 ## Keadaan terakhir dan langkah berikutnya
 
-- **Terakhir (15 Des 2026):** revisi akhir butir 2 (hapus peran bendahara) disetujui pemilik, migration datanya sudah dijalankan di `kasir_test` (salinan data `kasir`) lalu di `kasir`, dan di-commit di cabang `feature/hapus-anggota-bendahara` (commit "Revisi akhir butir 2: hapus peran bendahara"), lalu di-push. Tanpa PR dan tanpa merge.
+- **Terakhir (15 Des 2026):** revisi akhir butir 4 (permintaan pemilik lewat tangkapan bertanda): tombol nominal cepat 20rb, 50rb, 100rb di keranjang kasir dihapus (tinggal isian uang dan tombol Pas), dan enam isian uang kini otomatis bertitik ribuan saat diketik. Disetujui pemilik, di-commit bersama butir 3 dalam satu commit ("Revisi akhir butir 3 dan 4") dan di-push ke `feature/hapus-anggota-bendahara`.
+  - Pemeriksaan lulus: Pest 518, Vitest 492 (+10), tsc, lint, Pint, `vp check`, dan build. Tangkapan ada di `tmp/revisi-akhir/uang/`. Rinciannya di arsip "Revisi akhir", bagian Butir 4.
+- **Sebelumnya (15 Des 2026):** revisi akhir butir 3 (permintaan pemilik lewat tangkapan bertanda): gurita biru, potret penjaga Inventaris di pojok bawah, dihapus dari delapan halaman inventaris dan laporan inventaris. Di-commit bersama butir 4.
+  - Pemeriksaan lulus: Pest 518, Vitest 482, tsc, lint, Pint, `vp check`, dan build. Tangkapan ada di `tmp/revisi-akhir/gurita/`. Rinciannya di arsip "Revisi akhir", bagian Butir 3.
+- **Sebelumnya (15 Des 2026):** revisi akhir butir 2 (hapus peran bendahara) disetujui pemilik, migration datanya sudah dijalankan di `kasir_test` (salinan data `kasir`) lalu di `kasir`, dan di-commit di cabang `feature/hapus-anggota-bendahara` (commit "Revisi akhir butir 2: hapus peran bendahara"), lalu di-push. Tanpa PR dan tanpa merge.
   - Peran tinggal admin dan kasir. Di `kasir`, `bendahara@kasir.test` dan `uji11e@kasir.test` kini terhapus-lunak; data lain tidak berubah.
   - Cadangan sebelum migrate: `tmp/revisi-akhir/kasir-sebelum-migrate-butir2-20261215-2025.sql` (tidak di-commit). Cara membatalkan: `php artisan migrate:rollback --step=1`.
   - Pemeriksaan lulus: Pest 518, Vitest 482, tsc, lint, Pint, `vp check`, dan build. Rinciannya di arsip "Revisi akhir", bagian Butir 2.
-- **Berikutnya:** revisi akhir selesai. Kedua butir ada di `feature/hapus-anggota-bendahara`, yang dibuat dari `feature/greepy-anim` (belum di-merge ke `main`). Menunggu keputusan pemilik soal PR dan merge; tidak ada pekerjaan lanjutan yang diminta.
+- **Berikutnya:** revisi akhir selesai. Semua butir (1 sampai 4) ada di `feature/hapus-anggota-bendahara`, yang dibuat dari `feature/greepy-anim` (belum di-merge ke `main`). Menunggu keputusan pemilik soal PR dan merge; tidak ada pekerjaan lanjutan yang diminta.
   - Bila nanti tabel anggota dan simpanan mau dibersihkan, ikuti "Cara membersihkan nanti" di bagian Butir 1 (dengan persetujuan pemilik).
 - **Sebelumnya (15 Des 2026):** revisi akhir butir 1 (hapus anggota dan simpanan) disetujui pemilik, di-commit di cabang `feature/hapus-anggota-bendahara` (commit "Revisi akhir butir 1: hapus anggota dan simpanan"), dan di-push. Tanpa PR dan tanpa merge.
   - Kode, halaman, REST API, kolom anggota di kasir dan struk, data contoh, tes, dan dokumen anggota dan simpanan dihapus. Tabel `members`, `savings_ledger`, dan kolom `sales.member_id` sengaja dibiarkan beserta isinya; tidak ada migration baru.
@@ -258,6 +264,39 @@ Permintaan pemilik: hapus halaman anggota, lalu hapus peran bendahara. Disetujui
 - `pengguna-1366x768.png`, `pengguna-baru-1366x768.png`, `pengguna-baru-1920x1080.png`: pilihan peran di formulir hanya Admin dan Kasir.
 - Tanpa galat konsol; hanya catatan VERBOSE bawaan Chromium tentang atribut `autocomplete` di formulir pengguna (sudah ada sebelumnya).
 - Catatan alat: peramban Playwright sempat macet (klik dan tombol tidak sampai ke halaman). Panel browser bawaan membuktikan kasir tetap bisa menambah barang, dan setelah Playwright dibuka ulang semuanya normal.
+
+### Butir 3: gurita biru dihapus dari halaman (di-commit bersama butir 4)
+
+Permintaan pemilik (tangkapan Supplier dan Barang masuk dengan gurita dilingkari): "hapus semua char yang ku tandai ini (gurita biru)".
+
+- **Yang dihapus:** `<HdGuardCorner post="inventaris" />` beserta importnya dari delapan halaman: Produk (`inventaris/produk/index`), kartu stok, Barang masuk (`penerimaan/index`), detail penerimaan (`penerimaan/show`), Penyesuaian stok (`koreksi-stok/create`), Stok keluar, Supplier, dan Laporan inventaris. Di Laporan inventaris, pembungkus `flex justify-end` yang hanya berisi gurita ikut dihapus.
+- **Yang tetap:**
+  - zombie di pojok halaman kasir (riwayat, shift, tutup shift) dan Laporan penjualan, jadi komponen `HdGuardCorner` dan CSS `.hd-penjaga-pojok` masih dipakai;
+  - zombie di Beranda, dialog penjaga, konfirmasi, dan struk;
+  - data sprite gurita (`9-penjaga-inventaris.png`, entri `inventaris` di `reference-sprite.ts`, `guardPortrait('inventaris')`). Tidak ada lagi yang menampilkannya, tetapi berkas tidak dihapus tanpa izin (aturan kerja). Bila mau dibersihkan, itu langkah terpisah.
+- Komentar disesuaikan di `guard-corner.tsx` dan `inventaris/produk/index.tsx`.
+- **Pemeriksaan:** Pest 518, Vitest 482, tsc, `vp lint`, Pint, `vp check`, dan `npm run build` lulus. Tidak ada tes yang memeriksa gurita, jadi jumlah tes tetap.
+- **Tangkapan** (Playwright, server uji 8002, `kasir_test` diisi ulang), di `tmp/revisi-akhir/gurita/`. Ukuran 1366×768 (halaman penuh) untuk produk, kartu stok, barang masuk, penyesuaian, stok keluar, supplier, laporan inventaris, dan riwayat kasir; ukuran 1920×1080 untuk supplier, barang masuk, produk, penyesuaian, dan laporan inventaris. Hasilnya: tidak ada `.hd-penjaga-pojok` di halaman inventaris, sedangkan riwayat kasir tetap punya satu (zombie); semua status 200, tanpa gulir mendatar, dan tanpa galat konsol. Detail penerimaan tidak difoto karena data uji belum punya penerimaan; perubahannya sama dengan halaman lain.
+
+### Butir 4: tombol nominal cepat dihapus, isian uang bertitik ribuan (di-commit bersama butir 3)
+
+Permintaan pemilik (tangkapan keranjang kasir dengan 20rb, 50rb, 100rb dilingkari): "hapus jadi hanya menyisakan input nominal & button pas. lalu jadikan kas awal, uang diterima & yang berhubungan dengan uang jadikan otomatis ada (.) misal 1.000, 10.000".
+
+- **Tombol nominal cepat dihapus:** `QUICK_AMOUNTS` dan tiga tombolnya di `components/hd2d/kasir/cart.tsx`. Yang tersisa: isian "Uang diterima" dan tombol **Pas**. Pembungkus `.hd-kasir__cepat` tetap (tanpa `role="group"` dan label "Nominal cepat", karena isinya tinggal satu tombol).
+- **Isian uang bertitik ribuan:**
+  - logika murni baru `resources/js/lib/money-input.ts`: `formatMoneyInput`, `moneyDigits`, `editMoneyInput`, `deleteAcrossSeparator`, `caretAfterDigits`, batas `MONEY_MAX_DIGITS` = 15 (di bawah `Number.MAX_SAFE_INTEGER`);
+  - komponen baru `resources/js/components/hd2d/money-input.tsx` (`HdMoneyInput`): HdInput `type="text"` dengan `inputmode="numeric"` dan `autocomplete="off"`. Tampilan "22.000", tetapi nilai formulir tetap angka polos "22000", sehingga **yang dikirim ke server tidak berubah** dan aturan validasi server (`integer`, `min:0`) tidak diubah. Kursor dijaga di antara digit yang sama setelah titik bergeser; huruf dan tempelan seperti "Rp 50.000" dibersihkan; Backspace tepat setelah titik atau Delete tepat sebelum titik menghapus digit di seberangnya; ketikan yang melebihi 15 digit ditolak.
+  - dipakai di enam isian: Uang diterima (keranjang kasir), Kas awal (buka shift), Uang di laci (tutup shift), Harga beli total (Penyesuaian stok, jenis stok awal), Harga beli total per baris (Barang masuk baru), dan Harga jual per satuan (produk baru dan ubah).
+  - tidak diubah: isian jumlah barang, isi satuan, dan stok minimum (bukan uang), serta halaman pratinjau gaya `/hd2d-lab` yang masih memakai contoh nominal cepat sendiri.
+- **Tes:** Vitest baru `resources/js/lib/money-input.test.ts` (10 tes: format titik, angka polos, mengetik di ujung dan di tengah, tempelan dan huruf, batas digit, Backspace dan Delete di samping titik, posisi kursor). Vitest 482 menjadi 492. Pest tetap 518 (server tidak berubah).
+- **Pemeriksaan:** Pest 518, Vitest 492, tsc, `vp lint`, Pint, `vp check`, dan `npm run build` lulus.
+- **Uji di browser** (Playwright, server uji 8002, `kasir_test`, diisi ulang setelahnya):
+  - keranjang: tidak ada lagi tombol "…rb", tombol yang tersisa hanya "Pas"; ketik 5000 menjadi "5.000", lalu 0 menjadi "50.000"; kursor di "50|.000" lalu ketik 1 menjadi "501.000" dengan kursor tetap setelah "501"; Backspace setelah titik menjadi "50.000"; huruf diabaikan; Pas mengisi "78.000"; 100.000 memberi kembalian Rp 22.000; Enter membayar dan server menerima `"tendered":100000`;
+  - tutup shift: "278.000" terkirim `"counted_cash":"278000"`, selisih Rp 0; buka shift: "250.000" terkirim `"opening_cash":"250000"`;
+  - produk: harga lama tampil "9.000"; diubah menjadi "9.500" lalu disimpan, terkirim `"sell_price":"9500"` dan tersimpan; produk baru "12.500"; barang masuk baru "1.250.000"; penyesuaian stok (stok awal) "450.000";
+  - tanpa galat konsol.
+- **Tangkapan** di `tmp/revisi-akhir/uang/`: kasir, kas awal, tutup shift, produk baru, barang masuk baru, dan penyesuaian stok, masing-masing 1366×768 dan 1920×1080, ditambah produk-ubah dan setelah-bayar (1366×768).
+- Dokumen: README (fitur transaksi dan jumlah tes) dan `docs/demo.md` (jumlah tes).
 
 ## Tahap H: greepy tidak menembus properti, dan aset barang terpakai (14 Des 2026, selesai)
 

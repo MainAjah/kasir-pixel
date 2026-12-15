@@ -3,7 +3,6 @@ import ApiStockOutController from '@/actions/App/Http/Controllers/Api/Inventory/
 import StockOutController from '@/actions/App/Http/Controllers/Inventory/StockOutController';
 import { HdApiError, HdApiLoading } from '@/components/hd2d/halaman/api-status';
 import HdBadge from '@/components/hd2d/halaman/badge';
-import HdGuardCorner from '@/components/hd2d/halaman/guard-corner';
 import HdInventoryHeader from '@/components/hd2d/halaman/inventory-header';
 import HdPagination from '@/components/hd2d/halaman/pagination';
 import HdProductThumb from '@/components/hd2d/halaman/product-thumb';
@@ -198,7 +197,6 @@ export default function StokKeluar() {
                 ) : (
                     <span />
                 )}
-                <HdGuardCorner post="inventaris" />
             </div>
         </>
     );

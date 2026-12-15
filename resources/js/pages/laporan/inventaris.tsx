@@ -4,7 +4,6 @@ import InventoryReportController from '@/actions/App/Http/Controllers/Reports/In
 import { HdApiError, HdApiLoading } from '@/components/hd2d/halaman/api-status';
 import HdBadge from '@/components/hd2d/halaman/badge';
 import type { HdBadgeTone } from '@/components/hd2d/halaman/badge';
-import HdGuardCorner from '@/components/hd2d/halaman/guard-corner';
 import HdProductThumb from '@/components/hd2d/halaman/product-thumb';
 import HdPeriodFilter, {
     filtersFromQuery,
@@ -157,10 +156,6 @@ export default function LaporanInventaris() {
                     busy={loading}
                 />
             )}
-
-            <div className="flex justify-end">
-                <HdGuardCorner post="inventaris" />
-            </div>
         </>
     );
 }

@@ -6,6 +6,7 @@ import { HdApiError, HdApiLoading } from '@/components/hd2d/halaman/api-status';
 import { HdFormErrors } from '@/components/hd2d/halaman/form';
 import HdGuardCorner from '@/components/hd2d/halaman/guard-corner';
 import HdInput from '@/components/hd2d/input';
+import HdMoneyInput from '@/components/hd2d/money-input';
 import HdPanel from '@/components/hd2d/panel';
 import { useApi } from '@/hooks/use-api';
 import { useApiForm } from '@/hooks/use-api-form';
@@ -93,18 +94,15 @@ function TutupShiftForm({ shift }: { shift: Summary }) {
                         );
                     }}
                 >
-                    <HdInput
+                    <HdMoneyInput
                         id="counted_cash"
-                        type="number"
-                        min={0}
                         autoFocus
                         label="Uang di laci setelah dihitung (Rp)"
                         leading="Rp"
-                        numeric
                         value={form.data.counted_cash}
                         error={form.errors.counted_cash}
-                        onChange={(e) =>
-                            form.setData('counted_cash', e.target.value)
+                        onValueChange={(digits) =>
+                            form.setData('counted_cash', digits)
                         }
                     />
 
