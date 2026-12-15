@@ -8,17 +8,16 @@ use App\Events\SaleCompleted;
 use App\Exceptions\PosException;
 use App\Models\CashShift;
 use App\Models\Category;
-use App\Models\Member;
 use App\Models\Product;
 use App\Models\ProductUnit;
 use App\Models\Sale;
-use App\Models\SavingsEntry;
 use App\Models\StockMovement;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\DemoDataSeeder;
 use Database\Seeders\DemoProductSeeder;
 use Database\Seeders\RoleSeeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 
@@ -56,7 +55,6 @@ test('seeder demo tidak melakukan apa-apa di luar lingkungan lokal', function ()
     $this->seed(DemoDataSeeder::class);
 
     expect(Product::count())->toBe(0)
-        ->and(Member::count())->toBe(0)
         ->and(CashShift::count())->toBe(0);
 });
 
@@ -118,12 +116,13 @@ test('stok awal lewat ledger dengan campuran kosong, sedikit, setengah, dan penu
     expect(StockMovement::where('type', '!=', 'opening')->count())->toBe(0);
 });
 
-test('anggota contoh punya simpanan lewat ledger dan shift demo kasir terbuka', function () {
+test('shift demo kasir terbuka, tanpa anggota dan simpanan contoh', function () {
     akunDemo();
     sebagaiLokal(fn () => $this->seed(DemoDataSeeder::class));
 
-    expect(Member::count())->toBeGreaterThanOrEqual(3)
-        ->and(SavingsEntry::where('balance_after', '<', 0)->count())->toBe(0);
+    // Fitur anggota dihapus 15 Des 2026: seeder tidak lagi mengisi tabel lama.
+    expect(DB::table('members')->count())->toBe(0)
+        ->and(DB::table('savings_ledger')->count())->toBe(0);
 
     $kasir = User::where('email', 'kasir@kasir.test')->first();
     $shift = CashShift::activeFor($kasir);
@@ -137,11 +136,11 @@ test('seeder aman dijalankan ulang tanpa menggandakan data', function () {
 
     sebagaiLokal(function () {
         $this->seed(DemoDataSeeder::class);
-        $counts = [Product::count(), Member::count(), CashShift::count(), StockMovement::count(), Category::count()];
+        $counts = [Product::count(), CashShift::count(), StockMovement::count(), Category::count()];
 
         $this->seed(DemoDataSeeder::class);
 
-        expect([Product::count(), Member::count(), CashShift::count(), StockMovement::count(), Category::count()])->toBe($counts);
+        expect([Product::count(), CashShift::count(), StockMovement::count(), Category::count()])->toBe($counts);
     });
 });
 

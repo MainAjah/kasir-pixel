@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Api\Pos;
 
 use App\Http\Controllers\Controller;
-use App\Models\Member;
 use App\Models\Product;
 use App\Models\ProductUnit;
 use App\Support\PosProduct;
@@ -12,8 +11,8 @@ use Illuminate\Http\Request;
 
 /**
  * Pencarian untuk layar kasir lewat REST API (Tahap 11C, kasir dan admin). Hanya
- * membaca, hanya produk dan anggota aktif. Isinya dipindah apa adanya dari
- * controller web lama (LookupController dan MemberLookupController).
+ * membaca, hanya produk aktif. Isinya dipindah apa adanya dari controller web lama
+ * (LookupController). Pencarian anggota dihapus bersama fitur anggota (15 Des 2026).
  */
 class LookupController extends Controller
 {
@@ -59,32 +58,6 @@ class LookupController extends Controller
             'sku' => $p->sku,
             'name' => $p->name,
             'units' => $p->units->sortByDesc('is_base')->values()->map(fn (ProductUnit $u) => PosProduct::unit($u)),
-        ])->values()]);
-    }
-
-    /**
-     * Pencarian anggota untuk pembayaran: hanya anggota aktif, dan hanya id, nomor,
-     * dan nama. Kasir tidak melihat saldo, telepon, atau alamat.
-     */
-    public function members(Request $request): JsonResponse
-    {
-        $q = trim((string) $request->query('q', ''));
-
-        if ($q === '') {
-            return response()->json(['data' => []]);
-        }
-
-        $members = Member::query()
-            ->active()
-            ->where(fn ($query) => $query->where('member_number', 'like', $this->like($q))->orWhere('name', 'like', $this->like($q)))
-            ->orderBy('name')
-            ->limit(8)
-            ->get(['id', 'member_number', 'name']);
-
-        return response()->json(['data' => $members->map(fn (Member $m) => [
-            'id' => $m->id,
-            'number' => $m->member_number,
-            'name' => $m->name,
         ])->values()]);
     }
 

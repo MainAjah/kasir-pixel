@@ -3,7 +3,6 @@
 use App\Events\ItemScanned;
 use App\Events\SaleOpened;
 use App\Models\Category;
-use App\Models\Member;
 use App\Models\ProductUnit;
 use App\Models\Sale;
 use App\Models\User;
@@ -11,8 +10,9 @@ use Database\Seeders\RoleSeeder;
 use Illuminate\Support\Facades\Event;
 
 /*
- * Tahap 11C: data layar kasir, pencarian barang dan anggota, dan relai peristiwa
- * lewat REST API. Isinya sama dengan tes HTTP web lama (PosHttpTest, SaleMemberTest).
+ * Tahap 11C: data layar kasir, pencarian barang, dan relai peristiwa lewat REST
+ * API. Isinya sama dengan tes HTTP web lama (PosHttpTest). Pencarian anggota
+ * dihapus 15 Des 2026 (lihat MemberRemovedTest).
  */
 
 beforeEach(function () {
@@ -28,7 +28,6 @@ dataset('endpoint layar kasir', [
     'hasil shift' => ['GET', '/api/v1/kasir/shift/{shift}'],
     'barcode' => ['GET', '/api/v1/kasir/barcode/123'],
     'cari' => ['GET', '/api/v1/kasir/cari?q=a'],
-    'cari anggota' => ['GET', '/api/v1/kasir/anggota/cari?q=a'],
     'peristiwa' => ['POST', '/api/v1/kasir/peristiwa'],
     'riwayat' => ['GET', '/api/v1/penjualan'],
 ]);
@@ -141,37 +140,6 @@ test('pencarian manual lewat nama dan SKU, hanya produk aktif', function () {
     $this->getJson('/api/v1/kasir/cari?q=tidakada')->assertExactJson(['data' => []]);
     // Persen dan garis bawah diperlakukan sebagai huruf biasa.
     $this->getJson('/api/v1/kasir/cari?q=%25')->assertExactJson(['data' => []]);
-});
-
-// --- Pencarian anggota -------------------------------------------------------------
-
-test('pencarian anggota kasir: nomor atau nama, hanya aktif, hanya id nomor nama', function () {
-    [$kasir] = kasirDenganShift();
-    Member::factory()->create(['member_number' => 'A-000010', 'name' => 'Siti Aminah', 'phone' => '0811', 'address' => 'Rahasia']);
-    Member::factory()->create(['member_number' => 'A-000011', 'name' => 'Budi Santoso']);
-    Member::factory()->exited()->create(['member_number' => 'A-000012', 'name' => 'Siti Keluar']);
-
-    $this->actingAs($kasir);
-
-    $this->getJson('/api/v1/kasir/anggota/cari?q=Siti')->assertOk()->assertJsonCount(1, 'data')
-        ->assertJsonPath('data.0.name', 'Siti Aminah')
-        ->assertJsonPath('data.0.number', 'A-000010');
-
-    $this->getJson('/api/v1/kasir/anggota/cari?q=A-000011')->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'Budi Santoso');
-
-    expect(array_keys($this->getJson('/api/v1/kasir/anggota/cari?q=Siti')->json('data.0')))->toBe(['id', 'number', 'name']);
-
-    $this->getJson('/api/v1/kasir/anggota/cari?q=')->assertExactJson(['data' => []]);
-    $this->getJson('/api/v1/kasir/anggota/cari?q=%25')->assertExactJson(['data' => []]);
-});
-
-test('pencarian anggota dibatasi delapan hasil dan admin juga boleh', function () {
-    Member::factory()->count(12)->create(['name' => 'Andi Sama']);
-
-    $this->actingAs(User::factory()->create()->assignRole('admin'))
-        ->getJson('/api/v1/kasir/anggota/cari?q=Andi')
-        ->assertOk()
-        ->assertJsonCount(8, 'data');
 });
 
 // --- Relai peristiwa untuk diorama -------------------------------------------------

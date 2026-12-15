@@ -1,8 +1,9 @@
 /**
  * Susunan menu samping (Tahap 5E-1, disetujui pemilik): Beranda; Inventaris;
- * Laporan; Anggota; Admin. Grup Kasir dihapus 7 Des 2026: layar jual ada di
- * Beranda, dan Riwayat dibuka dari kotak kasir. Tiap peran hanya melihat yang
- * boleh dibukanya; penjaga sebenarnya tetap middleware di server.
+ * Laporan; Admin. Grup Kasir dihapus 7 Des 2026: layar jual ada di Beranda,
+ * dan Riwayat dibuka dari kotak kasir. Grup Anggota dihapus 15 Des 2026.
+ * Tiap peran hanya melihat yang boleh dibukanya; penjaga sebenarnya tetap
+ * middleware di server.
  */
 import AccessController from '@/actions/App/Http/Controllers/Admin/AccessController';
 import UserController from '@/actions/App/Http/Controllers/Admin/UserController';
@@ -11,7 +12,6 @@ import ProductController from '@/actions/App/Http/Controllers/Inventory/ProductC
 import StockAdjustmentController from '@/actions/App/Http/Controllers/Inventory/StockAdjustmentController';
 import StockReceiptController from '@/actions/App/Http/Controllers/Inventory/StockReceiptController';
 import SupplierController from '@/actions/App/Http/Controllers/Inventory/SupplierController';
-import MemberController from '@/actions/App/Http/Controllers/Members/MemberController';
 import InventoryReportController from '@/actions/App/Http/Controllers/Reports/InventoryReportController';
 import SalesReportController from '@/actions/App/Http/Controllers/Reports/SalesReportController';
 import { dashboard } from '@/routes';
@@ -25,7 +25,7 @@ export type Role = 'admin' | 'kasir' | 'bendahara';
 /**
  * Nama ikon grup menu. Dipindah dari `beranda/pixel-icons.ts` di Tahap B6b
  * saat ikon pixel menu kopi lama dihapus; menu HD-2D memakai gambar pemilik
- * (`image`) atau ikon lucide untuk Anggota dan Hak akses.
+ * (`image`) atau ikon lucide untuk Hak akses.
  */
 export type MenuIconName =
     | 'produk'
@@ -33,7 +33,6 @@ export type MenuIconName =
     | 'laporan'
     | 'pengguna'
     | 'kasir'
-    | 'anggota'
     | 'keluar'
     | 'hak-akses'
     | 'beranda'
@@ -59,7 +58,7 @@ export type MenuGroup = {
     icon: MenuIconName;
     /** Ikon gambar dari pemilik; bila ada, dipakai menggantikan ikon bawaan. */
     image?: string;
-    /** Grup satu tautan (Beranda, Anggota) memakai `href`; grup lain punya `items`. */
+    /** Grup satu tautan (Beranda) memakai `href`; grup lain punya `items`. */
     href?: string;
     subtitle?: string;
     roles: Role[];
@@ -139,13 +138,6 @@ export const MENU: MenuGroup[] = [
                 roles: ADMIN,
             },
         ],
-    },
-    {
-        title: 'Anggota',
-        icon: 'anggota',
-        href: MemberController.index.url(),
-        subtitle: 'Anggota dan simpanan',
-        roles: ['admin', 'bendahara'],
     },
     {
         title: 'Admin',

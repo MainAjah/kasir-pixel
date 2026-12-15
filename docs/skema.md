@@ -5,6 +5,8 @@ Revisi: 21 Nov 2026 (Tahap 2: keputusan Q1-Q5). Acuan: `CLAUDE.md`, bagian "Vers
 
 Ini proyek tugas kuliah, bukan produksi. Skema dibuat sesederhana mungkin, tetapi aturan ledger tetap dijaga.
 
+> **Revisi akhir (15 Des 2026): anggota dan simpanan dihapus dari aplikasi.** Bagian dokumen ini tentang anggota, simpanan, `savings_ledger`, dan `sales.member_id` tidak berlaku lagi untuk kode. Tabel `members` dan `savings_ledger` serta kolom `sales.member_id` **sengaja dibiarkan** di database beserta isinya (migration lama tidak diubah). Cara membersihkannya nanti ada di `PROGRESS.md`.
+
 Tanda:
 
 - **[usulan]**: tidak tercantum di `CLAUDE.md`, perlu disetujui.

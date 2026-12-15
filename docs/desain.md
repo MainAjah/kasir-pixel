@@ -2,7 +2,7 @@
 
 Dokumen ini menjelaskan keputusan desain utama, apa yang sebenarnya menjaganya di kode, dan di mana batasnya. Tujuannya jujur: menunjukkan yang kuat sekaligus yang sengaja dibuat sederhana karena ini proyek tugas.
 
-## 1. Stok dan simpanan: ledger yang hanya bisa ditambah
+## 1. Stok: ledger yang hanya bisa ditambah
 
 **Masalah yang dihindari.** Bila stok disimpan di satu kolom `stock` yang terus ditimpa, tidak ada jejak kenapa angkanya berubah, dan selisih tidak bisa dilacak.
 
@@ -11,20 +11,16 @@ Dokumen ini menjelaskan keputusan desain utama, apa yang sebenarnya menjaganya d
 | Data | Tabel ledger | Satu pintu penulisan |
 | --- | --- | --- |
 | Stok barang | `stock_movements` | `App\Actions\Inventory\AdjustStock` (dipakai `ReceiveStock`, `CompleteSale`, `VoidSale`, penyesuaian) |
-| Simpanan anggota | `savings_ledger` | `App\Actions\Savings\PostSaving` |
+
+> **Simpanan anggota dihapus (15 Des 2026, revisi akhir).** Dulu ada ledger kedua, `savings_ledger`, dengan satu pintu `PostSaving` dan aturan yang sama (baris pembalik, `balance_after`). Kode dan halamannya sudah dihapus, tetapi tabel `members`, `savings_ledger`, dan kolom `sales.member_id` sengaja dibiarkan di database beserta isinya. Cara membersihkannya ada di `PROGRESS.md`.
 
 - Setiap perubahan adalah **baris baru**: qty bertanda (+ masuk, − keluar) atau nominal, beserta `balance_after` (saldo setelah baris itu), jenis mutasi, `created_by`, dan waktu.
-- **Stok/saldo saat ini** = `balance_after` pada baris dengan `id` terbesar (`Product::withStock`). Saldo awal dan akhir sebuah periode di laporan dihitung dari **jumlah qty**, karena tanggal barang masuk boleh mundur.
-- **Koreksi** tidak mengedit baris lama, tetapi menambah baris baru:
-  - penyesuaian stok (koreksi kurang atau tambah);
-  - baris pembalik simpanan (`reverse`).
-- **Aturan yang dijaga Action:**
-  - stok tidak boleh minus;
-  - simpanan pokok sekali, wajib per bulan, dan hanya sukarela yang bisa ditarik manual;
-  - anggota yang sudah keluar tidak bisa setor.
+- **Stok saat ini** = `balance_after` pada baris dengan `id` terbesar (`Product::withStock`). Saldo awal dan akhir sebuah periode di laporan dihitung dari **jumlah qty**, karena tanggal barang masuk boleh mundur.
+- **Koreksi** tidak mengedit baris lama, tetapi menambah baris baru lewat penyesuaian stok (koreksi kurang atau tambah).
+- **Aturan yang dijaga Action:** stok tidak boleh minus.
 - Setiap perubahan uang dan stok juga dicatat di `activity_logs`.
 
-**Yang menjaga:** trait `App\Models\Concerns\AppendOnly` dipakai model `StockMovement`, `SavingsEntry`, `Sale`, `SaleItem`, `Payment`, `SaleVoid`, `StockEntry`, dan `ActivityLog`. Trait ini melempar error bila ada kode yang mencoba `update` atau `delete` lewat Eloquent.
+**Yang menjaga:** trait `App\Models\Concerns\AppendOnly` dipakai model `StockMovement`, `Sale`, `SaleItem`, `Payment`, `SaleVoid`, `StockEntry`, dan `ActivityLog`. Trait ini melempar error bila ada kode yang mencoba `update` atau `delete` lewat Eloquent.
 
 ## 2. Penjualan tidak pernah diedit
 
@@ -82,7 +78,7 @@ Ini jawaban atas "30% Hard Problem" di soal: kasir checkout 5 barang, barang ke-
 
 - **Tiga peran tetap** lewat spatie/laravel-permission: admin, kasir, bendahara.
 - **Penjagaan di server:**
-  - middleware `role:` di setiap kelompok rute (`routes/pos.php`, `inventory.php`, `members.php`, `admin.php`);
+  - middleware `role:` di setiap kelompok rute (`routes/pos.php`, `inventory.php`, `admin.php`);
   - REST API memakai `auth:sanctum` ditambah middleware peran yang sama (`routes/api.php`);
   - Gate untuk pos di Beranda.
 - **Pengguna nonaktif** tidak bisa masuk, dan sesinya diputus bila sedang berjalan.
@@ -107,14 +103,13 @@ Ini jawaban atas "30% Hard Problem" di soal: kasir checkout 5 barang, barang ke-
 
 - **Perlindungan hanya di tingkat aplikasi.** `AppendOnly` dan Action menjaga data selama perubahan lewat aplikasi (Eloquent). **Tidak ada trigger database**, jadi kueri SQL langsung atau mengedit tabel lewat phpMyAdmin tetap bisa mengubah atau menghapus ledger. Untuk produksi, langkah berikutnya adalah trigger atau hak akses database yang menolak `UPDATE`/`DELETE` pada tabel ledger.
 - **Keserentakan diuji secara logika, bukan secara beban.**
-  - Checkout mengunci produk berurutan dan mengulang bila deadlock (bagian 3). Action lain mengunci baris dengan `lockForUpdate`, misalnya shift saat membatalkan dan anggota saat menulis simpanan.
+  - Checkout mengunci produk berurutan dan mengulang bila deadlock (bagian 3). Action lain mengunci baris dengan `lockForUpdate`, misalnya shift saat membatalkan.
   - Tes Pest memakai satu koneksi database, jadi deadlock sungguhan dan beban tinggi tidak bisa diuji otomatis. Skenario "stok habis dibeli jalur lain" dites secara berurutan (penjualan lain terjadi di antara hitung dan bayar), dan bisa didemokan dengan dua jendela browser.
 - **Satu koperasi**, tidak multi tenant.
 - **Polling, bukan siaran langsung.** Penjualan baru muncul di diorama Beranda paling lambat sekitar 5 detik setelah dibayar.
 - **Tanpa tombol senyap dan tanpa mode hemat daya** (keputusan pemilik). Bunyi hanya bisa dimatikan lewat pengaturan suara perangkat atau tab browser.
-- **Pembayaran hanya tunai.** Tombol "Simpanan anggota" di kasir tampil nonaktif dengan tulisan "segera hadir".
+- **Pembayaran hanya tunai.** Tombol "Simpanan" (segera hadir) dan kolom anggota di kasir dihapus bersama fitur anggota (15 Des 2026).
 - **Halaman bawaan starter kit** (login, lupa sandi, Settings) belum diterjemahkan. Halaman awal `/` masih halaman sambutan bawaan Laravel; aplikasinya dimulai dari `/login`.
-- **Halaman Anggota** berfungsi, tetapi belum diberi tema pixel karena pos Koperasi ditunda.
 
 ## 9. Yang sengaja tidak dibuat (keputusan versi tugas)
 
@@ -131,6 +126,6 @@ Daftar ini keputusan ruang lingkup, bukan fitur yang lupa dibuat. Satu-satunya p
 | Trigger database, tes beban dan keserentakan dengan banyak koneksi | Disederhanakan untuk tugas (lihat Batasan). Penguncian anti-deadlock di checkout **dibuat** di Tahap 10. |
 | SHU dan pinjaman (Tahap 7), Reverb dengan layar diorama terpisah (Tahap 8) | Bonus, sengaja dilewati |
 | Modul RAT, adegan gudang dan balai di diorama | Fase lanjutan di rencana awal |
-| Pos Koperasi di diorama | Ditunda; anggota dan simpanan dibuka lewat menu Anggota |
+| Pos Koperasi di diorama, anggota dan simpanan | Pos Koperasi ditunda; anggota dan simpanan dihapus di revisi akhir (15 Des 2026) |
 
 Rencana lengkap dan sejarah keputusan per tahap ada di `PROGRESS.md` dan `docs/skema.md`.

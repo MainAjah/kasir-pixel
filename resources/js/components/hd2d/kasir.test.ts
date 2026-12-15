@@ -806,7 +806,6 @@ describe('struk setelah bayar', () => {
     it('isi kertas dari jawaban checkout, tanpa pindah halaman', () => {
         const receipt = receiptFromSale(sale, {
             cashier: 'Kasir Satu',
-            member: null,
             time: '02/12/2026 22:50',
         });
 
@@ -814,7 +813,6 @@ describe('struk setelah bayar', () => {
             number: 'PJ-20261202-0007',
             time: '02/12/2026 22:50',
             cashier: 'Kasir Satu',
-            member: null,
             total: 16000,
             tendered: 20000,
             change: 4000,

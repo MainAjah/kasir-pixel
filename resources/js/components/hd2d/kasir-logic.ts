@@ -467,7 +467,6 @@ export function receiptFromSale(
     sale: CheckoutSale,
     context: {
         cashier: string;
-        member: { number: string; name: string } | null;
         time: string;
     },
 ): Receipt {
@@ -475,7 +474,6 @@ export function receiptFromSale(
         number: sale.number,
         time: context.time,
         cashier: context.cashier,
-        member: context.member,
         total: sale.total,
         tendered: sale.tendered,
         change: sale.change,

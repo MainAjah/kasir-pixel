@@ -14,7 +14,6 @@ export type Receipt = {
     number: string;
     time: string;
     cashier: string | null;
-    member: { number: string; name: string } | null;
     total: number;
     tendered: number | null;
     change: number | null;
@@ -109,11 +108,6 @@ export function ReceiptLines({
                 <div className={k.nomor}>{sale.number}</div>
                 <div className={k.meta}>{sale.time}</div>
                 <div className={k.meta}>Kasir: {sale.cashier ?? '-'}</div>
-                {sale.member && (
-                    <div className={k.meta}>
-                        Anggota: {sale.member.name} ({sale.member.number})
-                    </div>
-                )}
             </div>
 
             {sale.is_voided && (

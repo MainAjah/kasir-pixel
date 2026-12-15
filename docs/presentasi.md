@@ -23,7 +23,7 @@ Naskah demo 5 sampai 7 menit, poin penjelasan per fitur, dan pertanyaan yang mun
 
 | Waktu | Masuk sebagai | Yang dilakukan | Yang dijelaskan |
 | --- | --- | --- | --- |
-| 0:00 | Kasir | Tunjukkan **Beranda**: diorama toko, kartu **Hari Ini** di kiri atas, rak berisi barang. | Satu aplikasi untuk kasir, stok, dan simpanan. Diorama bergerak dari data nyata, bukan animasi acak saja. |
+| 0:00 | Kasir | Tunjukkan **Beranda**: diorama toko, kartu **Hari Ini** di kiri atas, rak berisi barang. | Satu aplikasi untuk kasir dan stok. Diorama bergerak dari data nyata, bukan animasi acak saja. |
 | 0:40 | Kasir | Klik tombol pos **Inventaris** di bawah gurita. Muncul pesan penolakan. Lalu klik pos **Kasir** di bawah zombie, dan petugas menyapa dengan pilihan **Transaksi**, **Riwayat transaksi**, **Laporan penjualan** (redup, "khusus admin"). | Hak akses per peran. Penolakan juga dijaga di server (403), bukan hanya disembunyikan. |
 | 1:10 | Kasir | Pilih **Transaksi**. Cari atau pindai barang (misalnya "Air"), klik kartu produk, ubah jumlah dengan **+**/**−**. Perlihatkan lencana stok di grid. | Harga diambil dari server. Stok diperiksa saat bayar. |
 | 2:00 | Kasir | Pilih **Tunai** → **Pas** → **Proses Pembayaran**. Layar **Transaksi Berhasil** tampil; klik **Cetak Struk** sebentar, lalu **Transaksi Baru**. | Satu transaksi database: nota, rincian, pembayaran, dan mutasi stok sekaligus. |
@@ -64,8 +64,7 @@ Data demo hanya berisi 4 produk. Skenario persis dengan 5 barang ada di tes otom
 
 **Hindari saat demo:**
 - halaman `/` (sambutan bawaan Laravel);
-- Settings (bawaan starter kit, berbahasa Inggris);
-- halaman Anggota, kecuali ditanya, karena belum bertema pixel.
+- Settings (bawaan starter kit, berbahasa Inggris).
 
 ## Poin penjelasan per fitur
 
@@ -93,11 +92,6 @@ Data demo hanya berisi 4 produk. Skenario persis dengan 5 barang ada di tes otom
   - penjualan per hari, produk terlaris, per kasir, dan dibatalkan;
   - nilai stok dengan harga jual;
   - CSV pemisah titik koma, aman dari rumus Excel.
-- **Anggota dan simpanan (bendahara):**
-  - simpanan pokok, wajib, sukarela;
-  - saldo dari ledger;
-  - koreksi dengan baris pembalik;
-  - anggota keluar.
 - **Diorama:**
   - toko isometrik buatan sendiri dengan palet 24 warna, digambar Canvas 2D dari kode;
   - siang/senja/malam mengikuti jam;
@@ -110,7 +104,7 @@ Data demo hanya berisi 4 produk. Skenario persis dengan 5 barang ada di tes otom
 Satu kolom yang ditimpa tidak punya jejak. Dengan ledger (`stock_movements`), setiap perubahan adalah baris baru dengan jenis, jumlah, siapa, kapan, dan `balance_after`. Selisih bisa dilacak sampai ke transaksinya.
 
 **2. Bagaimana mengoreksi stok yang salah?**
-Lewat **Penyesuaian stok**, yang menambah mutasi koreksi baru. Baris lama tidak diubah. Hal yang sama berlaku untuk simpanan, lewat baris pembalik.
+Lewat **Penyesuaian stok**, yang menambah mutasi koreksi baru. Baris lama tidak diubah.
 
 **3. Kalau ada yang mengubah tabel lewat phpMyAdmin?**
 Itu masih bisa. Perlindungan ada di tingkat aplikasi: trait `AppendOnly` menolak `update`/`delete` lewat model, dan semua penulisan lewat satu Action. Tidak ada trigger database. Itu batasan yang disengaja untuk versi tugas; untuk produksi, tambahkan trigger atau hak akses database yang menolak `UPDATE`/`DELETE` pada tabel ledger.
@@ -144,7 +138,7 @@ Rupiah tidak memakai sen, dan bilangan bulat menghindari galat pembulatan desima
 
 **13. Bagaimana pengujiannya?**
 423 tes Pest (database terpisah `kasir_test`) dan 227 tes Vitest. Yang dites antara lain:
-- aturan stok dan simpanan;
+- aturan stok;
 - penjualan dan pembatalan;
 - REST API, termasuk skenario soal 5 barang dengan barang ke-4 habis;
 - laporan yang cocok dengan Beranda;
@@ -157,7 +151,7 @@ Ditambah tsc, lint, dan Pint.
 Keputusan ruang lingkup versi tugas: butuh penyedia pembayaran, aturan uang tambahan, atau sinkronisasi yang rumit. Daftar lengkapnya ada di `docs/desain.md` bagian 9.
 
 **15. Kenapa ada tiga peran saja, dan apa itu "koperasi"?**
-Dalam tugas ini "koperasi" adalah peran pengelola (admin) yang mengelola seluruh operasional. Kasir hanya melayani penjualan, dan bendahara mengurus anggota dan simpanan.
+Dalam tugas ini "koperasi" adalah peran pengelola (admin) yang mengelola seluruh operasional. Kasir hanya melayani penjualan. Bendahara dulu mengurus anggota dan simpanan; fitur itu dihapus di revisi akhir (15 Des 2026).
 
 **16. Apa yang terjadi pada pengguna yang dinonaktifkan?**
 Ia tidak bisa masuk, dan sesinya diputus bila sedang berjalan. Data lamanya tetap ada. Harus selalu ada minimal satu admin aktif.
@@ -172,7 +166,7 @@ Ia tidak bisa masuk, dan sesinya diputus bila sedang berjalan. Data lamanya teta
 **18. Kalau dikembangkan lagi, apa berikutnya?**
 - SHU dan pinjaman (Tahap 7);
 - Reverb dengan layar diorama terpisah (Tahap 8);
-- pembayaran dengan saldo simpanan;
+- anggota, simpanan, dan pembayaran dengan saldo simpanan (dihapus di revisi akhir; tabel lamanya masih ada di database);
 - trigger database untuk ledger.
 
 **19. Endpoint REST API apa saja, dan bagaimana mengaksesnya?**

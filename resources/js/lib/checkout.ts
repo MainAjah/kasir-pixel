@@ -9,7 +9,6 @@ import { xsrfToken } from '@/lib/store-events';
 export type CheckoutPayload = {
     items: { product_unit_id: number; qty: number }[];
     tendered: number;
-    member_id: number | null;
 };
 
 export type CheckoutSale = {

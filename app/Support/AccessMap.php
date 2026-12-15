@@ -37,7 +37,6 @@ class AccessMap
             self::row('stok-keluar', 'Stok keluar (daftar mutasi)', $admin, 'stock-out.index'),
             self::row('penyesuaian', 'Penyesuaian stok', $admin, 'stock-adjustments.create'),
             self::row('supplier', 'Supplier', $admin, 'suppliers.index'),
-            self::row('anggota', 'Anggota dan simpanan', [Role::Admin, Role::Bendahara], 'members.index'),
             self::row('pengguna', 'Kelola pengguna', $admin, 'users.index'),
             self::row('hak-akses', 'Hak akses', $admin, 'access.index'),
             self::row('laporan-penjualan', 'Laporan penjualan', $admin, 'reports.sales'),

@@ -23,7 +23,6 @@ type ApiSale = {
     number: string;
     created_at: string;
     cashier: string | null;
-    member: { number: string; name: string } | null;
     total: number;
     tendered: number | null;
     change: number | null;
@@ -82,7 +81,6 @@ export default function Struk({ saleId }: { saleId: number }) {
                         number: sale.number,
                         time: formatWaktu(sale.created_at),
                         cashier: sale.cashier,
-                        member: sale.member,
                         total: sale.total,
                         tendered: sale.tendered,
                         change: sale.change,

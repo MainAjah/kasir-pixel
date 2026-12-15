@@ -4,7 +4,6 @@ use App\Actions\Pos\CloseShift;
 use App\Actions\Pos\CompleteSale;
 use App\Events\SaleVoided;
 use App\Models\ActivityLog;
-use App\Models\Member;
 use App\Models\ProductUnit;
 use App\Models\Sale;
 use App\Models\SaleVoid;
@@ -12,12 +11,13 @@ use App\Models\StockMovement;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Database\Seeders\RoleSeeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 
 /*
  * Tahap 11C: riwayat penjualan, pembatalan (admin), detail struk, dan checkout
  * dari layar kasir lewat REST API. Isinya sama dengan tes HTTP web lama
- * (PosHttpTest, SaleMemberTest); aturan pembatalan tetap di VoidSale.
+ * (PosHttpTest); aturan pembatalan tetap di VoidSale. Anggota dihapus 15 Des 2026.
  */
 
 beforeEach(function () {
@@ -25,9 +25,9 @@ beforeEach(function () {
     $this->admin = User::factory()->create()->assignRole('admin');
 });
 
-function jualRiwayat(User $kasir, ProductUnit $unit, int $qty, int $bayar, ?int $memberId = null): Sale
+function jualRiwayat(User $kasir, ProductUnit $unit, int $qty, int $bayar): Sale
 {
-    return app(CompleteSale::class)->handle($kasir, [['product_unit_id' => $unit->id, 'qty' => $qty]], $bayar, $memberId);
+    return app(CompleteSale::class)->handle($kasir, [['product_unit_id' => $unit->id, 'qty' => $qty]], $bayar);
 }
 
 // --- Riwayat -----------------------------------------------------------------------
@@ -199,11 +199,10 @@ test('pembatalan tanpa alasan ditolak validasi', function () {
 
 // --- Struk dan checkout dari layar kasir -------------------------------------------
 
-test('detail struk: tunai, kembalian, anggota, dan alasan batal', function () {
+test('detail struk: tunai, kembalian, dan alasan batal, tanpa data anggota', function () {
     [$kasir] = kasirDenganShift();
     $mie = produkSiapJual(20, 3000);
-    $member = Member::factory()->create(['name' => 'Siti Aminah']);
-    $sale = jualRiwayat($kasir, $mie->baseUnit, 3, 10000, $member->id);
+    $sale = jualRiwayat($kasir, $mie->baseUnit, 3, 10000);
 
     $this->actingAs($kasir)->getJson("/api/v1/penjualan/{$sale->id}")
         ->assertOk()
@@ -212,7 +211,7 @@ test('detail struk: tunai, kembalian, anggota, dan alasan batal', function () {
         ->assertJsonPath('data.change', 1000)
         ->assertJsonPath('data.method', 'cash')
         ->assertJsonPath('data.method_label', 'Tunai')
-        ->assertJsonPath('data.member', ['number' => $member->member_number, 'name' => 'Siti Aminah'])
+        ->assertJsonMissingPath('data.member')
         ->assertJsonPath('data.is_voided', false)
         ->assertJsonPath('data.void_reason', null)
         ->assertJsonPath('data.items.0.name', 'Mie Instan')
@@ -224,47 +223,46 @@ test('detail struk: tunai, kembalian, anggota, dan alasan batal', function () {
         ->assertJsonPath('data.void_reason', 'salah');
 });
 
-test('checkout dengan anggota menyimpan anggotanya; anggota keluar ditolak tanpa data', function () {
+test('checkout mengabaikan member_id dari klien lama: penjualan tersimpan tanpa anggota', function () {
     [$kasir] = kasirDenganShift();
     $mie = produkSiapJual(20, 3000);
-    $member = Member::factory()->create();
-    $keluar = Member::factory()->exited()->create();
 
     $this->actingAs($kasir)->postJson('/api/v1/penjualan', [
-        'items' => [['product_unit_id' => $mie->baseUnit->id, 'qty' => 2]], 'tendered' => 6000, 'member_id' => $member->id,
-    ])->assertCreated()->assertJsonPath('data.member.name', $member->name);
-
-    $this->postJson('/api/v1/penjualan', [
-        'items' => [['product_unit_id' => $mie->baseUnit->id, 'qty' => 2]], 'tendered' => 6000, 'member_id' => $keluar->id,
-    ])->assertUnprocessable();
+        'items' => [['product_unit_id' => $mie->baseUnit->id, 'qty' => 2]], 'tendered' => 6000, 'member_id' => 999999,
+    ])->assertCreated()->assertJsonMissingPath('data.member');
 
     expect(Sale::count())->toBe(1)
-        ->and(Sale::first()->member_id)->toBe($member->id)
+        ->and(DB::table('sales')->value('member_id'))->toBeNull()
         ->and($mie->currentStock())->toBe(18);
 });
 
-test('struk tanpa anggota berisi member null', function () {
+test('penjualan lama yang punya member_id tetap terbaca di riwayat, detail, struk, dan laporan', function () {
+    // Fitur anggota dihapus 15 Des 2026, tetapi tabel members dan kolom
+    // sales.member_id sengaja dibiarkan. Data lama ditulis langsung ke tabel.
     [$kasir] = kasirDenganShift();
     $mie = produkSiapJual(10, 3000);
-    $sale = jualRiwayat($kasir, $mie->baseUnit, 1, 3000);
+    $lama = jualRiwayat($kasir, $mie->baseUnit, 1, 3000);
+    $baru = jualRiwayat($kasir, $mie->baseUnit, 2, 6000);
 
-    $this->actingAs($kasir)->getJson("/api/v1/penjualan/{$sale->id}")
-        ->assertOk()
-        ->assertJsonPath('data.member', null);
-});
+    $memberId = DB::table('members')->insertGetId([
+        'member_number' => 'A-000001', 'name' => 'Anggota Lama', 'joined_at' => '2026-11-01',
+        'status' => 'active', 'created_at' => now(), 'updated_at' => now(),
+    ]);
+    DB::table('sales')->where('id', $lama->id)->update(['member_id' => $memberId]);
 
-test('anggota yang sudah keluar ditolak 422 dengan pesan, tanpa data', function () {
-    [$kasir] = kasirDenganShift();
-    $mie = produkSiapJual(10, 3000);
-    $keluar = Member::factory()->exited()->create();
+    foreach ([$lama, $baru] as $sale) {
+        $this->actingAs($kasir)->getJson("/api/v1/penjualan/{$sale->id}")
+            ->assertOk()
+            ->assertJsonPath('data.number', $sale->number)
+            ->assertJsonMissingPath('data.member');
+        $this->get(route('pos.sales.receipt', $sale))->assertOk();
+    }
 
-    $message = $this->actingAs($kasir)->postJson('/api/v1/penjualan', [
-        'items' => [['product_unit_id' => $mie->baseUnit->id, 'qty' => 2]], 'tendered' => 6000, 'member_id' => $keluar->id,
-    ])->assertUnprocessable()->assertJsonPath('rolled_back', true)->json('message');
+    $this->getJson('/api/v1/penjualan')->assertOk()->assertJsonPath('total', 2);
+    $this->actingAs($this->admin)->getJson('/api/v1/laporan/penjualan')->assertOk();
+    $this->get('/api/v1/laporan/penjualan.csv')->assertOk();
 
-    expect($message)->toContain('Anggota')
-        ->and(Sale::count())->toBe(0)
-        ->and($mie->currentStock())->toBe(10);
+    expect(DB::table('sales')->where('id', $lama->id)->value('member_id'))->toBe($memberId);
 });
 
 test('permintaan bayar yang tidak valid ditolak validasi', function () {

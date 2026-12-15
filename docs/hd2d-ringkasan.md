@@ -20,7 +20,6 @@ Pergantian ini hanya mengubah tampilan. Logika bisnis, Action, database, REST AP
 | Riwayat, struk, shift, tutup shift | admin, kasir | Tabel riwayat dengan tab periode, struk berbentuk gulungan perkamen, ringkasan dan penutupan shift |
 | Inventaris | admin (produk juga kasir) | Produk, kartu stok, barang masuk, penyesuaian stok, stok keluar, supplier, kategori |
 | Laporan | admin | Penjualan dan inventaris, dengan filter periode dan ekspor CSV |
-| Anggota dan simpanan | admin, bendahara | Daftar anggota, buku simpanan, setor, tarik, koreksi, anggota keluar |
 | Pengguna dan hak akses | admin | Kelola akun dan peran |
 | Pengaturan | semua | Profil, keamanan, tampilan |
 | Halaman galat | semua | 403, 404, 419, 429, dan (tanpa mode debug) 500 dan 503, dengan latar statis dan dialog penjaga |
@@ -54,7 +53,7 @@ Chrome headless dengan ANGLE D3D11 di GPU Intel UHD.
 
 - **Halaman:** 58 pasangan halaman dan peran diuji di 1920×1080, 1366×768, dan 390×844. Semua berstatus sesuai rute, tanpa gulir mendatar, dan tanpa galat konsol yang tidak diharapkan.
 - **Kontras dari piksel nyata:** terendah 5,5:1 di semua halaman, termasuk baris barang habis dan kedua lab setelah perbaikan B7b.
-- **Lighthouse aksesibilitas:** 100 di login, Beranda, riwayat, buku anggota, penerimaan barang, hak akses, dan laporan; 96 di Produk.
+- **Lighthouse aksesibilitas:** 100 di login, Beranda, riwayat, buku anggota (halamannya dihapus 15 Des 2026), penerimaan barang, hak akses, dan laporan; 96 di Produk.
 - **FPS:** 27–28 di semua tingkat mutu dan di Beranda, kasir, dan login. Ini batas 30 FPS. Draw call per bingkai turun dari 118 (tingkat 0) ke 80 (tingkat 4).
 - **Kebocoran WebGL:** setelah 20 kali keluar-masuk Beranda dan 20 kali keluar-masuk login, semua 42 konteks dilepas dan tidak ada kanvas yang tertinggal.
 - **Waktu muat:** halaman tabel 0,30–0,37 detik sampai baris tampil; Beranda 0,6 detik sampai kanvas tampil.

@@ -1,12 +1,12 @@
 # PROGRESS
 
-## Status akhir proyek (8 Des 2026)
+## Status akhir proyek (diperbarui 15 Des 2026)
 
-Aplikasi tugas kuliah Laravel untuk toko koperasi: kasir, inventaris berbasis ledger, anggota dan simpanan, tiga peran, REST API, dan tampilan HD-2D. Tampilan HD-2D sudah di-merge ke `main`; Tahap G (animasi greepy), G2 (jalur greepy di Beranda), dan G3 (hitung ulang ditunda, gerak dikurangi di jalur lantai) dan H (greepy tidak menembus properti, aset barang terpakai) ada di cabang `feature/greepy-anim`.
+Aplikasi tugas kuliah Laravel untuk toko koperasi: kasir, inventaris berbasis ledger, anggota dan simpanan, tiga peran, REST API, dan tampilan HD-2D. Tampilan HD-2D sudah di-merge ke `main`; Tahap G (animasi greepy), G2 (jalur greepy di Beranda), dan G3 (hitung ulang ditunda, gerak dikurangi di jalur lantai) dan H (greepy tidak menembus properti, aset barang terpakai) ada di cabang `feature/greepy-anim`. Revisi akhir (anggota dan simpanan dihapus, lalu peran bendahara) dikerjakan di cabang `feature/hapus-anggota-bendahara`, yang dibuat dari `feature/greepy-anim`.
 
 | Lapis | Tahap | Status |
 | --- | --- | --- |
-| 1, inti | 0–4: skema ledger, login tiga peran, produk dan stok, kasir, anggota dan simpanan | Selesai |
+| 1, inti | 0–4: skema ledger, login tiga peran, produk dan stok, kasir, anggota dan simpanan | Selesai (anggota dan simpanan dihapus di revisi akhir, 15 Des) |
 | 2, tampilan | 5A–5H: diorama pixel, lalu diganti tampilan HD-2D (A, A+, B1–B7) | Selesai (diorama pixel lama sudah dihapus) |
 | 3, bonus | 6, 6B, 6C, 6D: data contoh, pengguna dan hak akses, supplier, laporan | Selesai |
 | 3, bonus | 9: review ringan, README, bahan presentasi; diperbarui di B7 | Selesai |
@@ -14,10 +14,12 @@ Aplikasi tugas kuliah Laravel untuk toko koperasi: kasir, inventaris berbasis le
 | Tambahan | Z: waktu disimpan UTC, ditampilkan WITA | Selesai |
 | Tambahan | G: animasi gerak greepy (diam, lari, loncat, menggelinding, berputar); G2: jalur greepy di Beranda; G3: hitung ulang ditunda, gerak dikurangi di jalur lantai | Selesai di `feature/greepy-anim`, belum di-merge |
 | Tambahan | H: greepy tidak menembus properti; ikon barang HD-2D dipakai di semua tampilan produk dan adegan | Selesai di `feature/greepy-anim`, belum di-merge |
+| Revisi akhir | Butir 1: anggota dan simpanan dihapus (kode saja; tabel dan data dibiarkan) | Selesai dan di-commit di `feature/hapus-anggota-bendahara` |
+| Revisi akhir | Butir 2: peran bendahara dihapus | Belum dimulai |
 | 3, bonus | 7: SHU dan pinjaman sederhana | Tidak dikerjakan |
 | 3, bonus | 8: Reverb dan layar diorama terpisah | Tidak dikerjakan |
 
-- **Tes (14 Des 2026, Tahap H):** Pest 638 (3.894 assertion), Vitest 484, ditambah Pint, tsc, lint, `vp check`, dan build, semuanya lulus.
+- **Tes (15 Des 2026, revisi akhir butir 1):** Pest 548 (3.389 assertion), Vitest 482, ditambah Pint, tsc, lint, `vp check`, dan build, semuanya lulus. Sebelumnya (14 Des, Tahap H): Pest 638, Vitest 484; selisihnya tes anggota dan simpanan yang dihapus (rincian di arsip "Revisi akhir").
 - **Dokumentasi:**
   - `README.md`: cara menjalankan, `APP_LOCALE=id`, WITA, lab, dan port;
   - `docs/hd2d-ringkasan.md`: konsep, teknologi, keputusan, hasil ukur, dan batasan;
@@ -43,7 +45,7 @@ Tidak ada yang wajib. Semua butir di bawah kecil, dan sebagian perlu izin karena
 | Nama `diorama` di folder `resources/js/diorama/`, rute API `api/diorama`, dan `SimulateSaleController` | Ganti nama hanya bila API boleh berubah |
 | 404 untuk alamat yang tidak dikenal tidak membaca sesi, jadi tombolnya umum ("Kembali ke halaman awal" ke `/`) | Biarkan. Rute fallback mengubah 405 rute lain, jadi sudah dicoba dan ditolak. |
 | Beranda tidak menampilkan penjualan kasir lain secara langsung | Tahap 8 (Reverb), bila dikerjakan |
-| Tahap 7 (SHU dan pinjaman) | Bonus, belum dikerjakan |
+| Tahap 7 (SHU dan pinjaman) | Bonus, belum dikerjakan. Sejak revisi akhir, Tahap 7 perlu anggota dan simpanan dibangun ulang lebih dulu (lihat arsip "Revisi akhir", konsekuensi Tahap 7) |
 | Kotak centang "Ingat saya" di login masih 18×18 px (Lighthouse login tetap 100 karena jaraknya cukup) | Samakan dengan `HdCheckbox` bila perlu |
 | ~~Greepy di Beranda kasir tertutup menu samping atau dialog penjaga di 1024–1366 px~~ | Selesai di Tahap G2: jalur lantai dinamis. Sisa: greepy tetap disembunyikan di 1024×768 menu terbuka, 768×1024 menu terlipat, dan 768/900 px menu terbuka (tidak ada lantai yang terlihat utuh, alasan di arsip Tahap G2) |
 | ~~Gerak dikurangi di Beranda: greepy duduk di titik tetap (−8,3; 2,5) yang bisa jatuh di bawah menu samping atau dialog~~ | Selesai di Tahap G3: duduk di awal jalur lantai, atau tersembunyi tanpa jalur |
@@ -54,7 +56,13 @@ Tidak ada yang wajib. Semua butir di bawah kecil, dan sebagian perlu izin karena
 
 ## Keadaan terakhir dan langkah berikutnya
 
-- **Terakhir (14 Des 2026):** Tahap H selesai di cabang `feature/greepy-anim` (tiga commit kerja dan satu commit dokumentasi, sudah di-push, belum di-merge, tanpa PR).
+- **Terakhir (15 Des 2026):** revisi akhir butir 1 (hapus anggota dan simpanan) disetujui pemilik, di-commit di cabang `feature/hapus-anggota-bendahara` (commit "Revisi akhir butir 1: hapus anggota dan simpanan"), dan di-push. Tanpa PR dan tanpa merge.
+  - Kode, halaman, REST API, kolom anggota di kasir dan struk, data contoh, tes, dan dokumen anggota dan simpanan dihapus. Tabel `members`, `savings_ledger`, dan kolom `sales.member_id` sengaja dibiarkan beserta isinya; tidak ada migration baru.
+  - Pemeriksaan lulus: Pest 548, Vitest 482, tsc, lint, Pint, `vp check`, dan build. Tangkapan 1366×768 dan 1920×1080 ada di `tmp/revisi-akhir/butir1/` (tidak di-commit).
+  - Rinciannya di arsip "Revisi akhir".
+- **Berikutnya:** butir 2 (hapus peran bendahara, dengan migration data yang dijalankan di `kasir_test` dulu dan di database pengembangan hanya setelah cadangan SQL dan persetujuan pemilik). Tanpa PR dan tanpa merge.
+  - Saran model: Sonnet dengan upaya sedang untuk butir 2; Opus bila migration data bermasalah.
+- **Sebelumnya (14 Des 2026):** Tahap H selesai di cabang `feature/greepy-anim` (tiga commit kerja dan satu commit dokumentasi, sudah di-push, belum di-merge, tanpa PR).
   - H (a) selesai: greepy tidak lagi menembus bangku. Tapak properti kini dijauhi ke segala arah, dan aturan yang sama dipakai di Beranda, login, dan lab.
   - H (b) selesai: nama barang dan merek umum dicocokkan ke ikon (alias), pratinjau formulir memakai `productIcon()`, ada produk contoh untuk ke-36 ikon (`DemoProductSeeder`, idempotent), dan ikon tampil di keranjang, ikon terbang, satuan besar, dan laporan.
   - H (c) selesai: enam ikon barang menghias meja lapak, peti, tong, dan bangku di adegan (login, Beranda, lab), dalam satu atlas dan satu draw call. Di Beranda, ikon yang semua barangnya habis dikosongkan (rak mengikuti stok, dari katalog kasir yang sudah dimuat).
@@ -112,6 +120,75 @@ Tidak ada yang wajib. Semua butir di bawah kecil, dan sebagian perlu izin karena
 # Arsip catatan tahap
 
 Catatan rinci tiap tahap, yang terbaru di atas. Butir terbuka di dalam catatan lama sudah dirangkum di bagian "Butir terbuka" di atas; yang tidak ada di sana sudah diselesaikan di tahap berikutnya.
+
+## Revisi akhir (15 Des 2026, berjalan)
+
+Permintaan pemilik: hapus halaman anggota, lalu hapus peran bendahara. Disetujui dengan syarat: cabang baru `feature/hapus-anggota-bendahara` dari `feature/greepy-anim` (PR greepy belum di-merge), kode saja tanpa migration penghapus tabel, satu butir per langkah dengan persetujuan, commit hanya setelah disetujui.
+
+### Butir 1: anggota dan simpanan dihapus (disetujui dan di-commit 15 Des 2026)
+
+- **Yang dihapus (berkas):**
+  - server: `app/Actions/Savings/` (CreateMember, UpdateMember, ExitMember, PostSaving), `app/Enums/MemberStatus.php`, `SavingsType.php`, `SavingsEntryType.php`, `app/Exceptions/SavingsException.php`, controller web `Members/MemberController` dan API `Api/Members/` (MemberController, SavingsController), `app/Http/Requests/Members/` (3 request), model `Member` dan `SavingsEntry`, `database/factories/MemberFactory.php`, `config/koperasi.php`, `routes/members.php`;
+  - frontend: `pages/anggota/` (index, form, buku), `components/members/` (6 komponen), `components/hd2d/kasir/member-field.tsx`, `hooks/use-member-search.ts`, `lib/savings.ts`, `types/members.ts`;
+  - tes: 6 berkas Pest (daftar di bawah).
+- **Yang diubah:**
+  - kasir: `CompleteSale` tanpa parameter anggota; `CompleteSaleRequest` tanpa `member_id` (bila klien lama masih mengirimnya, diabaikan); detail nota API tanpa kunci `member`; rute `/api/v1/kasir/anggota/cari` dan `LookupController::members` dihapus;
+  - `Sale`: relasi `member()` dan `member_id` di `Fillable` dihapus. Kolomnya tetap di tabel, tidak diisi dan tidak dibaca. Penjualan baru menyimpan `member_id` NULL. Penjualan lama yang berisi `member_id` tetap terbaca di riwayat, detail, struk, dan laporan (dites);
+  - keranjang kasir: kolom "Anggota (opsional)" dan tombol "Simpanan (segera hadir)" dihapus. Tombol Simpanan ikut dihapus karena ia wadah bayar dengan saldo simpanan, yang fiturnya sudah tidak ada. Baris cara bayar kini berisi label "Cara bayar" dan tombol Tunai. CSS `.hd-kasir__anggota*`, `.hd-kasir__hasil*`, `.hd-kasir__segera` dihapus, dan `.hd-kasir__baris-anggota` diganti `.hd-kasir__baris-cara`;
+  - struk (gulungan dan kertas cetak): baris "Anggota: …" dihapus;
+  - menu samping: grup Anggota dihapus (ikon `Users` dan nama ikon `anggota` ikut dihapus); Hak akses: baris "Anggota dan simpanan" dihapus dari `AccessMap`;
+  - `DemoDataSeeder`: anggota dan simpanan contoh dihapus;
+  - `lib/format.ts`: `formatTanggal` dan `formatBulan` (hanya dipakai halaman anggota, Tahap 11D) dihapus;
+  - helper rute Wayfinder dibuat ulang (`php artisan wayfinder:generate --with-form`; folder `resources/js/actions` dan `routes` tidak di-commit);
+  - dokumen: README, `docs/api.md`, `desain.md`, `demo.md`, `presentasi.md`, `hd2d-ringkasan.md`, catatan di awal `docs/skema.md`, dan catatan di `CLAUDE.md` (bagian "Versi tugas").
+- **Tidak disentuh di butir 1:** peran bendahara (butir 2). Bendahara kini hanya membuka Beranda, dan kolomnya di Hak akses tinggal "Beranda dan diorama".
+
+**Tes Pest yang dihapus (105 kasus):**
+
+| Berkas atau tes | Tes | Kasus |
+| --- | --- | --- |
+| `tests/Feature/Api/Members/MemberApiTest.php` (seluruh berkas) | 11 | 26 (dataset 8 endpoint × 2 tes, 2 peran) |
+| `tests/Feature/Api/Members/SavingsApiTest.php` (seluruh berkas) | 16 | 16 |
+| `tests/Feature/Savings/MemberActionsTest.php` (seluruh berkas) | 13 | 13 |
+| `tests/Feature/Savings/MemberHttpTest.php` (seluruh berkas) | 4 | 12 |
+| `tests/Feature/Savings/PostSavingTest.php` (seluruh berkas) | 28 | 28 |
+| `tests/Feature/Savings/SaleMemberTest.php` (seluruh berkas) | 4 | 4 |
+| `PosScreenApiTest`: "pencarian anggota kasir: nomor atau nama, hanya aktif, hanya id nomor nama" dan "pencarian anggota dibatasi delapan hasil dan admin juga boleh" | 2 | 2 |
+| `PosScreenApiTest`: kasus dataset "cari anggota" di "tamu 401 dan bendahara 403 di semua endpoint layar kasir" | – | 1 |
+| `SaleHistoryApiTest`: "checkout dengan anggota menyimpan anggotanya; anggota keluar ditolak tanpa data", "struk tanpa anggota berisi member null", "anggota yang sudah keluar ditolak 422 dengan pesan, tanpa data" | 3 | 3 |
+
+**Tes Pest baru (15 kasus):** `tests/Feature/MemberRemovedTest.php` (13: empat halaman `/anggota…` 404 untuk admin, delapan endpoint anggota, simpanan, dan pencarian anggota kasir 404, tabel dan kolom lama tetap ada) dan dua di `SaleHistoryApiTest` ("checkout mengabaikan member_id dari klien lama: penjualan tersimpan tanpa anggota", "penjualan lama yang punya member_id tetap terbaca di riwayat, detail, struk, dan laporan"). Hitungan: 638 − 105 + 15 = 548.
+
+**Tes Pest yang diubah (jumlah tetap):** `SaleHistoryApiTest` "detail struk" (tanpa anggota, `member` tidak ada di jawaban); `ErrorPageTest` (404 lewat `products.edit`, 403 lewat `users.index` dan `/api/v1/pengguna`, menggantikan rute anggota); `StoreTimeTest` (3 kasus tanpa nomor SP dan tanggal bergabung); `DemoDataTest` (tanpa hitungan anggota; seeder tidak mengisi `members` dan `savings_ledger`).
+
+**Tes Vitest:** dihapus 2, yaitu kasus "anggota" di "teks kertas cetak dan gulungan sama persis (%s)" (`struk.test.ts`) dan "formatTanggal dan formatBulan (11D)" (`lib/api.test.ts`). Diubah: `menu.test.ts` (urutan grup admin, bendahara kini hanya Beranda, `/anggota/5` tidak cocok lagi) dan `receiptFromSale` di `kasir.test.ts`. Hitungan: 484 − 2 = 482.
+
+**Yang tetap ada di database (sengaja, tidak diubah):**
+- tabel `members` (pengembangan: 6 baris) dan `savings_ledger` (25 baris), dengan semua constraint-nya;
+- kolom `sales.member_id` beserta foreign key ke `members` (pengembangan: 0 penjualan berisi anggota, 12 penjualan);
+- 18 baris `activity_logs` dengan `subject_type` `App\Models\Member` (aksi `member.*` dan `savings.*`). Tidak ada kode yang memuat relasi `subject`, jadi aman. Bila nanti ada yang memanggil `$log->subject` untuk baris itu, kelasnya tidak ada lagi;
+- migration lama `2026_11_21_070000_create_members_table`, `070100_create_savings_ledger_table`, dan `070200_add_member_id_to_sales` tidak diubah, jadi `migrate:fresh` tetap membuat ketiganya (kosong).
+
+**Cara membersihkan nanti (belum dilakukan, perlu persetujuan pemilik):**
+1. Cadangan SQL database `kasir` ke `tmp/` (`mysqldump`).
+2. Migration **baru** (migration lama jangan diubah) dengan urutan: `Schema::table('sales', fn ($t) => $t->dropConstrainedForeignId('member_id'))`, lalu `Schema::dropIfExists('savings_ledger')`, lalu `Schema::dropIfExists('members')`. `down()` membuat ulang strukturnya, tetapi datanya tidak kembali.
+3. Jalankan di `kasir_test` dulu, perbarui `MemberRemovedTest` (tabel tidak ada lagi), lalu di database pengembangan.
+4. Baris `activity_logs` lama dibiarkan (log hanya-tambah).
+
+**Konsekuensi untuk Tahap 7 (SHU dan pinjaman), bila nanti diinginkan:**
+- SHU dibagi per anggota (jasa modal dari simpanan, jasa usaha dari belanja anggota), dan pinjaman diberikan ke anggota. Jadi Tahap 7 perlu anggota dan simpanan dibangun ulang lebih dulu: data anggota, ledger simpanan, dan penanda anggota di penjualan.
+- Kode lamanya bisa diambil dari riwayat git (cabang `main` atau `feature/greepy-anim`, misalnya `git show 45c7496:app/Actions/Savings/PostSaving.php`), dan tabel lamanya masih ada, jadi tidak perlu migration baru selama tabel belum dibersihkan.
+- Penjualan sejak revisi ini tidak mencatat anggota, sehingga jasa usaha untuk periode itu tidak bisa dihitung.
+- Setelah butir 2, peran bendahara juga tidak ada, jadi Tahap 7 perlu memilih: dikerjakan admin, atau peran bendahara dibuat lagi.
+
+**Pemeriksaan:** Pest 548 (3.389 assertion), Vitest 482 (21 berkas), tsc, `vp lint`, Pint, `vp check` (183 berkas terformat, 169 berkas tanpa galat lint), dan `npm run build` lulus. Berkas yang diubah ber-LF.
+
+**Tangkapan** (Playwright Chromium, server uji 8002 dengan `kasir_test` yang diisi ulang lewat `migrate:fresh --seed`; database pengembangan tidak disentuh, tetap 54 produk, 12 penjualan, dan 6 anggota). Semuanya di `tmp/revisi-akhir/butir1/` dan tidak di-commit:
+- `kasir-keranjang-1366x768.png` dan `kasir-keranjang-1920x1080.png`: menu tanpa Anggota, keranjang dengan baris "Cara bayar: Tunai" tanpa kolom anggota;
+- `kasir-berhasil-1366x768.png`: panel "Transaksi berhasil";
+- `struk-penjualan-lama-1366x768.png` dan `struk-penjualan-lama-1920x1080.png`: struk penjualan yang `member_id`-nya diisi langsung di `kasir_test` (meniru data lama), terbaca tanpa baris anggota dan tanpa galat konsol;
+- `hak-akses-1366x768.png`, `hak-akses-1366x768-penuh.png`, dan `hak-akses-1920x1080.png`: tanpa baris "Anggota dan simpanan";
+- `riwayat-1366x768.png`.
 
 ## Tahap H: greepy tidak menembus properti, dan aset barang terpakai (14 Des 2026, selesai)
 

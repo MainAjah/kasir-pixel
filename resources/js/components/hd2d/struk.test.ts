@@ -41,7 +41,6 @@ const BASE: Receipt = {
     number: 'INV-20261207-0001',
     time: '07/12/2026 09:30',
     cashier: 'Kasir Satu',
-    member: null,
     total: 56000,
     tendered: 60000,
     change: 4000,
@@ -75,11 +74,6 @@ const BASE: Receipt = {
 
 const CASES: Record<string, Receipt> = {
     biasa: BASE,
-    anggota: {
-        ...BASE,
-        member: { number: 'A-0007', name: 'Siti Aminah' },
-        method: 'Simpanan anggota',
-    },
     batal: {
         ...BASE,
         is_voided: true,

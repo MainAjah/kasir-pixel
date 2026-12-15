@@ -24,7 +24,6 @@ import { apiGet } from '@/lib/api';
 import { checkout } from '@/lib/checkout';
 import { formatRupiah, formatWaktu } from '@/lib/format';
 import { emitStoreEvent } from '@/lib/store-events';
-import type { MemberHit } from '@/types';
 import { cartCount, filterCatalog } from './catalog';
 import type { CartLine, CatalogProduct, UnitHit } from './catalog';
 import ReceiptPaper, { ReceiptPrintStyle } from './receipt-paper';
@@ -36,7 +35,6 @@ export type { PosShift } from './catalog';
 type ApiSale = {
     created_at: string;
     cashier: string | null;
-    member: { number: string; name: string } | null;
     method_label: string | null;
 };
 
@@ -82,7 +80,6 @@ export default function PosScreen({
     const [tendered, setTendered] = useState('');
     const [error, setError] = useState<string | null>(null);
     const [paying, setPaying] = useState(false);
-    const [member, setMember] = useState<MemberHit | null>(null);
     // Produk yang membuat checkout terakhir gagal (409), untuk menandai barisnya.
     const [failedProductId, setFailedProductId] = useState<number | null>(null);
     const [lastSale, setLastSale] = useState<LastSale | null>(null);
@@ -378,7 +375,6 @@ export default function PosScreen({
                 qty: l.qty,
             })),
             tendered: Number(tendered) || 0,
-            member_id: member?.id ?? null,
         });
 
         if (result.ok) {
@@ -390,13 +386,11 @@ export default function PosScreen({
                 id: sale.id,
                 receipt: receiptFromSale(sale, {
                     cashier: cashier.name,
-                    member,
                     time: formatWaktu(new Date().toISOString()),
                 }),
             });
             setCart([]);
             setTendered('');
-            setMember(null);
             setPaying(false);
             setCartOpen(false);
             say(KASIR_LINES.bayarBerhasil(sale));
@@ -413,7 +407,7 @@ export default function PosScreen({
             onSaleCompleted?.();
             focusScan();
 
-            // Waktu, kasir, anggota, dan cara bayar persis dari nota server.
+            // Waktu, kasir, dan cara bayar persis dari nota server.
             apiGet<{ data: ApiSale }>(ApiSaleController.show.url(sale.id))
                 .then(({ data }) =>
                     setLastSale((prev) =>
@@ -424,7 +418,6 @@ export default function PosScreen({
                                       ...prev.receipt,
                                       time: formatWaktu(data.created_at),
                                       cashier: data.cashier,
-                                      member: data.member,
                                       method:
                                           data.method_label ??
                                           prev.receipt.method,
@@ -488,8 +481,6 @@ export default function PosScreen({
                 onQty={setQty}
                 onRemove={removeLine}
                 onCancel={() => setConfirmCancel(true)}
-                member={member}
-                onMemberChange={setMember}
                 tendered={tendered}
                 onTenderedChange={setTendered}
                 tenderedRef={tenderedRef}

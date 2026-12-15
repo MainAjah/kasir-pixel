@@ -10,7 +10,6 @@ describe('menu samping (5E-1)', () => {
             'Beranda',
             'Inventaris',
             'Laporan',
-            'Anggota',
             'Admin',
         ]);
     });
@@ -28,11 +27,8 @@ describe('menu samping (5E-1)', () => {
         ]);
     });
 
-    it('bendahara hanya Beranda dan Anggota', () => {
-        expect(titles(['bendahara'])).toEqual([
-            ['Beranda', []],
-            ['Anggota', []],
-        ]);
+    it('bendahara hanya Beranda (grup Anggota dihapus)', () => {
+        expect(titles(['bendahara'])).toEqual([['Beranda', []]]);
     });
 
     it('Beranda, Inventaris, dan Laporan memakai ikon gambar pemilik', () => {
@@ -43,7 +39,6 @@ describe('menu samping (5E-1)', () => {
         expect(images.Beranda).toMatch(/beranda\.png/);
         expect(images.Inventaris).toMatch(/inventaris\.png/);
         expect(images.Laporan).toMatch(/laporan\.png/);
-        expect(images.Anggota).toBeNull();
         expect(images.Admin).toBeNull();
     });
 
@@ -53,7 +48,7 @@ describe('menu samping (5E-1)', () => {
         expect(activeLink(menu, '/produk/3/ubah')?.link?.title).toBe('Produk');
         // Riwayat dan struk kasir tidak punya grup menu lagi.
         expect(activeLink(menu, '/kasir/penjualan')).toBeNull();
-        expect(activeLink(menu, '/anggota/5')?.group.title).toBe('Anggota');
+        expect(activeLink(menu, '/anggota/5')).toBeNull();
         expect(activeLink(menu, '/settings/profile')).toBeNull();
 
         // Tab Stok Keluar (5E-2) menyalakan grup Inventaris tanpa sub-menu.

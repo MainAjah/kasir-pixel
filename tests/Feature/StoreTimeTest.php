@@ -2,9 +2,6 @@
 
 use App\Actions\Pos\CompleteSale;
 use App\Actions\Reports\SalesReport;
-use App\Actions\Savings\PostSaving;
-use App\Enums\SavingsType;
-use App\Models\Member;
 use App\Models\Sale;
 use App\Models\User;
 use App\Support\ReportPeriod;
@@ -14,17 +11,13 @@ use Database\Seeders\RoleSeeder;
 
 /*
  * Tahap Z: zona waktu toko WITA (Asia/Makassar, UTC+8). Penyimpanan tetap UTC;
- * tanggal bisnis (nomor nota, nomor SP, laporan harian) mengikuti WITA.
+ * tanggal bisnis (nomor nota, laporan harian) mengikuti WITA. Nomor SP
+ * (simpanan) ikut dihapus bersama fitur anggota (15 Des 2026).
  * Waktu dibekukan di sekitar tengah malam WITA = 16.00 UTC.
  */
 
 beforeEach(function () {
     $this->seed(RoleSeeder::class);
-    config([
-        'koperasi.savings.pokok' => 100000,
-        'koperasi.savings.wajib' => 25000,
-        'koperasi.savings.sukarela_min' => 1000,
-    ]);
     $this->admin = User::factory()->create()->assignRole('admin');
     $this->mie = produkSiapJual(100, 3000);
 });
@@ -46,20 +39,16 @@ test('zona di helper frontend sama dengan config server', function () {
     expect($source)->toContain("export const STORE_TIMEZONE = '".config('app.display_timezone')."';");
 });
 
-test('nomor nota, nomor SP, dan laporan harian memakai tanggal WITA', function (string $utc, string $tanggal, string $kode) {
+test('nomor nota dan laporan harian memakai tanggal WITA', function (string $utc, string $tanggal, string $kode) {
     $this->travelTo(CarbonImmutable::parse($utc, 'UTC'));
     [$kasir] = kasirDenganShift();
-    $member = Member::factory()->create();
 
     $sale = jualSatuMie($kasir, $this->mie);
-    $entry = app(PostSaving::class)->deposit($member, SavingsType::Sukarela, 5000, $this->admin->id);
 
     // Penyimpanan tetap UTC.
     expect($sale->fresh()->getRawOriginal('created_at'))->toBe(CarbonImmutable::parse($utc, 'UTC')->format('Y-m-d H:i:s'))
         ->and($sale->number)->toBe("INV-{$kode}-0001")
-        ->and($entry->number)->toBe("SP-{$kode}-0001")
-        ->and(StoreTime::date())->toBe($tanggal)
-        ->and($member->joined_at->toDateString())->toBe($tanggal);
+        ->and(StoreTime::date())->toBe($tanggal);
 
     $report = app(SalesReport::class)->handle(ReportPeriod::today());
     expect($report['summary']['count'])->toBe(1)

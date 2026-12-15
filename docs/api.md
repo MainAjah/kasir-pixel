@@ -78,16 +78,11 @@ Jawaban `200` `{"message": "Token dicabut."}`. Setelah itu token tidak berlaku l
 | `GET`, `POST` | `/kasir/shift/tutup` | kasir, admin | Ringkasan sebelum tutup, lalu tutup shift |
 | `GET` | `/kasir/shift/{id}` | pemilik shift, admin | Hasil shift |
 | `GET` | `/kasir/barcode/{kode}`, `/kasir/cari?q=` | kasir, admin | Scan barcode dan cari barang |
-| `GET` | `/kasir/anggota/cari?q=` | kasir, admin | Cari anggota aktif (id, nomor, nama saja) |
 | `POST` | `/kasir/peristiwa` | kasir, admin | Relai animasi "transaksi dibuka" dan "barang dipindai" |
 | `GET` | `/penjualan?periode=` | kasir (miliknya), admin (shift terbuka) | Riwayat penjualan |
 | `POST` | `/penjualan/{id}/batal` | admin | Batalkan penjualan di shift yang masih terbuka |
 | `GET` | `/beranda`, `/beranda/peristiwa`, `/beranda/pos/{pos}` | semua peran (pos dijaga per peran) | Data awal diorama, polling 5 detik, membuka pos |
 | `POST` | `/diorama/simulasi` | admin | Satu penjualan acak untuk demo diorama |
-| `GET`, `POST` | `/anggota`, `/anggota/{id}` (+ `PUT`) | admin, bendahara | Daftar, daftarkan, detail, ubah anggota (Tahap 11D) |
-| `GET`, `POST` | `/anggota/{id}/simpanan` | admin, bendahara | Riwayat simpanan; setor atau tarik |
-| `POST` | `/simpanan/{id}/balik` | admin, bendahara | Pembalikan satu baris simpanan |
-| `POST` | `/anggota/{id}/keluar` | admin, bendahara | Anggota keluar: seluruh saldo ditarik |
 | `GET` | `/laporan/penjualan`, `/laporan/penjualan.csv` | admin | Laporan penjualan (JSON atau CSV) per periode dan kasir (Tahap 11A) |
 | `GET` | `/laporan/inventaris`, `/laporan/inventaris.csv` | admin | Laporan inventaris (JSON atau CSV) per periode |
 | `GET`, `POST` | `/pengguna`, `/pengguna/{id}` (+ `PUT`) | admin | Daftar, tambah, detail, ubah pengguna (Tahap 11E) |
@@ -95,7 +90,7 @@ Jawaban `200` `{"message": "Token dicabut."}`. Setelah itu token tidak berlaku l
 | `GET` | `/hak-akses` | admin | Kartu peran, peta akses, daftar pengguna |
 | `PUT` | `/hak-akses/pengguna/{id}` | admin | Ganti peran satu pengguna |
 
-Bendahara tidak punya akses ke endpoint kasir dan stok (`403`), sama seperti di aplikasi. Bendahara hanya bisa membaca Beranda serta mengelola anggota dan simpanan. Kasir tidak punya akses ke endpoint anggota (`403`), kecuali pencarian anggota di layar kasir.
+Bendahara tidak punya akses ke endpoint kasir dan stok (`403`), sama seperti di aplikasi. Bendahara hanya bisa membaca Beranda. Endpoint anggota dan simpanan sudah dihapus (lihat bagian "Anggota dan simpanan").
 
 ## Produk
 
@@ -201,8 +196,7 @@ POST /api/v1/penjualan
     { "product_unit_id": 31, "qty": 1 },
     { "product_unit_id": 35, "qty": 1 }
   ],
-  "tendered": 20000,
-  "member_id": null
+  "tendered": 20000
 }
 ```
 
@@ -429,7 +423,7 @@ GET  /api/v1/penjualan/{id}
   - `store_event` disusun server hanya setelah pembatalan berhasil. Layar yang membatalkan cukup meneruskannya ke diorama.
   - Event Laravel `SaleVoided` juga dipancarkan di server setelah transaksi tersimpan.
   - Bila ditolak (`422`/`403`), tidak ada `store_event` dan tidak ada event.
-- **Detail nota:** ditambah `method_label`, `member`, dan `void_reason` untuk halaman struk.
+- **Detail nota:** ditambah `method_label` dan `void_reason` untuk halaman struk. (`member` dihapus 15 Des 2026 bersama fitur anggota.)
 
 ### Beranda dan simulasi
 
@@ -445,28 +439,11 @@ POST /api/v1/diorama/simulasi
 - **`pos/{pos}`:** pilihan fitur pos bila peran pengguna boleh membukanya. Bila tidak boleh, `403` dengan pesan untuk diorama ("Pos Inventaris hanya untuk Admin.").
 - **`diorama/simulasi`:** satu penjualan acak sungguhan atas nama kasir contoh. Jawabannya `201` dengan isi pesanan dan `store_event` (`sale.completed`) susunan server untuk diorama lab. Bila tidak ada stok, `422` dengan pesan, tanpa `store_event`.
 
-## Anggota dan simpanan (Tahap 11D)
+## Anggota dan simpanan (dihapus 15 Des 2026)
 
-Sejak Tahap 11D halaman Anggota (daftar, formulir, buku simpanan) hanya kerangka; datanya dibaca dan ditulis lewat endpoint di bawah ini. Bentuk jawaban sama dengan bagian lain: daftar berupa paginator, satu data `{data}`, aksi `{message, data}` dengan `201` untuk baris baru, dan galat isian `422`. Waktu ISO 8601 dengan offset WITA; tanggal `Y-m-d`; bulan wajib `Y-m`.
+Endpoint anggota dan simpanan Tahap 11D (`/anggota/…`, `/simpanan/…`) serta pencarian anggota di kasir (`/kasir/anggota/cari`) sudah dihapus dan sekarang menjawab `404`. Checkout tidak lagi menerima `member_id` (bila dikirim, diabaikan), dan detail nota tidak lagi berisi `member`.
 
-**Aturan uang tidak berubah.** Semua tulisan simpanan lewat `PostSaving` (ledger hanya-tambah, `balance_after`, baris pembalik) dan `ExitMember`. Tiap aksi berjalan dalam **satu transaksi database** yang mengunci baris anggota lebih dulu, sehingga dua penarikan hampir bersamaan tidak bisa membuat saldo minus. Setor dan tarik juga mencatat log aktivitas `savings.deposited` / `savings.withdrawn` (anggota, jenis, jumlah, nomor SP) di transaksi yang sama.
-
-| Endpoint | Aturan | Galat |
-| --- | --- | --- |
-| `GET /anggota?q=&status=&page=` | Saldo per jenis dari ledger; `pokok_unpaid` untuk anggota aktif yang belum menyetor pokok | – |
-| `POST /anggota` `{name, phone?, address?, joined_at?}` | Nomor A-000001 dan seterusnya dibuat server, tidak dipakai ulang. Tanggal bergabung tidak boleh di masa depan. Nomor dan status dari luar diabaikan | `422` di `name` atau `joined_at` |
-| `GET /anggota/{id}` | Data, `balances`, `rates` (tarif dari config), `months` (bulan wajib dari bulan bergabung, `paid`) | `404` |
-| `PUT /anggota/{id}` `{name, phone?, address?}` | Hanya nama dan kontak; simpan dan log `member.updated` dalam satu transaksi | `422` di `name` |
-| `GET /anggota/{id}/simpanan?jenis=&page=` | Riwayat terbaru di atas dengan `balance_after`, `is_reversal`, `is_reversed`, `can_reverse` | `404` |
-| `POST /anggota/{id}/simpanan` `{savings_type, kind, amount, period?, note?}` | `kind`: `deposit` atau `withdrawal`. Pokok tepat tarif dan sekali; wajib tepat tarif, sekali per bulan, dari bulan bergabung sampai bulan ini; sukarela setor minimal tarif. Tarik hanya sukarela dan tidak melebihi saldo. Anggota keluar ditolak | `422` di isian validasi atau di `amount` |
-| `POST /simpanan/{id}/balik` `{reason}` | Alasan wajib; sekali per baris; baris pembalik tidak bisa dibalik; saldo tidak boleh minus; boleh untuk anggota yang sudah keluar | `422` di `reason` |
-| `POST /anggota/{id}/keluar` | Tarik seluruh saldo per jenis (satu baris per jenis yang lebih dari nol), status menjadi keluar, log `member.exited`; semuanya satu transaksi. Saldo nol: tanpa baris penarikan, status tetap berubah | `422` di `exit` |
-
-Contoh setor dengan token bendahara:
-
-```bash
-curl -s -X POST $B/anggota/6/simpanan -H "Accept: application/json" -H "Content-Type: application/json"   -H "Authorization: Bearer $TOKEN" -d '{"savings_type":"sukarela","kind":"deposit","amount":50000}'
-```
+Tabel `members` dan `savings_ledger` serta kolom `sales.member_id` sengaja dibiarkan di database beserta isinya, tetapi tidak dibaca atau ditulis aplikasi lagi.
 
 ## Laporan (Tahap 11A)
 
@@ -503,12 +480,11 @@ Sejak Tahap 11E halaman Pengguna dan Hak akses hanya kerangka; datanya lewat end
 Toko memakai **WITA (`Asia/Makassar`, UTC+8)** untuk semua tanggal bisnis. Database tetap menyimpan **UTC**.
 
 - **Perubahan format (Tahap Z, 2 Des 2026).** Semua waktu di jawaban API sekarang ISO 8601 dengan offset, misalnya `"2026-12-02T00:30:00+08:00"`. Sebelumnya `"2026-12-01 23:30:00"` tanpa offset dalam WIB. Klien yang membaca waktu sebaiknya memakai pengurai ISO 8601 standar.
-  - Medan yang berubah: `created_at` (penjualan, riwayat, struk), `opened_at`/`closed_at` (shift), `occurred_at` (mutasi stok, barang masuk, stok keluar, simpanan), serta `sold_at`/`voided_at` di daftar penjualan batal pada laporan penjualan (sebelumnya teks `d/m/Y H:i`).
-  - Tidak berubah: tanggal tanpa jam (`joined_at`, `exited_at`, filter dan rincian laporan `from`/`to`/`date`) tetap `Y-m-d`, bulan simpanan wajib tetap `Y-m`. Isi CSV laporan tetap tanggal `Y-m-d` dan jam `H:i` dalam WITA.
+  - Medan yang berubah: `created_at` (penjualan, riwayat, struk), `opened_at`/`closed_at` (shift), `occurred_at` (mutasi stok, barang masuk, stok keluar), serta `sold_at`/`voided_at` di daftar penjualan batal pada laporan penjualan (sebelumnya teks `d/m/Y H:i`).
+  - Tidak berubah: tanggal tanpa jam (filter dan rincian laporan `from`/`to`/`date`) tetap `Y-m-d`. Isi CSV laporan tetap tanggal `Y-m-d` dan jam `H:i` dalam WITA.
 - **Tanggal bisnis dalam WITA:**
-  - tanggal di nomor nota `INV-`, nomor simpanan `SP-`, dan nomor barang masuk `BM-`;
-  - batas hari laporan (`hari-ini`, `7-hari`, `bulan-ini`, `rentang`), riwayat penjualan, dan kartu "Hari Ini" di Beranda;
-  - tanggal bergabung dan keluar anggota, bulan simpanan wajib.
+  - tanggal di nomor nota `INV-` dan nomor barang masuk `BM-`;
+  - batas hari laporan (`hari-ini`, `7-hari`, `bulan-ini`, `rentang`), riwayat penjualan, dan kartu "Hari Ini" di Beranda.
 - **Masukan tanpa offset** (filter `dari`/`sampai`, tanggal terima barang masuk) dibaca sebagai waktu WITA.
 - **Batas hari dalam kueri:** satu hari WITA = 16.00.00 UTC hari sebelumnya sampai 15.59.59 UTC. Contoh: penjualan pukul 00.10 WITA tanggal 2 (16.10 UTC tanggal 1) masuk laporan tanggal 2 dan bernomor `INV-20261202-…`.
 - **Kode:** satu sumber di `App\Support\StoreTime` (membaca `config('app.display_timezone')`, bawaan `Asia/Makassar`). Tesnya `tests/Feature/StoreTimeTest.php`.
@@ -553,7 +529,7 @@ php artisan test tests/Feature/Api
   - produk, hitung total, checkout, dan mutasi;
   - inventaris (Tahap 11B, `tests/Feature/Api/Inventory/`): penjaga per peran, Daftar Barang, produk dan gambar, kategori, supplier, barang masuk, penyesuaian stok, dan stok keluar;
   - kasir dan Beranda (Tahap 11C, `tests/Feature/Api/Pos/` dan `DashboardApiTest`): layar kasir, pencarian, shift, riwayat, pembatalan, struk, relai peristiwa, data awal Beranda, polling, dan pos;
-  - anggota dan simpanan (Tahap 11D, `tests/Feature/Api/Members/`): penjaga per peran, daftar dan detail, daftarkan dan ubah (atomik), setor, tarik, pembalikan, keluar anggota (termasuk saldo nol dan atomik), log aktivitas, dan urutan kunci untuk penarikan hampir bersamaan;
+  - anggota dan simpanan: tesnya dihapus bersama fitur itu (15 Des 2026); `tests/Feature/MemberRemovedTest.php` memastikan endpoint-nya `404` dan tabelnya tetap ada;
   - laporan (Tahap 11A, `tests/Feature/Reports/`): filter, isi, dan CSV;
   - pengguna dan hak akses (Tahap 11E, `tests/Feature/Api/Admin/`): penjaga di 8 endpoint, tambah, ubah, ganti peran, aktif/nonaktif, akun sendiri, admin terakhir, dan pesan galat berbahasa Indonesia;
   - **skenario soal persis:** 5 barang, barang ke-4 habis dibeli kasir lain di antara hitung dan bayar → `409`, tanpa sisa nota, baris, pembayaran, atau mutasi, dan stok kelima barang tidak berubah.

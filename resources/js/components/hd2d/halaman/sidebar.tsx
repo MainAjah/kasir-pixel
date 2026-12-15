@@ -1,11 +1,5 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import {
-    ChevronsUpDown,
-    LogOut,
-    Settings,
-    ShieldCheck,
-    Users,
-} from 'lucide-react';
+import { ChevronsUpDown, LogOut, Settings, ShieldCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { activeLink, menuFor, ROLE_LABELS } from '@/components/layout/menu';
 import type { MenuGroup } from '@/components/layout/menu';
@@ -44,7 +38,7 @@ function GroupIcon({ group }: { group: MenuGroup }) {
         return <img src={group.image} alt="" />;
     }
 
-    return group.icon === 'anggota' ? <Users /> : <ShieldCheck />;
+    return <ShieldCheck />;
 }
 
 /** Tooltip nama grup, hanya saat menu diciutkan jadi ikon. */

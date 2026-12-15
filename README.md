@@ -1,6 +1,6 @@
 # Kasir Koperasi
 
-Aplikasi web untuk toko koperasi kecil. Kasir, inventaris, dan simpanan anggota ada dalam satu tempat, dengan satu ciri khas: tampilan **HD-2D**, yaitu toko desa fantasi berisi sprite pixel di ruang 3D, dengan penjaga toko yang menyapa kasir di Beranda.
+Aplikasi web untuk toko koperasi kecil. Kasir dan inventaris ada dalam satu tempat, dengan satu ciri khas: tampilan **HD-2D**, yaitu toko desa fantasi berisi sprite pixel di ruang 3D, dengan penjaga toko yang menyapa kasir di Beranda.
 
 Proyek ini dibuat untuk tugas kuliah dengan Laravel. Ini bukan sistem produksi untuk koperasi sungguhan.
 
@@ -25,7 +25,7 @@ Dokumen lain:
 | --- | --- | --- |
 | **Admin** (pengelola koperasi) | Pengurus yang mengelola seluruh operasional | Semua fitur |
 | **Kasir** | Petugas yang melayani penjualan | Beranda dengan kotak kasir, riwayat penjualannya sendiri, daftar produk dan stok (hanya lihat) |
-| **Bendahara** | Pengurus keuangan | Beranda, anggota dan simpanan |
+| **Bendahara** | Pengurus keuangan | Beranda saja (halaman anggota dan simpanan dihapus 15 Des 2026) |
 
 Hak akses dijaga **di server**, lewat middleware peran di tiap rute dan Gate untuk pos di Beranda. Tombol yang tidak boleh dipakai juga disembunyikan atau diredupkan, tetapi membuka alamatnya langsung tetap ditolak (403). Daftar lengkapnya bisa dilihat admin di halaman **Hak akses**.
 
@@ -62,10 +62,6 @@ Hak akses dijaga **di server**, lewat middleware peran di tiap rute dan Gate unt
 - **Lab (khusus admin, tidak membaca atau menulis data):**
   - `/hd2d-lab`: pratinjau token warna dan komponen HD-2D;
   - `/hd2d-scene-lab`: adegan penuh dengan panel kendali. Pilihan alamat antara lain `?tingkat=0…4` (paksa tingkat mutu), `?mutu=tinggi|ringan|otomatis`, `?cadangan=1` (latar statis), dan `?bersih=1` (tanpa panel).
-
-**Bendahara (juga admin)**
-- **Anggota:** nomor anggota unik.
-- **Simpanan:** pokok, wajib, sukarela. Setoran, penarikan sukarela, koreksi lewat baris pembalik, dan anggota keluar.
 
 ---
 
@@ -113,7 +109,7 @@ npm -v
 
    **Wajib di setiap lingkungan (lokal, demo, server):** `.env` harus berisi `APP_LOCALE=id`. Tanpa baris ini pesan galat validasi tampil dalam bahasa Inggris, karena bawaan Laravel `en`. `.env.example` sudah berisi `APP_LOCALE=id`, tetapi `.env` lama yang disalin sebelum Tahap 11E perlu diubah sendiri. Tes tidak terpengaruh, karena `phpunit.xml` memaksakan `id`.
 
-   **Zona waktu:** timezone aplikasi untuk tanggal bisnis adalah **`Asia/Makassar` (WITA, UTC+8)**, lewat `APP_DISPLAY_TIMEZONE` (bawaannya sudah `Asia/Makassar`). Database tetap menyimpan UTC (`config/app.php` `timezone`), jadi itu jangan diubah. Tanggal di nomor nota dan simpanan, batas hari laporan, jam header, dan waktu di REST API (ISO 8601, `+08:00`) semuanya WITA. Rinciannya ada di [docs/api.md](docs/api.md#zona-waktu-tahap-z).
+   **Zona waktu:** timezone aplikasi untuk tanggal bisnis adalah **`Asia/Makassar` (WITA, UTC+8)**, lewat `APP_DISPLAY_TIMEZONE` (bawaannya sudah `Asia/Makassar`). Database tetap menyimpan UTC (`config/app.php` `timezone`), jadi itu jangan diubah. Tanggal di nomor nota, batas hari laporan, jam header, dan waktu di REST API (ISO 8601, `+08:00`) semuanya WITA. Rinciannya ada di [docs/api.md](docs/api.md#zona-waktu-tahap-z).
 
    ```dotenv
    APP_NAME="Kasir Koperasi"
@@ -139,7 +135,6 @@ npm -v
    Seeder membuat:
    - tiga akun demo;
    - kategori dan empat produk bergambar, dengan stok penuh, setengah, sedikit, dan kosong;
-   - beberapa anggota dengan simpanan;
    - satu shift kasir yang sudah terbuka.
 
    `storage:link` diperlukan agar gambar barang tampil.
@@ -208,7 +203,6 @@ Sejak Tahap 11 semua data aplikasi dibaca dan ditulis lewat API ini. Halaman Ine
 | `GET` | `/produk/{id}/mutasi` | Mutasi stok (kartu stok), khusus admin |
 | | `/inventaris/…`, `/kategori`, `/supplier`, `/penerimaan`, `/koreksi-stok` | Inventaris (admin; daftar barang juga kasir) |
 | | `/kasir/…`, `/penjualan`, `/beranda/…` | Shift, riwayat, pembatalan, dan data Beranda |
-| | `/anggota/…`, `/simpanan/…` | Anggota dan simpanan (admin, bendahara) |
 | | `/laporan/…` | Laporan penjualan dan inventaris, JSON atau CSV (admin) |
 | | `/pengguna/…`, `/hak-akses/…` | Kelola pengguna, peran, aktif/nonaktif (admin) |
 
@@ -240,8 +234,8 @@ npx vp lint
 ./vendor/bin/pint --test
 ```
 
-- Saat ini (8 Desember 2026) ada **632 tes Pest** dan **248 tes Vitest**, dan semuanya lulus.
-- Tes Pest mencakup aturan stok, kasir, pembatalan, simpanan, laporan, hak akses per peran (403), kecocokan angka Beranda dengan laporan, dan REST API. Untuk REST API, skenario soal "5 barang, barang ke-4 habis, semuanya di-rollback" dites persis di `tests/Feature/Api/ApiCheckoutTest.php`.
+- Saat ini (15 Desember 2026) ada **548 tes Pest** dan **482 tes Vitest**, dan semuanya lulus.
+- Tes Pest mencakup aturan stok, kasir, pembatalan, laporan, hak akses per peran (403), kecocokan angka Beranda dengan laporan, dan REST API. Untuk REST API, skenario soal "5 barang, barang ke-4 habis, semuanya di-rollback" dites persis di `tests/Feature/Api/ApiCheckoutTest.php`.
 - Catatan: menjalankan Vitest menghapus berkas huruf milik server Vite. Bila huruf judul hilang di browser, hentikan lalu jalankan ulang `npm run dev`.
 
 ## Struktur folder singkat
@@ -249,8 +243,8 @@ npx vp lint
 ```text
 app/
   Actions/        logika bisnis, satu kelas satu aksi
-                  (CompleteSale, PriceCart, VoidSale, AdjustStock, ReceiveStock, PostSaving, laporan)
-  Enums/          peran, jenis mutasi stok, jenis simpanan, pos di Beranda
+                  (CompleteSale, PriceCart, VoidSale, AdjustStock, ReceiveStock, laporan)
+  Enums/          peran, jenis mutasi stok, pos di Beranda
   Http/
     Controllers/  controller tipis yang memanggil Action (Api/ untuk REST API)
     Requests/     validasi isian
@@ -262,23 +256,24 @@ database/
 resources/
   css/hd2d*.css   tema HD-2D (token warna, panel, halaman, kasir, struk, login)
   js/
-    pages/        halaman Inertia (dashboard, kasir, inventaris, laporan, pengguna, anggota, galat, ...)
+    pages/        halaman Inertia (dashboard, kasir, inventaris, laporan, pengguna, galat, ...)
     components/   komponen bersama (hd2d/ untuk tema HD-2D, layout, ui)
     hd2d/scene/   adegan three.js: bangunan, sprite, cuaca, air, post-processing, penjaga mutu
     diorama/      sisa mesin lama yang masih dipakai: sprite pemilik (zombie dan lainnya), loop, pengukur beban
 public/assets/hd2d/  gambar HD-2D (latar, tekstur, properti, ikon, karakter)
-routes/           web.php, pos.php, inventory.php, members.php, admin.php, api.php (REST API)
+routes/           web.php, pos.php, inventory.php, admin.php, api.php (REST API)
 tests/Feature/    tes Pest (Api/ untuk REST API)
 docs/             skema, desain, dokumentasi API, ringkasan HD-2D, naskah demo, bahan presentasi
 ```
 
 ## Desain dan batasan (ringkas)
 
-- **Stok dan simpanan berbentuk ledger yang hanya bisa ditambah.** Angka stok dan saldo dihitung dari catatan mutasi, bukan dari satu kolom yang ditimpa. Koreksi dibuat sebagai baris baru (pembalik).
+- **Stok berbentuk ledger yang hanya bisa ditambah.** Angka stok dihitung dari catatan mutasi, bukan dari satu kolom yang ditimpa. Koreksi dibuat sebagai baris baru (pembalik).
 - **Penjualan tidak pernah diedit.** Pembatalan dicatat di tabel terpisah (`sale_voids`), dan stok dikembalikan lewat mutasi baru.
 - **Harga selalu dari server.** Browser hanya mengirim barang dan jumlah.
 - **Checkout all-or-nothing.** Semua langkah checkout ada dalam satu transaksi database; bila satu barang gagal, seluruh keranjang di-rollback. Produk dikunci berurutan supaya dua checkout bersamaan tidak saling mengunci (deadlock).
 - **Batasan:** perlindungan ini ada di tingkat aplikasi (model dan Action), **tanpa trigger database**. Mengubah tabel langsung lewat phpMyAdmin tetap bisa.
+- **Anggota dan simpanan dihapus (15 Des 2026, revisi akhir).** Halaman, REST API, dan kodenya sudah tidak ada, termasuk kolom anggota di kasir dan struk. Tabel `members` dan `savings_ledger` serta kolom `sales.member_id` **sengaja dibiarkan** di database beserta isinya; cara membersihkannya nanti ada di `PROGRESS.md`.
 - **Sengaja tidak dibuat untuk versi tugas:** QRIS, diskon, mode offline, SHU, pinjaman, Reverb, dan lainnya. Daftar lengkap beserta alasannya ada di [docs/desain.md](docs/desain.md).
 
 ## Tentang aset gambar

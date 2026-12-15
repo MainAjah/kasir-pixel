@@ -13,8 +13,6 @@ use App\Http\Controllers\Api\Inventory\StockAdjustmentController;
 use App\Http\Controllers\Api\Inventory\StockOutController;
 use App\Http\Controllers\Api\Inventory\StockReceiptController;
 use App\Http\Controllers\Api\Inventory\SupplierController;
-use App\Http\Controllers\Api\Members\MemberController;
-use App\Http\Controllers\Api\Members\SavingsController;
 use App\Http\Controllers\Api\Pos\LookupController;
 use App\Http\Controllers\Api\Pos\PosController;
 use App\Http\Controllers\Api\Pos\ShiftController;
@@ -75,7 +73,6 @@ Route::prefix('v1')->name('api.')->group(function () {
                 ->name('pos.shift.show');
             Route::get('kasir/barcode/{barcode}', [LookupController::class, 'barcode'])->name('pos.lookup.barcode');
             Route::get('kasir/cari', [LookupController::class, 'search'])->name('pos.lookup.search');
-            Route::get('kasir/anggota/cari', [LookupController::class, 'members'])->name('pos.lookup.members');
             Route::post('kasir/peristiwa', [StoreEventController::class, 'store'])
                 ->middleware('throttle:240,1')
                 ->name('pos.events.store');
@@ -85,24 +82,8 @@ Route::prefix('v1')->name('api.')->group(function () {
             Route::get('inventaris/produk', [InventoryProductController::class, 'index'])->name('inventory.products.index');
         });
 
-        // Tahap 11D: anggota dan simpanan, admin dan bendahara. Uang tetap lewat
-        // PostSaving dan ExitMember (ledger hanya-tambah, satu transaksi per aksi).
-        Route::middleware('role:admin|bendahara')->group(function () {
-            Route::get('anggota', [MemberController::class, 'index'])->name('members.index');
-            Route::post('anggota', [MemberController::class, 'store'])->name('members.store');
-            Route::get('anggota/{member}', [MemberController::class, 'show'])
-                ->whereNumber('member')->name('members.show');
-            Route::put('anggota/{member}', [MemberController::class, 'update'])
-                ->whereNumber('member')->name('members.update');
-            Route::post('anggota/{member}/keluar', [MemberController::class, 'exit'])
-                ->whereNumber('member')->name('members.exit');
-            Route::get('anggota/{member}/simpanan', [SavingsController::class, 'index'])
-                ->whereNumber('member')->name('members.savings.index');
-            Route::post('anggota/{member}/simpanan', [SavingsController::class, 'store'])
-                ->whereNumber('member')->name('members.savings.store');
-            Route::post('simpanan/{entry}/balik', [SavingsController::class, 'reverse'])
-                ->whereNumber('entry')->name('savings.reverse');
-        });
+        // Anggota dan simpanan (Tahap 11D) dihapus 15 Des 2026. Tabel `members` dan
+        // `savings_ledger` sengaja dibiarkan di database (lihat PROGRESS.md).
 
         Route::middleware('role:admin')->group(function () {
             // Tahap 11E: kelola pengguna dan hak akses (SaveUser, ChangeUserRole, SetUserActive).

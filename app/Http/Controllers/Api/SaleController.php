@@ -78,7 +78,7 @@ class SaleController extends Controller
         $data = $request->validated();
 
         try {
-            $sale = $action->handle($request->user(), $data['items'], $data['tendered'], $data['member_id'] ?? null);
+            $sale = $action->handle($request->user(), $data['items'], $data['tendered']);
         } catch (StockException $e) {
             if (! $e->isInsufficient()) {
                 return response()->json(['message' => $e->getMessage(), 'rolled_back' => true], 422);
@@ -144,7 +144,7 @@ class SaleController extends Controller
     /** @return array<string, mixed> */
     private function present(Sale $sale): array
     {
-        $sale->loadMissing(['items', 'payments', 'cashier:id,name', 'void', 'member:id,member_number,name']);
+        $sale->loadMissing(['items', 'payments', 'cashier:id,name', 'void']);
         $payment = $sale->payments->first();
 
         return [
@@ -158,7 +158,6 @@ class SaleController extends Controller
             'method' => $payment?->method->value,
             // Tahap 11C: dipakai halaman struk (tambahan, kunci lama tetap).
             'method_label' => $payment?->method->label(),
-            'member' => $sale->member ? ['number' => $sale->member->member_number, 'name' => $sale->member->name] : null,
             'is_voided' => $sale->void !== null,
             'void_reason' => $sale->void?->reason,
             'items' => $sale->items->map(fn ($i) => [

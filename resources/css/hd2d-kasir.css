@@ -334,7 +334,7 @@
 }
 
 /*
- * Isi keranjang (baris, anggota, total, bayar). Mulai 768 px pembungkusnya
+ * Isi keranjang (baris, cara bayar, total, bayar). Mulai 768 px pembungkusnya
  * "hilang" (display: contents) sehingga anak-anaknya tetap ikut kolom flex
  * keranjang: keranjang dan pembayaran selalu terlihat di kotak kanan. Tombol
  * buka, total ringkas, dan struk ringkas khusus layar kecil.
@@ -606,68 +606,12 @@
     text-transform: uppercase;
 }
 
-/* Anggota dan cara bayar satu baris; turun ke dua baris bila panel sempit. */
-.hd-kasir__baris-anggota {
+/* Cara bayar satu baris: label di kiri, pilihan (Tunai) di kanan. */
+.hd-kasir__baris-cara {
     display: flex;
     flex: none;
-    flex-wrap: wrap;
     align-items: center;
     gap: 6px;
-}
-
-/* Anggota opsional: satu baris, hasil cari muncul ke atas. */
-.hd-kasir__anggota {
-    position: relative;
-    display: flex;
-    flex: 1 1 210px;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-}
-
-.hd-kasir__anggota .hd-kolom {
-    height: 36px;
-}
-
-/* Isian boleh menyempit di bawah lebar bawaan input: tidak menimpa Tunai. */
-.hd-kasir__anggota .hd-isian {
-    grid-template-columns: minmax(0, 1fr);
-    min-width: 0;
-}
-
-.hd-kasir__anggota .hd-kolom__awalan {
-    font-size: 0.8125rem;
-}
-
-.hd-kasir__anggota--terpilih {
-    min-height: 36px;
-    padding: 0 0 0 10px;
-    font-size: 0.9375rem;
-    border-left: 2px solid var(--hd-emas);
-}
-
-.hd-kasir__hasil.hd-panel {
-    position: absolute;
-    right: 0;
-    bottom: calc(100% + 4px);
-    left: 0;
-    z-index: 5;
-    padding: 6px;
-}
-
-.hd-kasir__hasil-pilih {
-    display: block;
-    width: 100%;
-    padding: 8px 10px;
-    color: var(--hd-krem);
-    text-align: left;
-    cursor: pointer;
-}
-
-.hd-kasir__hasil-pilih:hover,
-.hd-kasir__hasil-pilih:focus-visible {
-    background: rgb(227 194 122 / 0.16);
-    outline: 1px solid var(--hd-emas);
 }
 
 .hd-kasir__total {
@@ -719,13 +663,6 @@
     height: 6px;
     background: var(--hd-emas);
     transform: rotate(45deg);
-}
-
-.hd-kasir__segera {
-    font-family: var(--hd-font-isi);
-    font-size: 0.6875rem;
-    font-weight: 400;
-    letter-spacing: 0;
 }
 
 .hd-kasir__uang {
@@ -1224,9 +1161,9 @@
 }
 
 /*
- * Kotak sempit (768–1099 px, mis. 900 × 700; Tahap B6): tab kategori, baris
- * anggota dan cara bayar, serta baris uang diterima dan nominal cepat masing-
- * masing muat satu baris, supaya daftar barang mendapat lebih banyak baris.
+ * Kotak sempit (768–1099 px, mis. 900 × 700; Tahap B6): tab kategori serta
+ * baris uang diterima dan nominal cepat masing-masing muat satu baris, supaya
+ * daftar barang mendapat lebih banyak baris.
  * Lebar kotak, keranjang, total, dan tombol bayar tidak berubah.
  */
 @media (min-width: 768px) and (max-width: 1099.98px) {
@@ -1239,28 +1176,8 @@
         left: 7px;
     }
 
-    .hd-kasir__anggota {
-        flex-basis: 200px;
-    }
-
-    .hd-kasir__anggota input {
-        text-overflow: ellipsis;
-    }
-
-    .hd-kasir__anggota input::placeholder {
-        font-size: 0.8125rem;
-    }
-
     .hd-kasir__pilihan.hd-tombol {
         padding: 0 6px;
-    }
-
-    /* "segera hadir" di bawah "Simpanan"; setinggi isian anggota (36 px). */
-    .hd-kasir__pilihan:has(.hd-kasir__segera) {
-        flex-direction: column;
-        gap: 2px;
-        height: 36px;
-        line-height: 1.1;
     }
 
     .hd-kasir__uang-isian {

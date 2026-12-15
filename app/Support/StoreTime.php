@@ -10,8 +10,8 @@ use DateTimeInterface;
  * Satu sumber waktu toko (Tahap Z): zona waktu bisnis WITA (Asia/Makassar, UTC+8).
  *
  * - Penyimpanan tetap UTC (config app.timezone). Zona toko hanya dipakai untuk
- *   tanggal bisnis: tanggal di nomor nota/SP/BM, batas hari laporan dan riwayat,
- *   tanggal bergabung/keluar anggota, bulan simpanan wajib, dan tampilan.
+ *   tanggal bisnis: tanggal di nomor nota/BM, batas hari laporan dan riwayat,
+ *   dan tampilan.
  * - Batas hari dihitung di zona toko, lalu dikonversi ke UTC untuk kueri.
  * - Waktu di REST API selalu ISO 8601 dengan offset zona toko, misalnya
  *   "2026-12-02T00:30:00+08:00".

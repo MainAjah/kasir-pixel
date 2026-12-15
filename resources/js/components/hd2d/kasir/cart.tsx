@@ -1,11 +1,9 @@
 import type { ReactNode, Ref } from 'react';
 import type { CartLine } from '@/components/pos/catalog';
 import { formatNumber, formatRupiah } from '@/lib/format';
-import type { MemberHit } from '@/types';
 import HdButton from '../button';
 import HdInput from '../input';
 import { productIcon } from '../product-icon';
-import KasirMemberField from './member-field';
 
 const QUICK_AMOUNTS = [20000, 50000, 100000];
 
@@ -160,8 +158,6 @@ type Props = {
     onRemove: (unitId: number) => void;
     /** Batalkan transaksi yang sedang dibuat (keranjang dikosongkan). */
     onCancel: () => void;
-    member: MemberHit | null;
-    onMemberChange: (member: MemberHit | null) => void;
     tendered: string;
     onTenderedChange: (value: string) => void;
     tenderedRef?: Ref<HTMLInputElement>;
@@ -186,7 +182,7 @@ type Props = {
 
 /**
  * Keranjang dan pembayaran kasir HD-2D (Tahap B4): baris barang dengan plus
- * dan minus, anggota opsional, total besar, cara bayar, uang diterima dengan
+ * dan minus, cara bayar (tunai), total besar, uang diterima dengan
  * nominal cepat, kembalian, lalu Proses Pembayaran. Hanya tampilan; semua
  * aksi dari layar kasir (PosScreen), harga dihitung ulang server.
  */
@@ -198,8 +194,6 @@ export default function KasirCart({
     onQty,
     onRemove,
     onCancel,
-    member,
-    onMemberChange,
     tendered,
     onTenderedChange,
     tenderedRef,
@@ -305,11 +299,13 @@ export default function KasirCart({
 
                 {!resting && (
                     <>
-                        <div className="hd-kasir__baris-anggota">
-                            <KasirMemberField
-                                member={member}
-                                onChange={onMemberChange}
-                            />
+                        <div className="hd-kasir__baris-cara">
+                            <span
+                                className="hd-kasir__label-kecil"
+                                aria-hidden="true"
+                            >
+                                Cara bayar
+                            </span>
                             <fieldset className="hd-kasir__cara">
                                 <legend className="sr-only">Cara bayar</legend>
                                 <button
@@ -318,17 +314,6 @@ export default function KasirCart({
                                     className="hd-tombol hd-tombol--sekunder hd-tombol--kecil hd-kasir__pilihan"
                                 >
                                     Tunai
-                                </button>
-                                <button
-                                    type="button"
-                                    disabled
-                                    title="Bayar dengan simpanan anggota segera hadir"
-                                    className="hd-tombol hd-tombol--sekunder hd-tombol--kecil hd-kasir__pilihan"
-                                >
-                                    Simpanan
-                                    <span className="hd-kasir__segera">
-                                        segera hadir
-                                    </span>
                                 </button>
                             </fieldset>
                         </div>

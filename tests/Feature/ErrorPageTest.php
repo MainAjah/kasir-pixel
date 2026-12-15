@@ -49,7 +49,7 @@ test('alamat tanpa rute: 404 dengan halaman galat, status masuk tidak diketahui'
 test('data yang tidak ada di rute yang dikenal: 404, tombol sesuai status masuk', function () {
     $admin = User::factory()->create()->assignRole(Role::Admin->value);
 
-    $this->actingAs($admin)->get(route('members.show', 999999))
+    $this->actingAs($admin)->get(route('products.edit', 999999))
         ->assertNotFound()
         ->assertInertia(fn (Assert $page) => $page->component('galat')->where('masuk', true));
 });
@@ -57,7 +57,7 @@ test('data yang tidak ada di rute yang dikenal: 404, tombol sesuai status masuk'
 test('halaman di luar hak peran: 403 dengan halaman galat', function () {
     $kasir = User::factory()->create()->assignRole(Role::Kasir->value);
 
-    $this->actingAs($kasir)->get(route('members.index'))
+    $this->actingAs($kasir)->get(route('users.index'))
         ->assertForbidden()
         ->assertInertia(fn (Assert $page) => $page
             ->component('galat')
@@ -72,7 +72,7 @@ test('kunjungan Inertia (XHR) ke halaman terlarang tetap 403 dan memuat komponen
 
     $this->actingAs($kasir)
         ->withHeaders(['X-Inertia' => 'true', 'X-Inertia-Version' => (string) $version, 'X-Requested-With' => 'XMLHttpRequest'])
-        ->get(route('members.index'))
+        ->get(route('users.index'))
         ->assertForbidden()
         ->assertJsonPath('component', 'galat')
         ->assertJsonPath('props.status', 403);
@@ -142,7 +142,7 @@ test('API tetap JSON untuk alamat tidak dikenal dan peran yang ditolak', functio
 
     $kasir = User::factory()->create()->assignRole(Role::Kasir->value);
 
-    $this->actingAs($kasir)->getJson('/api/v1/anggota')
+    $this->actingAs($kasir)->getJson('/api/v1/pengguna')
         ->assertForbidden()
         ->assertJsonMissingPath('component');
 });
