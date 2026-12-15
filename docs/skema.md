@@ -6,6 +6,8 @@ Revisi: 21 Nov 2026 (Tahap 2: keputusan Q1-Q5). Acuan: `CLAUDE.md`, bagian "Vers
 Ini proyek tugas kuliah, bukan produksi. Skema dibuat sesederhana mungkin, tetapi aturan ledger tetap dijaga.
 
 > **Revisi akhir (15 Des 2026): anggota dan simpanan dihapus dari aplikasi.** Bagian dokumen ini tentang anggota, simpanan, `savings_ledger`, dan `sales.member_id` tidak berlaku lagi untuk kode. Tabel `members` dan `savings_ledger` serta kolom `sales.member_id` **sengaja dibiarkan** di database beserta isinya (migration lama tidak diubah). Cara membersihkannya nanti ada di `PROGRESS.md`.
+>
+> **Peran bendahara juga dihapus (15 Des 2026).** Peran tinggal `admin` dan `kasir` (D3). Migration data `2026_12_15_000000_remove_bendahara_role` menghapus peran itu dan meng-soft-delete dua akun bendahara lama; `down()` memulihkannya. Sebutan bendahara di bagian lain dokumen ini adalah sejarah.
 
 Tanda:
 
@@ -20,7 +22,7 @@ Tanda:
 | --- | --- |
 | D1 | Satu koperasi, satu toko. Tidak ada multi tenant dan tidak ada kolom gudang. |
 | D2 | Database **MySQL 8** (`CHECK` constraint berlaku sejak 8.0.16). |
-| D3 | Tiga peran: `admin`, `kasir`, `bendahara`. |
+| D3 | Tiga peran: `admin`, `kasir`, `bendahara`. **Revisi akhir (15 Des 2026): tinggal `admin` dan `kasir`.** |
 | D4 | Stok disimpan sebagai bilangan bulat dalam satuan dasar (pcs, gram, ml). |
 | D5 | Keranjang ada di browser. Baris `sales` baru dibuat saat pembayaran selesai. |
 | D6 | Simpanan dicatat bendahara, terpisah dari laci kasir. |

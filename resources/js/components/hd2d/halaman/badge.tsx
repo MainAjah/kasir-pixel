@@ -30,7 +30,7 @@ export const STOCK_BADGE = {
     habis: { tone: 'merah', label: 'Habis' },
 } as const satisfies Record<string, { tone: HdBadgeTone; label: string }>;
 
-/** Peran pengguna: Admin emas, Kasir biru, Bendahara ungu. */
+/** Peran pengguna: Admin emas, Kasir biru, lainnya (tanpa peran) ungu. */
 export function roleTone(role: string | null): HdBadgeTone {
     return role === 'admin' ? 'emas' : role === 'kasir' ? 'biru' : 'ungu';
 }

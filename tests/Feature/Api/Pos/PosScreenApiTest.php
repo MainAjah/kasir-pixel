@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Event;
 
 beforeEach(function () {
     $this->seed(RoleSeeder::class);
-    $this->bendahara = User::factory()->create()->assignRole('bendahara');
+    $this->tanpaPeran = User::factory()->create();
 });
 
 dataset('endpoint layar kasir', [
@@ -32,12 +32,12 @@ dataset('endpoint layar kasir', [
     'riwayat' => ['GET', '/api/v1/penjualan'],
 ]);
 
-test('tamu 401 dan bendahara 403 di semua endpoint layar kasir', function (string $method, string $uri) {
+test('tamu 401 dan pengguna tanpa peran 403 di semua endpoint layar kasir', function (string $method, string $uri) {
     [, $shift] = kasirDenganShift();
     $uri = str_replace('{shift}', (string) $shift->id, $uri);
 
     $this->json($method, $uri)->assertUnauthorized();
-    $this->actingAs($this->bendahara)->json($method, $uri)->assertForbidden();
+    $this->actingAs($this->tanpaPeran)->json($method, $uri)->assertForbidden();
 })->with('endpoint layar kasir');
 
 // --- Layar kasir -------------------------------------------------------------------

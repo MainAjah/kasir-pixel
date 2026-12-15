@@ -27,8 +27,9 @@ describe('menu samping (5E-1)', () => {
         ]);
     });
 
-    it('bendahara hanya Beranda (grup Anggota dihapus)', () => {
-        expect(titles(['bendahara'])).toEqual([['Beranda', []]]);
+    it('peran bendahara lama (dihapus 15 Des 2026) tidak mendapat menu apa pun', () => {
+        expect(titles(['bendahara'])).toEqual([]);
+        expect(titles([])).toEqual([]);
     });
 
     it('Beranda, Inventaris, dan Laporan memakai ikon gambar pemilik', () => {

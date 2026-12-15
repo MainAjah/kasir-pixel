@@ -15,8 +15,8 @@ Naskah singkat untuk memperlihatkan aplikasi di kelas. Naskah lama yang lebih pa
 
    `migrate:fresh` **menghapus semua data** di database yang tertulis di `.env`. Jangan jalankan di database yang datanya mau disimpan.
 
-2. Akun demo (admin, kasir, bendahara) dan kata sandinya: **lihat seeder** (`database/seeders/DatabaseSeeder.php`).
-3. Buka Chrome dengan tiga profil atau jendela penyamaran: admin, kasir, dan bendahara, semuanya sudah di halaman login.
+2. Akun demo (admin dan kasir) dan kata sandinya: **lihat seeder** (`database/seeders/DatabaseSeeder.php`).
+3. Buka Chrome dengan dua profil atau jendela penyamaran: admin dan kasir, keduanya sudah di halaman login.
 4. Seeder sudah membuka satu shift untuk kasir dengan kas awal Rp 200.000 dan mengisi produk contoh (satu sengaja habis: Cokelat batang).
 5. Belum ada printer: saat dialog cetak muncul, pilih "Simpan sebagai PDF" atau batalkan.
 
@@ -33,7 +33,7 @@ Naskah singkat untuk memperlihatkan aplikasi di kelas. Naskah lama yang lebih pa
 | 4:20 | Laporan (admin) | **Laporan → Penjualan**, pilih periode hari ini, tekan ekspor CSV. | Laporan dihitung per hari WITA; waktu disimpan UTC. |
 | 4:50 | Hak akses | Di jendela kasir, buka alamat `/produk/baru`. Muncul halaman galat **403** dengan penjaga toko dan tombol kembali ke Beranda. | Hak akses dijaga di server, bukan hanya menu yang disembunyikan. |
 | 5:20 | Tutup shift (kasir) | Kembali ke kasir, **Tutup shift**, isi uang di laci sesuai jumlah "seharusnya". | Penjualan yang di-void tidak dihitung ke kas. |
-| 5:50 | Penutup | (Opsional) Admin membuka `/hd2d-scene-lab?tingkat=4` untuk memperlihatkan mutu terendah. | Mutu adegan turun otomatis di perangkat lemah, dan adegan diganti gambar statis bila WebGL tidak ada. 548 tes Pest dan 482 tes Vitest lulus. |
+| 5:50 | Penutup | (Opsional) Admin membuka `/hd2d-scene-lab?tingkat=4` untuk memperlihatkan mutu terendah. | Mutu adegan turun otomatis di perangkat lemah, dan adegan diganti gambar statis bila WebGL tidak ada. 518 tes Pest dan 482 tes Vitest lulus. |
 
 ## Cadangan bila ada masalah
 

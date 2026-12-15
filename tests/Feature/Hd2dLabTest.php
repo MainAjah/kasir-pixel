@@ -23,11 +23,11 @@ test('admin membuka lab komponen HD-2D', function () {
         ->assertInertia(fn (Assert $page) => $page->component('hd2d-lab'));
 });
 
-test('kasir dan bendahara ditolak di lab komponen HD-2D', function (Role $role) {
+test('kasir ditolak di lab komponen HD-2D', function (Role $role) {
     $user = User::factory()->create()->assignRole($role->value);
 
     $this->actingAs($user)->get(route('hd2d.lab'))->assertForbidden();
-})->with([Role::Kasir, Role::Bendahara]);
+})->with([Role::Kasir]);
 
 test('tamu diarahkan ke halaman login dari lab komponen HD-2D', function () {
     $this->get(route('hd2d.lab'))->assertRedirect(route('login'));

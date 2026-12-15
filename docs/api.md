@@ -90,7 +90,7 @@ Jawaban `200` `{"message": "Token dicabut."}`. Setelah itu token tidak berlaku l
 | `GET` | `/hak-akses` | admin | Kartu peran, peta akses, daftar pengguna |
 | `PUT` | `/hak-akses/pengguna/{id}` | admin | Ganti peran satu pengguna |
 
-Bendahara tidak punya akses ke endpoint kasir dan stok (`403`), sama seperti di aplikasi. Bendahara hanya bisa membaca Beranda. Endpoint anggota dan simpanan sudah dihapus (lihat bagian "Anggota dan simpanan").
+Peran tinggal admin dan kasir; peran bendahara dihapus pada 15 Des 2026. Pengguna tanpa peran mendapat `403` di endpoint kasir dan stok, sama seperti di aplikasi. Endpoint anggota dan simpanan sudah dihapus (lihat bagian "Anggota dan simpanan").
 
 ## Produk
 
@@ -461,13 +461,13 @@ Hanya membaca, khusus admin. Filter sama untuk JSON dan CSV, divalidasi `ReportR
 
 ## Pengguna dan hak akses (Tahap 11E)
 
-Sejak Tahap 11E halaman Pengguna dan Hak akses hanya kerangka; datanya lewat endpoint di bawah ini, khusus admin (kasir dan bendahara `403`, tamu `401`). Aturan tetap di `SaveUser`, `ChangeUserRole`, dan `SetUserActive`, dan tiap perubahan dicatat di log aktivitas (`user.created`, `user.updated`, `user.role_changed`, `user.deactivated`, `user.activated`). Pengguna tidak pernah dihapus, hanya dinonaktifkan.
+Sejak Tahap 11E halaman Pengguna dan Hak akses hanya kerangka; datanya lewat endpoint di bawah ini, khusus admin (kasir `403`, tamu `401`). Aturan tetap di `SaveUser`, `ChangeUserRole`, dan `SetUserActive`, dan tiap perubahan dicatat di log aktivitas (`user.created`, `user.updated`, `user.role_changed`, `user.deactivated`, `user.activated`). Pengguna tidak pernah dihapus, hanya dinonaktifkan.
 
 | Endpoint | Aturan | Galat |
 | --- | --- | --- |
 | `GET /pengguna?page=` | Paginator berisi `id, name, email, role, role_label, is_active, is_self`, ditambah `roles` (pilihan peran) | – |
 | `GET /pengguna/{id}` | `{data, roles}` untuk formulir ubah | `404` |
-| `POST /pengguna` `{name, email, role, password, password_confirmation}` | Email unik, kata sandi minimal 8 karakter, peran harus salah satu dari tiga peran yang ada (peran baru tidak pernah dibuat). Kata sandi tidak pernah ikut di jawaban | `422` per isian |
+| `POST /pengguna` `{name, email, role, password, password_confirmation}` | Email unik, kata sandi minimal 8 karakter, peran harus salah satu dari dua peran yang ada, `admin` atau `kasir` (peran baru tidak pernah dibuat; `bendahara` ditolak sejak 15 Des 2026). Kata sandi tidak pernah ikut di jawaban | `422` per isian |
 | `PUT /pengguna/{id}` `{name, email, role, password?}` | Kata sandi kosong berarti tidak diganti. Peran sendiri tidak bisa diubah; admin aktif terakhir tidak bisa diturunkan | `422` di isian atau `role` |
 | `POST /pengguna/{id}/nonaktifkan`, `/aktifkan` | Akun sendiri tidak bisa dinonaktifkan; harus tetap ada minimal satu admin aktif. Kasir dengan shift terbuka boleh dinonaktifkan dan shift-nya tetap terbuka | `422` di `is_active` |
 | `GET /hak-akses` | `{data: {roles, rows, users}}`: kartu peran dengan jumlah pengguna aktif, peta akses dari kode (hanya baca), dan daftar pengguna | – |

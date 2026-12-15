@@ -5,7 +5,7 @@
 export const HD_HALAMAN_COLORS = {
     /** Lencana peran Kasir. */
     biru: '#9cc6e6',
-    /** Lencana peran Bendahara. */
+    /** Lencana ungu: baris pembalik di kartu stok dan pengguna tanpa peran. */
     ungu: '#c9b4ea',
     /** Dasar halaman di bawah latar buram. */
     latarHalaman: '#0b0c19',

@@ -19,15 +19,14 @@ Dokumen lain:
 
 ---
 
-## Tiga peran
+## Dua peran
 
 | Peran | Untuk siapa | Yang bisa dibuka |
 | --- | --- | --- |
 | **Admin** (pengelola koperasi) | Pengurus yang mengelola seluruh operasional | Semua fitur |
 | **Kasir** | Petugas yang melayani penjualan | Beranda dengan kotak kasir, riwayat penjualannya sendiri, daftar produk dan stok (hanya lihat) |
-| **Bendahara** | Pengurus keuangan | Beranda saja (halaman anggota dan simpanan dihapus 15 Des 2026) |
 
-Hak akses dijaga **di server**, lewat middleware peran di tiap rute dan Gate untuk pos di Beranda. Tombol yang tidak boleh dipakai juga disembunyikan atau diredupkan, tetapi membuka alamatnya langsung tetap ditolak (403). Daftar lengkapnya bisa dilihat admin di halaman **Hak akses**.
+Peran bendahara dihapus pada 15 Des 2026 (revisi akhir), setelah halaman anggota dan simpanan dihapus. Hak akses dijaga **di server**, lewat middleware peran di tiap rute dan Gate untuk pos di Beranda. Tombol yang tidak boleh dipakai juga disembunyikan atau diredupkan, tetapi membuka alamatnya langsung tetap ditolak (403). Daftar lengkapnya bisa dilihat admin di halaman **Hak akses**.
 
 ## Fitur per peran
 
@@ -153,7 +152,6 @@ Kata sandi akun demo: **lihat seeder** (`database/seeders/DatabaseSeeder.php`).
 | --- | --- |
 | Admin | `admin@kasir.test` |
 | Kasir | `kasir@kasir.test` |
-| Bendahara | `bendahara@kasir.test` |
 
 > Akun ini hanya untuk demo. Kata sandinya sengaja lemah dan dibuat oleh `DatabaseSeeder`. Jangan memakai seeder ini di server yang bisa diakses orang lain.
 
@@ -234,7 +232,7 @@ npx vp lint
 ./vendor/bin/pint --test
 ```
 
-- Saat ini (15 Desember 2026) ada **548 tes Pest** dan **482 tes Vitest**, dan semuanya lulus.
+- Saat ini (15 Desember 2026) ada **518 tes Pest** dan **482 tes Vitest**, dan semuanya lulus.
 - Tes Pest mencakup aturan stok, kasir, pembatalan, laporan, hak akses per peran (403), kecocokan angka Beranda dengan laporan, dan REST API. Untuk REST API, skenario soal "5 barang, barang ke-4 habis, semuanya di-rollback" dites persis di `tests/Feature/Api/ApiCheckoutTest.php`.
 - Catatan: menjalankan Vitest menghapus berkas huruf milik server Vite. Bila huruf judul hilang di browser, hentikan lalu jalankan ulang `npm run dev`.
 
@@ -274,6 +272,7 @@ docs/             skema, desain, dokumentasi API, ringkasan HD-2D, naskah demo, 
 - **Checkout all-or-nothing.** Semua langkah checkout ada dalam satu transaksi database; bila satu barang gagal, seluruh keranjang di-rollback. Produk dikunci berurutan supaya dua checkout bersamaan tidak saling mengunci (deadlock).
 - **Batasan:** perlindungan ini ada di tingkat aplikasi (model dan Action), **tanpa trigger database**. Mengubah tabel langsung lewat phpMyAdmin tetap bisa.
 - **Anggota dan simpanan dihapus (15 Des 2026, revisi akhir).** Halaman, REST API, dan kodenya sudah tidak ada, termasuk kolom anggota di kasir dan struk. Tabel `members` dan `savings_ledger` serta kolom `sales.member_id` **sengaja dibiarkan** di database beserta isinya; cara membersihkannya nanti ada di `PROGRESS.md`.
+- **Peran bendahara dihapus (15 Des 2026, revisi akhir).** Peran tinggal admin dan kasir. Migration data `2026_12_15_000000_remove_bendahara_role` menghapus peran itu dan meng-soft-delete dua akun bendahara lama; `down()` memulihkannya.
 - **Sengaja tidak dibuat untuk versi tugas:** QRIS, diskon, mode offline, SHU, pinjaman, Reverb, dan lainnya. Daftar lengkap beserta alasannya ada di [docs/desain.md](docs/desain.md).
 
 ## Tentang aset gambar

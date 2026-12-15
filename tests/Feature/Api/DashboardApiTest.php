@@ -55,7 +55,7 @@ test('data awal Beranda untuk semua peran: Hari Ini, isi rak, dan kursor terakhi
         ->assertJsonPath('data.today.low_stock', 0)
         ->assertJsonPath('data.shelves.rak', ['penuh'])
         ->assertJsonPath('data.cursor', ['sale' => $sale->id, 'void' => 0]);
-})->with(['admin', 'kasir', 'bendahara']);
+})->with(['admin', 'kasir']);
 
 test('data awal Beranda hanya membaca, tamu ditolak', function () {
     $this->getJson('/api/v1/beranda')->assertUnauthorized();
@@ -145,7 +145,7 @@ test('semua peran boleh membaca polling, tamu tidak, kursor wajib angka', functi
         ->assertOk();
 
     $this->getJson(route('api.dashboard.feed', ['sale' => 'x']))->assertUnprocessable();
-})->with(['admin', 'kasir', 'bendahara']);
+})->with(['admin', 'kasir']);
 
 test('polling hanya membaca: tidak menulis apa pun', function () {
     jualMie($this->kasir, $this->mie);
@@ -159,7 +159,7 @@ test('polling hanya membaca: tidak menulis apa pun', function () {
 
 // --- Pos di Beranda ----------------------------------------------------------------
 
-test('aturan pos: admin semua, kasir hanya Kasir, bendahara belum punya pos', function (string $role, array $boleh) {
+test('aturan pos: admin semua, kasir hanya Kasir', function (string $role, array $boleh) {
     $user = penggunaPeran($role);
 
     foreach (Post::cases() as $post) {
@@ -169,7 +169,6 @@ test('aturan pos: admin semua, kasir hanya Kasir, bendahara belum punya pos', fu
 })->with([
     'admin' => ['admin', ['kasir', 'inventaris']],
     'kasir' => ['kasir', ['kasir']],
-    'bendahara' => ['bendahara', []],
 ]);
 
 test('admin membuka kedua pos dan menerima pilihan fiturnya', function () {
@@ -220,10 +219,10 @@ test('kasir membuka pos Kasir, pos Inventaris ditolak di server dengan pesan sin
         ->assertJsonMissingPath('options');
 });
 
-test('bendahara ditolak di kedua pos, tamu 401, pos tak dikenal 404', function () {
+test('pengguna tanpa peran ditolak di kedua pos, tamu 401, pos tak dikenal 404', function () {
     $this->getJson('/api/v1/beranda/pos/kasir')->assertUnauthorized();
 
-    $this->actingAs(penggunaPeran('bendahara'))
+    $this->actingAs(User::factory()->create())
         ->getJson('/api/v1/beranda/pos/kasir')
         ->assertForbidden()
         ->assertJsonPath('message', 'Pos Kasir hanya untuk Admin dan Kasir.');

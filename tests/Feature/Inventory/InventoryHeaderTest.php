@@ -26,4 +26,4 @@ test('Stok Masuk dan Stok Keluar khusus admin', function (string $role) {
 
     $this->actingAs($user)->get('/stok-keluar')->assertForbidden();
     $this->actingAs($user)->get('/penerimaan-barang')->assertForbidden();
-})->with(['kasir', 'bendahara']);
+})->with(['kasir']);

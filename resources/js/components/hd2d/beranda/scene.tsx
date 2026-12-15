@@ -19,7 +19,7 @@ const LATAR_CADANGAN = '/assets/hd2d/latar/konsep-senja.png';
  * memperlihatkan lapak dan zombie (`berandaFrames`). Layar kecil: seluruh toko
  * di pita atas dialog penjaga. Kotak bertumpuk di layar lebar (isi halaman
  * terlalu sempit, mis. menu samping terbuka di 900 px) dan tanpa kotak kasir
- * (bendahara): null, layar penuh.
+ * (pengguna tanpa peran kasir atau admin): null, layar penuh.
  */
 function measureFrames(): (ViewFrame | null)[] {
     const content = document.querySelector('.hd-halaman__konten');

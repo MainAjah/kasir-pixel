@@ -41,4 +41,4 @@ test('detail penerimaan khusus admin', function (string $role) {
     $this->actingAs(User::factory()->create()->assignRole($role))
         ->get(route('stock-receipts.show', $entry))
         ->assertForbidden();
-})->with(['kasir', 'bendahara']);
+})->with(['kasir']);

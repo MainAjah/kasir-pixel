@@ -15,11 +15,11 @@ Aplikasi tugas kuliah Laravel untuk toko koperasi: kasir, inventaris berbasis le
 | Tambahan | G: animasi gerak greepy (diam, lari, loncat, menggelinding, berputar); G2: jalur greepy di Beranda; G3: hitung ulang ditunda, gerak dikurangi di jalur lantai | Selesai di `feature/greepy-anim`, belum di-merge |
 | Tambahan | H: greepy tidak menembus properti; ikon barang HD-2D dipakai di semua tampilan produk dan adegan | Selesai di `feature/greepy-anim`, belum di-merge |
 | Revisi akhir | Butir 1: anggota dan simpanan dihapus (kode saja; tabel dan data dibiarkan) | Selesai dan di-commit di `feature/hapus-anggota-bendahara` |
-| Revisi akhir | Butir 2: peran bendahara dihapus | Belum dimulai |
+| Revisi akhir | Butir 2: peran bendahara dihapus (kode, tes, dan migration data) | Selesai, migration sudah dijalankan di `kasir`, di-commit di `feature/hapus-anggota-bendahara` |
 | 3, bonus | 7: SHU dan pinjaman sederhana | Tidak dikerjakan |
 | 3, bonus | 8: Reverb dan layar diorama terpisah | Tidak dikerjakan |
 
-- **Tes (15 Des 2026, revisi akhir butir 1):** Pest 548 (3.389 assertion), Vitest 482, ditambah Pint, tsc, lint, `vp check`, dan build, semuanya lulus. Sebelumnya (14 Des, Tahap H): Pest 638, Vitest 484; selisihnya tes anggota dan simpanan yang dihapus (rincian di arsip "Revisi akhir").
+- **Tes (15 Des 2026, revisi akhir butir 2):** Pest 518 (3.299 assertion), Vitest 482, ditambah Pint, tsc, lint, `vp check`, dan build, semuanya lulus. Butir 1: Pest 548 (3.389 assertion), Vitest 482, ditambah Pint, tsc, lint, `vp check`, dan build, semuanya lulus. Sebelumnya (14 Des, Tahap H): Pest 638, Vitest 484; selisihnya tes anggota dan simpanan yang dihapus (rincian di arsip "Revisi akhir").
 - **Dokumentasi:**
   - `README.md`: cara menjalankan, `APP_LOCALE=id`, WITA, lab, dan port;
   - `docs/hd2d-ringkasan.md`: konsep, teknologi, keputusan, hasil ukur, dan batasan;
@@ -56,12 +56,16 @@ Tidak ada yang wajib. Semua butir di bawah kecil, dan sebagian perlu izin karena
 
 ## Keadaan terakhir dan langkah berikutnya
 
-- **Terakhir (15 Des 2026):** revisi akhir butir 1 (hapus anggota dan simpanan) disetujui pemilik, di-commit di cabang `feature/hapus-anggota-bendahara` (commit "Revisi akhir butir 1: hapus anggota dan simpanan"), dan di-push. Tanpa PR dan tanpa merge.
+- **Terakhir (15 Des 2026):** revisi akhir butir 2 (hapus peran bendahara) disetujui pemilik, migration datanya sudah dijalankan di `kasir_test` (salinan data `kasir`) lalu di `kasir`, dan di-commit di cabang `feature/hapus-anggota-bendahara` (commit "Revisi akhir butir 2: hapus peran bendahara"), lalu di-push. Tanpa PR dan tanpa merge.
+  - Peran tinggal admin dan kasir. Di `kasir`, `bendahara@kasir.test` dan `uji11e@kasir.test` kini terhapus-lunak; data lain tidak berubah.
+  - Cadangan sebelum migrate: `tmp/revisi-akhir/kasir-sebelum-migrate-butir2-20261215-2025.sql` (tidak di-commit). Cara membatalkan: `php artisan migrate:rollback --step=1`.
+  - Pemeriksaan lulus: Pest 518, Vitest 482, tsc, lint, Pint, `vp check`, dan build. Rinciannya di arsip "Revisi akhir", bagian Butir 2.
+- **Berikutnya:** revisi akhir selesai. Kedua butir ada di `feature/hapus-anggota-bendahara`, yang dibuat dari `feature/greepy-anim` (belum di-merge ke `main`). Menunggu keputusan pemilik soal PR dan merge; tidak ada pekerjaan lanjutan yang diminta.
+  - Bila nanti tabel anggota dan simpanan mau dibersihkan, ikuti "Cara membersihkan nanti" di bagian Butir 1 (dengan persetujuan pemilik).
+- **Sebelumnya (15 Des 2026):** revisi akhir butir 1 (hapus anggota dan simpanan) disetujui pemilik, di-commit di cabang `feature/hapus-anggota-bendahara` (commit "Revisi akhir butir 1: hapus anggota dan simpanan"), dan di-push. Tanpa PR dan tanpa merge.
   - Kode, halaman, REST API, kolom anggota di kasir dan struk, data contoh, tes, dan dokumen anggota dan simpanan dihapus. Tabel `members`, `savings_ledger`, dan kolom `sales.member_id` sengaja dibiarkan beserta isinya; tidak ada migration baru.
   - Pemeriksaan lulus: Pest 548, Vitest 482, tsc, lint, Pint, `vp check`, dan build. Tangkapan 1366×768 dan 1920×1080 ada di `tmp/revisi-akhir/butir1/` (tidak di-commit).
   - Rinciannya di arsip "Revisi akhir".
-- **Berikutnya:** butir 2 (hapus peran bendahara, dengan migration data yang dijalankan di `kasir_test` dulu dan di database pengembangan hanya setelah cadangan SQL dan persetujuan pemilik). Tanpa PR dan tanpa merge.
-  - Saran model: Sonnet dengan upaya sedang untuk butir 2; Opus bila migration data bermasalah.
 - **Sebelumnya (14 Des 2026):** Tahap H selesai di cabang `feature/greepy-anim` (tiga commit kerja dan satu commit dokumentasi, sudah di-push, belum di-merge, tanpa PR).
   - H (a) selesai: greepy tidak lagi menembus bangku. Tapak properti kini dijauhi ke segala arah, dan aturan yang sama dipakai di Beranda, login, dan lab.
   - H (b) selesai: nama barang dan merek umum dicocokkan ke ikon (alias), pratinjau formulir memakai `productIcon()`, ada produk contoh untuk ke-36 ikon (`DemoProductSeeder`, idempotent), dan ikon tampil di keranjang, ikon terbang, satuan besar, dan laporan.
@@ -121,7 +125,7 @@ Tidak ada yang wajib. Semua butir di bawah kecil, dan sebagian perlu izin karena
 
 Catatan rinci tiap tahap, yang terbaru di atas. Butir terbuka di dalam catatan lama sudah dirangkum di bagian "Butir terbuka" di atas; yang tidak ada di sana sudah diselesaikan di tahap berikutnya.
 
-## Revisi akhir (15 Des 2026, berjalan)
+## Revisi akhir (15 Des 2026, selesai)
 
 Permintaan pemilik: hapus halaman anggota, lalu hapus peran bendahara. Disetujui dengan syarat: cabang baru `feature/hapus-anggota-bendahara` dari `feature/greepy-anim` (PR greepy belum di-merge), kode saja tanpa migration penghapus tabel, satu butir per langkah dengan persetujuan, commit hanya setelah disetujui.
 
@@ -189,6 +193,71 @@ Permintaan pemilik: hapus halaman anggota, lalu hapus peran bendahara. Disetujui
 - `struk-penjualan-lama-1366x768.png` dan `struk-penjualan-lama-1920x1080.png`: struk penjualan yang `member_id`-nya diisi langsung di `kasir_test` (meniru data lama), terbaca tanpa baris anggota dan tanpa galat konsol;
 - `hak-akses-1366x768.png`, `hak-akses-1366x768-penuh.png`, dan `hak-akses-1920x1080.png`: tanpa baris "Anggota dan simpanan";
 - `riwayat-1366x768.png`.
+
+### Butir 2: peran bendahara dihapus (disetujui, migration dijalankan, dan di-commit 15 Des 2026)
+
+- **Kode:**
+  - `App\Enums\Role` tinggal `Admin` dan `Kasir`. `RoleSeeder` membuat peran dari enum, jadi database baru hanya punya dua peran;
+  - `DatabaseSeeder` tidak lagi membuat akun `bendahara@kasir.test`;
+  - validasi peran (`UserRequest`, `AccessController`) memakai `Rule::enum(Role::class)`, jadi `bendahara` kini ditolak `422` tanpa perubahan kode;
+  - frontend: tipe `Role` di `layout/menu.ts` dan `types/auth.ts`, label peran, dan daftar `ALL` tanpa bendahara;
+  - Hak akses: kalimat pembuka "Dua peran tetap: Admin dan Kasir", kartu peran dua kolom (`sm:grid-cols-2`); tabel dan kartu datang dari `Role::cases()`, jadi kolom Bendahara hilang sendiri;
+  - komentar disesuaikan (`Post.php`, `badge.tsx`, `tokens.ts`, `hd2d-halaman.css`, `beranda/scene.tsx`, `dashboard.tsx`). Warna lencana ungu tetap ada karena dipakai baris pembalik di kartu stok dan untuk pengguna tanpa peran;
+  - jalur Beranda tanpa kotak kasir (dulu untuk bendahara) dibiarkan sesuai rencana; kini hanya untuk pengguna tanpa peran kasir atau admin.
+- **Migration data `database/migrations/2026_12_15_000000_remove_bendahara_role.php`** (hanya data, struktur tetap):
+  - `up()`: dalam satu transaksi, akun pemegang peran bendahara (`bendahara@kasir.test`, `uji11e@kasir.test`) di-soft-delete, lalu baris `model_has_roles`, `role_has_permissions`, dan peran `bendahara` dihapus. Cache spatie dibersihkan;
+  - bila peran itu dipegang akun lain di luar dua akun tadi, `up()` berhenti dengan pesan yang menyebut akunnya, dan tidak ada data yang diubah;
+  - bila peran tidak ada (database baru), `up()` tidak melakukan apa pun;
+  - `down()`: peran `bendahara` dibuat lagi, kedua akun dipulihkan (`deleted_at` kosong) dan diberi peran bendahara lagi. `is_active` tidak disentuh, jadi `uji11e@kasir.test` tetap nonaktif.
+  - Keadaan database pengembangan saat diperiksa: peran `bendahara` (id 3) dipegang tepat dua akun itu, tidak ada permission, dan tidak ada akun yang sudah terhapus. Data milik akun bendahara (10 baris `savings_ledger.created_by`, log aktivitas) tetap ada; soft delete tidak memutus foreign key.
+- **Cadangan:** `tmp/revisi-akhir/kasir-sebelum-butir2-20261215.sql` (`mysqldump --single-transaction --routines --triggers --databases kasir`, 87 KB, selesai tanpa galat). Dibuat ulang sesaat sebelum `migrate` bila data berubah.
+- **Migration dijalankan (15 Des 2026, setelah persetujuan pemilik):**
+  1. Gladi di `kasir_test`: isi `kasir` disalin (`mysqldump kasir | mysql kasir_test`; jumlah baris kedua database sama), lalu `migrate`, `migrate:rollback --step=1`, dan `migrate` lagi. Hasilnya: migrate meng-soft-delete tepat dua akun itu dan menghapus perannya; rollback memulihkan keduanya dengan peran bendahara; data lain tetap sama di setiap langkah (54 produk, 12 penjualan, 6 anggota, 25 baris simpanan, 74 mutasi stok, 110 log aktivitas).
+  2. Cadangan baru sesaat sebelum migrate: `tmp/revisi-akhir/kasir-sebelum-migrate-butir2-20261215-2025.sql`. Isinya sama dengan cadangan pertama, kecuali satu baris tabel `sessions` (waktu aktivitas sesi).
+  3. `php artisan migrate` di `kasir` (13 ms). Hasilnya: peran `admin` dan `kasir`; `bendahara@kasir.test` dan `uji11e@kasir.test` terhapus-lunak; jumlah data lain sama seperti di atas. Dari aplikasi: `User::count()` 2, `User::onlyTrashed()` tepat dua akun itu.
+  4. Pest dijalankan lagi (518 lulus), lalu `kasir_test` diisi ulang dengan `migrate:fresh --seed` (2 akun, peran admin dan kasir, 36 produk) untuk server uji 8002.
+  - Cara membatalkan di `kasir`: `php artisan migrate:rollback --step=1` (memulihkan kedua akun dan perannya), atau impor salah satu cadangan di atas.
+
+**Tes Pest yang dihapus (37 kasus, semuanya kasus dataset atau putaran bendahara yang juga sudah dijaga lewat kasus kasir):**
+
+| Tes | Kasus |
+| --- | --- |
+| `AccessTest` "halaman Hak akses hanya untuk admin" | 1 |
+| `UserManagementTest` "hanya admin yang bisa membuka halaman kelola pengguna" | 1 |
+| `UserApiTest` "kasir dan bendahara tidak mengubah apa pun walau isian sah" (kini "kasir tidak mengubah…") | 1 |
+| `DashboardApiTest` "data awal Beranda untuk semua peran: Hari Ini, isi rak, dan kursor terakhir" dan "semua peran boleh membaca polling, tamu tidak, kursor wajib angka" | 2 |
+| `DashboardApiTest` "aturan pos: admin semua, kasir hanya Kasir, bendahara belum punya pos" (kasus bendahara) | 1 |
+| `InventoryAccessApiTest` "kasir dan bendahara ditolak 403 di endpoint inventaris admin" (21 endpoint × bendahara) | 21 |
+| `InventoryAccessApiTest` "kasir dan bendahara tidak mengubah data inventaris walau isian sah" | 1 |
+| `ProductImageApiTest` "kasir dan bendahara tidak boleh mengubah gambar barang" | 1 |
+| `BerandaTest` "Beranda menampilkan kartu Hari Ini untuk semua peran" | 1 |
+| `ShelfStockTest` "Beranda mengirim isi rak untuk semua peran" | 1 |
+| `Hd2dLabTest` "kasir dan bendahara ditolak di lab komponen HD-2D" | 1 |
+| `Hd2dSceneLabTest` "kasir dan bendahara ditolak di lab adegan HD-2D" | 1 |
+| `InventoryHeaderTest` "Stok Masuk dan Stok Keluar khusus admin" | 1 |
+| `StockReceiptDetailTest` "detail penerimaan khusus admin" | 1 |
+| `SupplierTest` "hanya admin yang bisa membuka halaman supplier" | 1 |
+| `RoleTest` "kasir dan bendahara ditolak di rute admin" | 1 |
+
+**Tes Pest baru (7 kasus):** `tests/Feature/RemoveBendaharaRoleTest.php` (5: `up()` menghapus peran dan meng-soft-delete kedua akun tanpa menyentuh akun lain; akun yang terhapus tidak bisa masuk; `down()` memulihkan kedua akun beserta perannya; `up()` berhenti tanpa mengubah apa pun bila ada pemegang lain; database baru tidak berubah), ditambah kasus `bendahara` di "peran yang tidak ada (termasuk bendahara lama) ditolak dan tidak pernah dibuat" di `AccessApiTest` dan `UserApiTest` (masing-masing +1). Hitungan: 548 − 37 + 7 = 518.
+
+**Tes Pest yang diubah (jumlah tetap):**
+- bendahara diganti **pengguna tanpa peran** di tes yang hanya bendahara satu-satunya pihak yang ditolak, supaya penjaga `role:kasir|admin` tetap teruji: `ApiAccessTest` "pengguna tanpa peran ditolak 403 di endpoint kasir dan stok", `PosScreenApiTest` "tamu 401 dan pengguna tanpa peran 403 di semua endpoint layar kasir", `PosHttpTest` (halaman kasir dan daftar produk), `InventoryAccessApiTest` (Daftar Barang dan kartu angka), `DashboardApiTest` (kedua pos), `RoleTest` "rute dengan beberapa peran menerima salah satunya";
+- jumlah peran 3 → 2: `RoleTest` (seeder, seeder dua kali), `AccessApiTest` (kartu peran), `UserApiTest` (pilihan peran, kini juga dicek isinya Admin dan Kasir), `DemoDataTest` (`DatabaseSeeder` membuat 2 akun);
+- ganti peran ke bendahara diganti ke admin: `AccessApiTest` "admin mengganti peran pengguna…", `UserApiTest` "admin mengubah nama, email, peran, dan kata sandi…";
+- `RoleTest` "peran pengguna dibagikan ke halaman Inertia" memakai kasir; `DemoDataTest` "hanya admin boleh menekan tombol simulasi" tanpa baris bendahara; `SalesReportTest` dan `InventoryPagesTest` hanya memutar kasir.
+
+**Tes Vitest (jumlah tetap 482):** `menu.test.ts` "peran bendahara lama (dihapus 15 Des 2026) tidak mendapat menu apa pun" (menggantikan "bendahara hanya Beranda"); `critter-floor.test.ts` hanya ganti nama ("tanpa kotak kasir dan dialog (bukan kasir atau admin)…").
+
+**Pemeriksaan:** Pest 518 (3.299 assertion), Vitest 482 (21 berkas), tsc, `vp lint`, Pint, `vp check` (183 berkas terformat, 169 tanpa galat lint), dan `npm run build` lulus.
+
+**Tangkapan** (Playwright Chromium, server uji 8002 dengan `kasir_test` yang diisi ulang lewat `migrate:fresh --seed`; database pengembangan tidak disentuh), di `tmp/revisi-akhir/butir2/`:
+- `kasir-beranda-1366x768.png`, `kasir-beranda-1920x1080.png`: masuk sebagai kasir, menu Beranda dan Inventaris → Produk, keranjang tiga barang;
+- `struk-1366x768.png`, `struk-1920x1080.png`: struk penjualan uji kasir;
+- `hak-akses-1366x768.png`, `hak-akses-1366x768-penuh.png`, `hak-akses-1920x1080.png`: "Dua peran tetap: Admin dan Kasir", dua kartu peran, kolom Admin dan Kasir, pilihan peran tiap pengguna hanya Admin dan Kasir;
+- `pengguna-1366x768.png`, `pengguna-baru-1366x768.png`, `pengguna-baru-1920x1080.png`: pilihan peran di formulir hanya Admin dan Kasir.
+- Tanpa galat konsol; hanya catatan VERBOSE bawaan Chromium tentang atribut `autocomplete` di formulir pengguna (sudah ada sebelumnya).
+- Catatan alat: peramban Playwright sempat macet (klik dan tombol tidak sampai ke halaman). Panel browser bawaan membuktikan kasir tetap bisa menambah barang, dan setelah Playwright dibuka ulang semuanya normal.
 
 ## Tahap H: greepy tidak menembus properti, dan aset barang terpakai (14 Des 2026, selesai)
 

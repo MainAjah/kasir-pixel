@@ -10,7 +10,8 @@ use Laravel\Sanctum\Sanctum;
 
 /*
  * Tahap 11B: penjaga endpoint inventaris sama dengan rute web lama. Tamu 401,
- * bendahara 403 di semua, kasir hanya boleh membaca Daftar Barang dan kartu angka.
+ * pengguna tanpa peran 403 di semua, kasir hanya boleh membaca Daftar Barang dan
+ * kartu angka. (Peran bendahara dihapus 15 Des 2026.)
  */
 
 beforeEach(function () {
@@ -73,22 +74,22 @@ test('tamu juga 401 di Daftar Barang dan kartu angka', function (string $method,
     $this->json($method, $uri)->assertUnauthorized();
 })->with('endpoint inventaris baca');
 
-test('kasir dan bendahara ditolak 403 di endpoint inventaris admin', function (string $method, string $uri, string $role) {
+test('kasir ditolak 403 di endpoint inventaris admin', function (string $method, string $uri, string $role) {
     $url = alamatInventaris($uri);
     Sanctum::actingAs(User::factory()->create()->assignRole($role));
 
     $this->json($method, $url)->assertForbidden();
-})->with('endpoint inventaris admin')->with(['kasir', 'bendahara']);
+})->with('endpoint inventaris admin')->with(['kasir']);
 
-test('kasir boleh membaca Daftar Barang dan kartu angka, bendahara tidak', function (string $method, string $uri) {
+test('kasir boleh membaca Daftar Barang dan kartu angka, pengguna tanpa peran tidak', function (string $method, string $uri) {
     Sanctum::actingAs(User::factory()->create()->assignRole('kasir'));
     $this->json($method, $uri)->assertOk();
 
-    Sanctum::actingAs(User::factory()->create()->assignRole('bendahara'));
+    Sanctum::actingAs(User::factory()->create());
     $this->json($method, $uri)->assertForbidden();
 })->with('endpoint inventaris baca');
 
-test('kasir dan bendahara tidak mengubah data inventaris walau isian sah', function (string $role) {
+test('kasir tidak mengubah data inventaris walau isian sah', function (string $role) {
     $teh = produkSiapJual(5, 1000, 'Teh Botol');
     $supplier = Supplier::factory()->create();
     Sanctum::actingAs(User::factory()->create()->assignRole($role));
@@ -108,7 +109,7 @@ test('kasir dan bendahara tidak mengubah data inventaris walau isian sah', funct
         ->and($teh->currentStock())->toBe(5)
         ->and($teh->fresh()->name)->toBe('Teh Botol')
         ->and(StockEntry::count())->toBe(0);
-})->with(['kasir', 'bendahara']);
+})->with(['kasir']);
 
 test('pengguna nonaktif ditolak 403 JSON', function () {
     Sanctum::actingAs(User::factory()->create(['is_active' => false])->assignRole('admin'));

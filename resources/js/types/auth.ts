@@ -10,7 +10,7 @@ export type User = {
     [key: string]: unknown;
 };
 
-export type Role = 'admin' | 'kasir' | 'bendahara';
+export type Role = 'admin' | 'kasir';
 
 export type Auth = {
     user: User;

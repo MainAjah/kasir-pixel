@@ -241,11 +241,11 @@ test('CSV penjualan menetralkan teks yang bisa dibaca sebagai rumus', function (
 
 // --- Akses ---------------------------------------------------------------------
 
-test('kasir dan bendahara mendapat 403 di halaman dan REST API laporan, tamu ditolak', function () {
+test('kasir mendapat 403 di halaman dan REST API laporan, tamu ditolak', function () {
     $pages = ['reports.sales', 'reports.inventory'];
     $api = ['api.reports.sales', 'api.reports.sales.csv', 'api.reports.inventory', 'api.reports.inventory.csv'];
 
-    foreach (['kasir', 'bendahara'] as $role) {
+    foreach (['kasir'] as $role) {
         $user = User::factory()->create()->assignRole($role);
 
         foreach ($pages as $name) {

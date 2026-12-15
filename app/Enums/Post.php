@@ -9,8 +9,8 @@ use App\Models\User;
  * Satu-satunya sumber aturan akses pos; dipakai Gate `open-post`.
  *
  * Peran yang boleh membuka pos sama dengan penjaga rute halaman tujuannya:
- * halaman kasir untuk kasir dan admin, halaman inventaris hanya admin. Bendahara
- * belum punya pos (pos Koperasi ditunda).
+ * halaman kasir untuk kasir dan admin, halaman inventaris hanya admin. Pengguna
+ * tanpa peran tidak membuka pos apa pun.
  */
 enum Post: string
 {

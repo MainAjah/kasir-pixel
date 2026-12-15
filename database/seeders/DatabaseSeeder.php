@@ -18,7 +18,6 @@ class DatabaseSeeder extends Seeder
         $demo = [
             Role::Admin->value => ['name' => 'Admin Koperasi', 'email' => 'admin@kasir.test'],
             Role::Kasir->value => ['name' => 'Kasir Satu', 'email' => 'kasir@kasir.test'],
-            Role::Bendahara->value => ['name' => 'Bendahara', 'email' => 'bendahara@kasir.test'],
         ];
 
         foreach ($demo as $role => $attributes) {
@@ -27,7 +26,7 @@ class DatabaseSeeder extends Seeder
                 ->assignRole($role);
         }
 
-        // Data contoh (produk, stok, anggota, shift demo) hanya untuk lingkungan lokal.
+        // Data contoh (produk, stok, shift demo) hanya untuk lingkungan lokal.
         if (app()->environment('local')) {
             $this->call(DemoDataSeeder::class);
         }

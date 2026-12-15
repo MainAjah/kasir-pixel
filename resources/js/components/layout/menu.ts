@@ -20,7 +20,7 @@ import berandaImage from '../../../images/menu/beranda.png';
 import inventarisImage from '../../../images/menu/inventaris.png';
 import laporanImage from '../../../images/menu/laporan.png';
 
-export type Role = 'admin' | 'kasir' | 'bendahara';
+export type Role = 'admin' | 'kasir';
 
 /**
  * Nama ikon grup menu. Dipindah dari `beranda/pixel-icons.ts` di Tahap B6b
@@ -42,7 +42,6 @@ export type MenuIconName =
 export const ROLE_LABELS: Record<string, string> = {
     admin: 'Admin',
     kasir: 'Kasir',
-    bendahara: 'Bendahara',
 };
 
 export type MenuLink = {
@@ -67,7 +66,7 @@ export type MenuGroup = {
     paths?: string[];
 };
 
-const ALL: Role[] = ['admin', 'kasir', 'bendahara'];
+const ALL: Role[] = ['admin', 'kasir'];
 const ADMIN: Role[] = ['admin'];
 
 export const MENU: MenuGroup[] = [

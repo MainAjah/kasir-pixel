@@ -20,7 +20,7 @@ Proyek ini untuk tugas kuliah, bukan koperasi sungguhan, dan satu-satunya persya
 
 - Satu koperasi, bukan multi tenant.
 - Database MySQL.
-- Tiga peran: admin, kasir, bendahara.
+- Dua peran: admin, kasir (sejak 15 Des 2026; sebelumnya tiga peran dengan bendahara, lihat "Revisi akhir" di bawah).
 
 **Tiga lapis pekerjaan**
 
@@ -44,6 +44,8 @@ Proyek ini untuk tugas kuliah, bukan koperasi sungguhan, dan satu-satunya persya
 **Dipertahankan:** ledger stok dan simpanan yang hanya bisa ditambah, `balance_after`, baris pembalik untuk koreksi, penjualan yang tidak pernah diedit.
 
 **Revisi akhir (15 Des 2026): anggota dan simpanan dihapus.** Atas permintaan pemilik, halaman Anggota, REST API anggota dan simpanan, Action, model, enum, `config/koperasi.php`, kolom anggota di kasir dan struk, data contoh, dan tesnya dihapus. Yang masih dipakai tinggal ledger stok. Tabel `members` dan `savings_ledger` serta kolom `sales.member_id` **sengaja dibiarkan** di database beserta isinya, dan migration lamanya tidak diubah. Bila nanti mau dibersihkan: buat cadangan SQL dulu, lalu buat **migration baru** (bukan mengubah yang lama) yang menghapus foreign key dan kolom `sales.member_id`, lalu tabel `savings_ledger`, lalu `members`. Jalankan di `kasir_test` dulu, dan hanya dengan persetujuan pemilik. Rinciannya ada di `PROGRESS.md`.
+
+**Revisi akhir (15 Des 2026): peran bendahara dihapus.** Peran tinggal admin dan kasir di kode, seeder, menu, dan Hak akses. Migration data `2026_12_15_000000_remove_bendahara_role` menghapus peran `bendahara` dan meng-soft-delete akun `bendahara@kasir.test` dan `uji11e@kasir.test`; `down()` memulihkan keduanya beserta perannya. Migration itu berhenti tanpa mengubah apa pun bila peran bendahara dipegang akun lain.
 
 **Dibuang untuk versi tugas:** trigger database, kolom gudang, jalur retur setelah shift tutup, penguncian anti-deadlock, `client_uuid`, tes keserentakan stok, mode offline, QRIS, WhatsApp, modul RAT, adegan gudang dan balai, serta plugin laravel-boost.
 

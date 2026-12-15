@@ -516,7 +516,7 @@ describe('jalur lantai greepy di Beranda (Tahap G2)', () => {
         }
     });
 
-    it('bendahara (tanpa kotak kasir dan dialog): seluruh isi halaman, tanpa geseran', () => {
+    it('tanpa kotak kasir dan dialog (bukan kasir atau admin): seluruh isi halaman, tanpa geseran', () => {
         const space: CritterSpace = {
             bounds: { left: 272, top: HEADER, right: 1366, bottom: 768 },
             blocked: [],

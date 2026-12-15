@@ -19,7 +19,7 @@ beforeEach(function () {
 });
 
 test('hanya admin yang boleh membuka halaman inventaris', function (string $url) {
-    foreach ([Role::Kasir, Role::Bendahara] as $role) {
+    foreach ([Role::Kasir] as $role) {
         $user = User::factory()->create()->assignRole($role->value);
         $this->actingAs($user)->get($url)->assertForbidden();
     }

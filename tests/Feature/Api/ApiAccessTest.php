@@ -25,9 +25,9 @@ test('tanpa token atau login semua endpoint menjawab 401 JSON', function (string
         ->assertJsonPath('message', 'Unauthenticated.');
 })->with('endpoint api');
 
-test('bendahara ditolak 403 di endpoint kasir dan stok', function (string $method, string $uri) {
+test('pengguna tanpa peran ditolak 403 di endpoint kasir dan stok', function (string $method, string $uri) {
     $product = produkSiapJual(5);
-    Sanctum::actingAs(User::factory()->create()->assignRole('bendahara'));
+    Sanctum::actingAs(User::factory()->create());
 
     $this->json($method, str_replace('{id}', (string) $product->id, $uri))->assertForbidden();
 })->with([

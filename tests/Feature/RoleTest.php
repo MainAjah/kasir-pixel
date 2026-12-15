@@ -16,15 +16,15 @@ beforeEach(function () {
     Route::middleware(['web', 'auth', 'role:kasir|admin'])->get('/_uji/kasir', fn () => 'ok-kasir');
 });
 
-test('seeder membuat tepat tiga peran', function () {
+test('seeder membuat tepat dua peran (bendahara dihapus 15 Des 2026)', function () {
     expect(RoleModel::pluck('name')->sort()->values()->all())
-        ->toBe(['admin', 'bendahara', 'kasir']);
+        ->toBe(['admin', 'kasir']);
 });
 
 test('RoleSeeder aman dijalankan dua kali', function () {
     $this->seed(RoleSeeder::class);
 
-    expect(RoleModel::count())->toBe(3);
+    expect(RoleModel::count())->toBe(2);
 });
 
 test('DatabaseSeeder membuat satu akun demo untuk setiap peran', function () {
@@ -41,18 +41,18 @@ test('admin boleh membuka rute admin', function () {
     $this->actingAs($admin)->get('/_uji/admin')->assertOk()->assertSee('ok-admin');
 });
 
-test('kasir dan bendahara ditolak di rute admin', function (Role $role) {
+test('kasir ditolak di rute admin', function (Role $role) {
     $user = User::factory()->create()->assignRole($role->value);
 
     $this->actingAs($user)->get('/_uji/admin')->assertForbidden();
-})->with([Role::Kasir, Role::Bendahara]);
+})->with([Role::Kasir]);
 
 test('rute dengan beberapa peran menerima salah satunya', function () {
     $kasir = User::factory()->create()->assignRole(Role::Kasir->value);
-    $bendahara = User::factory()->create()->assignRole(Role::Bendahara->value);
+    $tanpaPeran = User::factory()->create();
 
     $this->actingAs($kasir)->get('/_uji/kasir')->assertOk();
-    $this->actingAs($bendahara)->get('/_uji/kasir')->assertForbidden();
+    $this->actingAs($tanpaPeran)->get('/_uji/kasir')->assertForbidden();
 });
 
 test('tamu diarahkan ke halaman login', function () {
@@ -94,9 +94,9 @@ test('akun yang dihapus (soft delete) tidak bisa login', function () {
 });
 
 test('peran pengguna dibagikan ke halaman Inertia', function () {
-    $user = User::factory()->create()->assignRole(Role::Bendahara->value);
+    $user = User::factory()->create()->assignRole(Role::Kasir->value);
 
     $this->actingAs($user)
         ->get(route('dashboard'))
-        ->assertInertia(fn (Assert $page) => $page->where('auth.roles', ['bendahara']));
+        ->assertInertia(fn (Assert $page) => $page->where('auth.roles', ['kasir']));
 });

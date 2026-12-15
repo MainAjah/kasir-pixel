@@ -149,12 +149,11 @@ function HakAksesBody({
             <Head title="Hak akses" />
 
             <p className="hd-pengantar">
-                Tiga peran tetap: Admin, Kasir, Bendahara. Tabel di bawah
-                menunjukkan halaman yang bisa dibuka tiap peran; penjagaannya
-                ada di server.
+                Dua peran tetap: Admin dan Kasir. Tabel di bawah menunjukkan
+                halaman yang bisa dibuka tiap peran; penjagaannya ada di server.
             </p>
 
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2">
                 {roles.map((r) => (
                     <HdStat
                         key={r.value}

@@ -76,7 +76,7 @@ Ini jawaban atas "30% Hard Problem" di soal: kasir checkout 5 barang, barang ke-
 
 ## 6. Hak akses
 
-- **Tiga peran tetap** lewat spatie/laravel-permission: admin, kasir, bendahara.
+- **Dua peran tetap** lewat spatie/laravel-permission: admin dan kasir. Peran bendahara dihapus di revisi akhir (15 Des 2026) lewat migration data yang meng-soft-delete dua akun bendahara lama; `down()` memulihkannya.
 - **Penjagaan di server:**
   - middleware `role:` di setiap kelompok rute (`routes/pos.php`, `inventory.php`, `admin.php`);
   - REST API memakai `auth:sanctum` ditambah middleware peran yang sama (`routes/api.php`);

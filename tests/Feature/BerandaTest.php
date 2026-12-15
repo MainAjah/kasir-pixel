@@ -88,7 +88,7 @@ test('Beranda menampilkan kartu Hari Ini untuk semua peran', function (string $r
     $this->getJson(route('api.dashboard.index'))
         ->assertOk()
         ->assertJsonPath('data.today', ['sales_total' => 0, 'sales_count' => 0, 'low_stock' => 0]);
-})->with(['admin', 'kasir', 'bendahara']);
+})->with(['admin', 'kasir']);
 
 test('Beranda hanya membaca: membuka halaman tidak menulis apa pun', function () {
     $user = User::factory()->create()->assignRole('admin');

@@ -16,7 +16,7 @@ Pergantian ini hanya mengubah tampilan. Logika bisnis, Action, database, REST AP
 | Halaman | Peran | Isi |
 | --- | --- | --- |
 | Login dan halaman auth lain | tamu | Layar judul: adegan HD-2D di login, latar gambar statis di lupa sandi, atur ulang sandi, 2FA, dan konfirmasi sandi |
-| Beranda (`/dashboard`) | semua | Adegan penuh layar. Admin dan kasir melihat kotak kasir di kanan (cari, daftar barang, keranjang, bayar) dan dialog penjaga di kiri bawah. Bendahara hanya melihat adegan. |
+| Beranda (`/dashboard`) | semua | Adegan penuh layar. Admin dan kasir melihat kotak kasir di kanan (cari, daftar barang, keranjang, bayar) dan dialog penjaga di kiri bawah. (Peran bendahara, yang dulu hanya melihat adegan, dihapus 15 Des 2026.) |
 | Riwayat, struk, shift, tutup shift | admin, kasir | Tabel riwayat dengan tab periode, struk berbentuk gulungan perkamen, ringkasan dan penutupan shift |
 | Inventaris | admin (produk juga kasir) | Produk, kartu stok, barang masuk, penyesuaian stok, stok keluar, supplier, kategori |
 | Laporan | admin | Penjualan dan inventaris, dengan filter periode dan ekspor CSV |

@@ -117,7 +117,7 @@ test('berkas yang bukan gambar atau terlalu besar ditolak 422', function () {
     expect($teh->fresh()->image_path)->toBeNull();
 });
 
-test('kasir dan bendahara tidak boleh mengubah gambar barang', function (string $role) {
+test('kasir tidak boleh mengubah gambar barang', function (string $role) {
     $teh = produkSiapJual(10, 5000, 'Teh Botol');
     Sanctum::actingAs(User::factory()->create()->assignRole($role));
 
@@ -126,4 +126,4 @@ test('kasir dan bendahara tidak boleh mengubah gambar barang', function (string 
     $this->deleteJson("/api/v1/inventaris/produk/{$teh->id}/gambar")->assertForbidden();
 
     expect($teh->fresh()->image_path)->toBeNull();
-})->with(['kasir', 'bendahara']);
+})->with(['kasir']);

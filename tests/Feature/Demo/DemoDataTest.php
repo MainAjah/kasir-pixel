@@ -61,7 +61,7 @@ test('seeder demo tidak melakukan apa-apa di luar lingkungan lokal', function ()
 test('DatabaseSeeder tidak membuat data contoh di database tes', function () {
     $this->seed(DatabaseSeeder::class);
 
-    expect(User::count())->toBe(3)
+    expect(User::count())->toBe(2)
         ->and(Product::count())->toBe(0)
         ->and(Category::count())->toBe(0);
 });
@@ -300,9 +300,6 @@ test('hanya admin boleh menekan tombol simulasi', function () {
     $this->actingAs(User::where('email', 'kasir@kasir.test')->first())
         ->postJson(route('api.diorama.simulate'))
         ->assertForbidden();
-
-    $bendahara = User::factory()->create()->assignRole(Role::Bendahara->value);
-    $this->actingAs($bendahara)->postJson(route('api.diorama.simulate'))->assertForbidden();
 
     expect(Sale::count())->toBe(0);
 });

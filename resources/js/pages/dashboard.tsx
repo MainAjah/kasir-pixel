@@ -12,8 +12,9 @@ import '../../css/hd2d-beranda.css';
  * belakang kepala halaman. Atas permintaan pemilik halaman kasir dihapus dan
  * layar jual pindah ke sini: kasir dan admin melihat satu kotak kerja di
  * kanan setinggi layar dan dialog penjaga toko di kiri bawah, dengan zoom
- * adegan sama dengan halaman kasir lama. Bendahara hanya melihat adegan layar
- * penuh. Data kasir dari REST API yang dijaga peran di server.
+ * adegan sama dengan halaman kasir lama. Pengguna tanpa peran kasir atau admin
+ * hanya melihat adegan layar penuh (dulu bendahara, dihapus 15 Des 2026). Data
+ * kasir dari REST API yang dijaga peran di server.
  */
 export default function Dashboard() {
     const kasir = canUseKasir(usePage().props.auth.roles);

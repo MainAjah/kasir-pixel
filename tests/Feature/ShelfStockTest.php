@@ -90,4 +90,4 @@ test('Beranda mengirim isi rak untuk semua peran', function (string $role) {
         ->assertOk()
         ->assertJsonPath('data.shelves.rak', ['sedikit'])
         ->assertJsonPath('data.shelves.vending', []);
-})->with(['admin', 'kasir', 'bendahara']);
+})->with(['admin', 'kasir']);

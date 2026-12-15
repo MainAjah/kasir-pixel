@@ -13,7 +13,7 @@ beforeEach(function () {
 
 test('halaman Hak akses hanya untuk admin', function (string $role) {
     $this->actingAs(User::factory()->create()->assignRole($role))->get(route('access.index'))->assertForbidden();
-})->with(['kasir', 'bendahara']);
+})->with(['kasir']);
 
 test('admin membuka kerangka halaman Hak akses tanpa data (data lewat REST API sejak 11E)', function () {
     $this->actingAs($this->admin)

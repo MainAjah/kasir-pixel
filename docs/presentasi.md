@@ -32,7 +32,7 @@ Naskah demo 5 sampai 7 menit, poin penjelasan per fitur, dan pertanyaan yang mun
 | 4:30 | Admin | Menu **Inventaris → Produk**: kartu angka, gambar barang, lencana Aman/Menipis/Habis. Klik ikon **Kartu stok** untuk barang yang baru dijual. | Stok = ledger. Setiap baris punya `balance_after`. Penjualan yang berhasil muncul sebagai mutasi keluar; percobaan yang di-rollback tidak meninggalkan jejak. |
 | 5:00 | Admin | **Kasir → Riwayat transaksi** → klik **Batalkan** pada penjualan tadi, isi alasan, lalu konfirmasi. Buka **Inventaris → tab Stok Keluar**: mutasinya ditandai dibatalkan. Kartu stok menunjukkan baris pembalik. | Penjualan tidak diedit atau dihapus. Pembatalan adalah baris baru di `sale_voids` dan mutasi pembalik. |
 | 5:50 | Admin | **Laporan → Penjualan**, tab **Hari ini**: angkanya sama dengan kartu Beranda, dan penjualan yang dibatalkan tampil terpisah. Klik **Ekspor CSV**. Sekilas **Laporan → Inventaris**. | Satu sumber angka untuk laporan dan Beranda. |
-| 6:40 | Admin | **Admin → Hak akses**: tabel apa yang bisa dibuka tiap peran. Sekilas **Pengguna**: nonaktifkan, bukan hapus. | Tiga peran, dijaga middleware di server, dan peta ini dites agar sama dengan penjaga sebenarnya. |
+| 6:40 | Admin | **Admin → Hak akses**: tabel apa yang bisa dibuka tiap peran. Sekilas **Pengguna**: nonaktifkan, bukan hapus. | Dua peran, dijaga middleware di server, dan peta ini dites agar sama dengan penjaga sebenarnya. |
 | 7:20 (opsional) | Admin | **Admin → Diorama lab** → **Simulasi pesanan** beberapa kali. | Alat demo untuk mengisi toko tanpa mengetik banyak transaksi. |
 
 **Cadangan bila waktu sempit:** lewati baris 4:30 dan 6:40. Inti demonya: jual, skenario soal (rollback), lihat diorama, batalkan, lalu cocokkan laporan.
@@ -150,8 +150,8 @@ Ditambah tsc, lint, dan Pint.
 **14. Kenapa tidak ada QRIS, diskon, atau mode offline?**
 Keputusan ruang lingkup versi tugas: butuh penyedia pembayaran, aturan uang tambahan, atau sinkronisasi yang rumit. Daftar lengkapnya ada di `docs/desain.md` bagian 9.
 
-**15. Kenapa ada tiga peran saja, dan apa itu "koperasi"?**
-Dalam tugas ini "koperasi" adalah peran pengelola (admin) yang mengelola seluruh operasional. Kasir hanya melayani penjualan. Bendahara dulu mengurus anggota dan simpanan; fitur itu dihapus di revisi akhir (15 Des 2026).
+**15. Kenapa hanya ada dua peran, dan apa itu "koperasi"?**
+Dalam tugas ini "koperasi" adalah peran pengelola (admin) yang mengelola seluruh operasional. Kasir hanya melayani penjualan. Dulu ada peran ketiga, bendahara, untuk anggota dan simpanan; fitur dan perannya dihapus di revisi akhir (15 Des 2026).
 
 **16. Apa yang terjadi pada pengguna yang dinonaktifkan?**
 Ia tidak bisa masuk, dan sesinya diputus bila sedang berjalan. Data lamanya tetap ada. Harus selalu ada minimal satu admin aktif.

@@ -12,12 +12,12 @@ beforeEach(function () {
     $this->admin = User::factory()->create()->assignRole('admin');
 });
 
-test('admin melihat tiga peran yang ada, peta akses, dan daftar pengguna', function () {
+test('admin melihat dua peran yang ada, peta akses, dan daftar pengguna', function () {
     User::factory()->create()->assignRole('kasir');
 
     $response = $this->actingAs($this->admin)->getJson('/api/v1/hak-akses')
         ->assertOk()
-        ->assertJsonCount(3, 'data.roles')
+        ->assertJsonCount(2, 'data.roles')
         ->assertJsonPath('data.roles.0.value', 'admin')
         ->assertJsonPath('data.roles.0.active_users', 1)
         ->assertJsonCount(count(AccessMap::rows()), 'data.rows')
@@ -27,18 +27,18 @@ test('admin melihat tiga peran yang ada, peta akses, dan daftar pengguna', funct
 
     expect($self['id'])->toBe($this->admin->id)
         ->and($self['role'])->toBe('admin')
-        ->and(SpatieRole::count())->toBe(3);
+        ->and(SpatieRole::count())->toBe(2);
 });
 
 test('admin mengganti peran pengguna dan perubahannya tercatat', function () {
     $kasir = User::factory()->create(['name' => 'Rina'])->assignRole('kasir');
 
-    $this->actingAs($this->admin)->putJson("/api/v1/hak-akses/pengguna/{$kasir->id}", ['role' => 'bendahara'])
+    $this->actingAs($this->admin)->putJson("/api/v1/hak-akses/pengguna/{$kasir->id}", ['role' => 'admin'])
         ->assertOk()
-        ->assertJsonPath('message', 'Peran Rina menjadi Bendahara.')
-        ->assertJsonPath('data.role', 'bendahara');
+        ->assertJsonPath('message', 'Peran Rina menjadi Admin.')
+        ->assertJsonPath('data.role', 'admin');
 
-    expect($kasir->fresh()->getRoleNames()->all())->toBe(['bendahara']);
+    expect($kasir->fresh()->getRoleNames()->all())->toBe(['admin']);
 });
 
 test('tidak bisa mengganti peran sendiri', function () {
@@ -51,13 +51,13 @@ test('tidak bisa mengganti peran sendiri', function () {
     expect($this->admin->fresh()->hasRole('admin'))->toBeTrue();
 });
 
-test('peran yang tidak ada ditolak dan tidak pernah dibuat', function () {
+test('peran yang tidak ada (termasuk bendahara lama) ditolak dan tidak pernah dibuat', function (string $peran) {
     $kasir = User::factory()->create()->assignRole('kasir');
 
-    $this->actingAs($this->admin)->putJson("/api/v1/hak-akses/pengguna/{$kasir->id}", ['role' => 'superadmin'])
+    $this->actingAs($this->admin)->putJson("/api/v1/hak-akses/pengguna/{$kasir->id}", ['role' => $peran])
         ->assertUnprocessable()
         ->assertJsonPath('errors.role.0', 'Peran yang dipilih tidak sah.');
 
-    expect(SpatieRole::count())->toBe(3)
+    expect(SpatieRole::count())->toBe(2)
         ->and($kasir->fresh()->hasRole('kasir'))->toBeTrue();
-});
+})->with(['superadmin', 'bendahara']);

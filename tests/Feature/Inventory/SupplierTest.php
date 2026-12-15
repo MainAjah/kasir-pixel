@@ -31,7 +31,7 @@ test('hanya admin yang bisa membuka halaman supplier', function (string $role) {
 
     expect(Supplier::count())->toBe(1)
         ->and($supplier->fresh()->is_active)->toBeTrue();
-})->with(['kasir', 'bendahara']);
+})->with(['kasir']);
 
 // --- Terhubung ke Barang masuk (tingkat Action) -----------------------------------
 

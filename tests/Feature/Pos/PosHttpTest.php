@@ -16,7 +16,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 beforeEach(function () {
     $this->seed(RoleSeeder::class);
     $this->admin = User::factory()->create()->assignRole('admin');
-    $this->bendahara = User::factory()->create()->assignRole('bendahara');
+    $this->tanpaPeran = User::factory()->create();
 });
 
 function jualLewatAction(User $kasir, ProductUnit $unit, int $qty, int $bayar): Sale
@@ -30,8 +30,8 @@ test('tamu diarahkan ke login dari semua halaman kasir', function (string $url) 
     $this->get($url)->assertRedirect(route('login'));
 })->with(['/kasir', '/kasir/penjualan', '/kasir/shift/tutup']);
 
-test('bendahara tidak boleh membuka halaman kasir', function (string $url) {
-    $this->actingAs($this->bendahara)->get($url)->assertForbidden();
+test('pengguna tanpa peran tidak boleh membuka halaman kasir', function (string $url) {
+    $this->actingAs($this->tanpaPeran)->get($url)->assertForbidden();
 })->with(['/kasir', '/kasir/penjualan', '/kasir/shift/tutup']);
 
 test('kasir dan admin: /kasir mengarah ke Beranda (layar jual di sana), riwayat tetap kerangka', function (string $role) {
@@ -115,8 +115,8 @@ test('kasir bisa membaca daftar produk tetapi tidak bisa mengelolanya', function
     $this->postJson('/api/v1/koreksi-stok', [])->assertForbidden();
 });
 
-test('bendahara tidak boleh membaca daftar produk', function () {
-    $this->actingAs($this->bendahara)->get('/produk')->assertForbidden();
+test('pengguna tanpa peran tidak boleh membaca daftar produk', function () {
+    $this->actingAs($this->tanpaPeran)->get('/produk')->assertForbidden();
 });
 
 test('satuan yang sudah terjual tidak bisa lagi diubah isinya', function () {

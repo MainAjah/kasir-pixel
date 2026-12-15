@@ -33,7 +33,7 @@ test('hanya admin yang bisa membuka halaman kelola pengguna', function (string $
     $this->get(route('users.index'))->assertForbidden();
     $this->get(route('users.create'))->assertForbidden();
     $this->get(route('users.edit', $target))->assertForbidden();
-})->with(['kasir', 'bendahara']);
+})->with(['kasir']);
 
 test('tamu diarahkan ke halaman masuk', function () {
     $this->get(route('users.index'))->assertRedirect(route('login'));

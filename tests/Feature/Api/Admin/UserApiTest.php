@@ -48,21 +48,19 @@ dataset('endpoint pengguna', [
 
 // --- Penjaga ----------------------------------------------------------------------------
 
-test('tamu 401, kasir dan bendahara 403 di semua endpoint pengguna dan hak akses', function (string $method, string $uri) {
+test('tamu 401, kasir 403 di semua endpoint pengguna dan hak akses', function (string $method, string $uri) {
     $target = penggunaApi('kasir');
     $url = str_replace('{id}', (string) $target->id, $uri);
 
     $this->json($method, $url)->assertUnauthorized();
 
-    foreach (['kasir', 'bendahara'] as $role) {
-        $this->actingAs(penggunaApi($role))->json($method, $url)->assertForbidden();
-    }
+    $this->actingAs(penggunaApi('kasir'))->json($method, $url)->assertForbidden();
 
     expect($target->fresh()->is_active)->toBeTrue()
         ->and($target->fresh()->getRoleNames()->all())->toBe(['kasir']);
 })->with('endpoint pengguna');
 
-test('kasir dan bendahara tidak mengubah apa pun walau isian sah', function (string $role) {
+test('kasir tidak mengubah apa pun walau isian sah', function (string $role) {
     $target = penggunaApi('kasir');
     $this->actingAs(penggunaApi($role));
 
@@ -74,7 +72,7 @@ test('kasir dan bendahara tidak mengubah apa pun walau isian sah', function (str
     expect(User::where('email', 'baru@kasir.test')->exists())->toBeFalse()
         ->and($target->fresh()->is_active)->toBeTrue()
         ->and($target->fresh()->hasRole('kasir'))->toBeTrue();
-})->with(['kasir', 'bendahara']);
+})->with(['kasir']);
 
 // --- Daftar, tambah, ubah ------------------------------------------------------------------
 
@@ -88,7 +86,8 @@ test('admin melihat daftar pengguna dengan peran dan pilihan peran', function ()
         ->assertJsonPath('data.0.is_self', true)
         ->assertJsonPath('data.1.role', 'kasir')
         ->assertJsonPath('data.1.role_label', 'Kasir')
-        ->assertJsonCount(3, 'roles');
+        ->assertJsonCount(2, 'roles')
+        ->assertJsonPath('roles', [['value' => 'admin', 'label' => 'Admin'], ['value' => 'kasir', 'label' => 'Kasir']]);
 
     $this->getJson("/api/v1/pengguna/{$this->admin->id}")->assertOk()->assertJsonPath('data.role', 'admin');
     $this->getJson('/api/v1/pengguna/999999')->assertNotFound();
@@ -109,14 +108,14 @@ test('admin menambah pengguna dengan peran yang ada', function () {
         ->and(ActivityLog::where('action', 'user.created')->exists())->toBeTrue();
 });
 
-test('peran yang tidak ada ditolak dan tidak pernah dibuat', function () {
-    $this->actingAs($this->admin)->postJson('/api/v1/pengguna', dataPengguna(['role' => 'pengawas']))
+test('peran yang tidak ada (termasuk bendahara lama) ditolak dan tidak pernah dibuat', function (string $peran) {
+    $this->actingAs($this->admin)->postJson('/api/v1/pengguna', dataPengguna(['role' => $peran]))
         ->assertUnprocessable()
         ->assertJsonValidationErrors('role');
 
-    expect(SpatieRole::count())->toBe(3)
+    expect(SpatieRole::count())->toBe(2)
         ->and(User::where('email', 'baru@kasir.test')->exists())->toBeFalse();
-});
+})->with(['pengawas', 'bendahara']);
 
 test('email harus unik dan kata sandi wajib saat menambah, dengan pesan berbahasa Indonesia', function () {
     penggunaApi('kasir', ['email' => 'sama@kasir.test']);
@@ -138,15 +137,15 @@ test('admin mengubah nama, email, peran, dan kata sandi pengguna lain', function
     $this->actingAs($this->admin)->putJson("/api/v1/pengguna/{$kasir->id}", [
         'name' => 'Nama Baru',
         'email' => 'nama.baru@kasir.test',
-        'role' => 'bendahara',
+        'role' => 'admin',
         'password' => 'barusekali',
         'password_confirmation' => 'barusekali',
-    ])->assertOk()->assertJsonPath('data.role', 'bendahara');
+    ])->assertOk()->assertJsonPath('data.role', 'admin');
 
     $kasir->refresh();
 
     expect($kasir->name)->toBe('Nama Baru')
-        ->and($kasir->getRoleNames()->all())->toBe(['bendahara'])
+        ->and($kasir->getRoleNames()->all())->toBe(['admin'])
         ->and(Hash::check('barusekali', $kasir->password))->toBeTrue()
         ->and(ActivityLog::where('action', 'user.role_changed')->exists())->toBeTrue();
 });
