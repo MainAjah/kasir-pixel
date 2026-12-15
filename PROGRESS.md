@@ -58,7 +58,10 @@ Tidak ada yang wajib. Semua butir di bawah kecil, dan sebagian perlu izin karena
 
 ## Keadaan terakhir dan langkah berikutnya
 
-- **Terakhir (15 Des 2026):** revisi akhir butir 4 (permintaan pemilik lewat tangkapan bertanda): tombol nominal cepat 20rb, 50rb, 100rb di keranjang kasir dihapus (tinggal isian uang dan tombol Pas), dan enam isian uang kini otomatis bertitik ribuan saat diketik. Disetujui pemilik, di-commit bersama butir 3 dalam satu commit ("Revisi akhir butir 3 dan 4") dan di-push ke `feature/hapus-anggota-bendahara`.
+- **Terakhir (15 Des 2026, 21.18):** pemilik melihat Bendahara dan Uji 11E masih ada di daftar Pengguna (peran "-") dan meminta daftar tinggal Admin dan Kasir. Penyebabnya: di database `kasir`, migration `2026_12_15_000000_remove_bendahara_role` sudah tidak tercatat lagi, sehingga peran bendahara dan kedua akun itu kembali. Tabelnya tidak dibuat ulang, jadi ini bukan impor cadangan; kemungkinan besar `migrate:rollback` dijalankan di luar sesi ini. Kodenya sudah benar, tidak ada yang diubah.
+  - Cadangan baru: `tmp/revisi-akhir/kasir-sebelum-migrate-ulang-butir2-20261215-2118.sql` (tidak di-commit). Lalu `php artisan migrate` di `kasir` (batch 8): kedua akun di-soft-delete, peran tinggal admin dan kasir, data lain tetap (54 produk, 12 penjualan, 75 mutasi stok, 112 log). Halaman Pengguna di server port 8000 kini menampilkan 1–2 dari 2: Admin Koperasi dan Kasir Satu.
+  - Catatan: menjalankan `php artisan migrate:rollback --step=1` di `kasir` akan memunculkan lagi kedua akun dan peran bendahara.
+- **Sebelumnya (15 Des 2026):** revisi akhir butir 4 (permintaan pemilik lewat tangkapan bertanda): tombol nominal cepat 20rb, 50rb, 100rb di keranjang kasir dihapus (tinggal isian uang dan tombol Pas), dan enam isian uang kini otomatis bertitik ribuan saat diketik. Disetujui pemilik, di-commit bersama butir 3 dalam satu commit ("Revisi akhir butir 3 dan 4") dan di-push ke `feature/hapus-anggota-bendahara`.
   - Pemeriksaan lulus: Pest 518, Vitest 492 (+10), tsc, lint, Pint, `vp check`, dan build. Tangkapan ada di `tmp/revisi-akhir/uang/`. Rinciannya di arsip "Revisi akhir", bagian Butir 4.
 - **Sebelumnya (15 Des 2026):** revisi akhir butir 3 (permintaan pemilik lewat tangkapan bertanda): gurita biru, potret penjaga Inventaris di pojok bawah, dihapus dari delapan halaman inventaris dan laporan inventaris. Di-commit bersama butir 4.
   - Pemeriksaan lulus: Pest 518, Vitest 482, tsc, lint, Pint, `vp check`, dan build. Tangkapan ada di `tmp/revisi-akhir/gurita/`. Rinciannya di arsip "Revisi akhir", bagian Butir 3.
@@ -223,6 +226,7 @@ Permintaan pemilik: hapus halaman anggota, lalu hapus peran bendahara. Disetujui
   3. `php artisan migrate` di `kasir` (13 ms). Hasilnya: peran `admin` dan `kasir`; `bendahara@kasir.test` dan `uji11e@kasir.test` terhapus-lunak; jumlah data lain sama seperti di atas. Dari aplikasi: `User::count()` 2, `User::onlyTrashed()` tepat dua akun itu.
   4. Pest dijalankan lagi (518 lulus), lalu `kasir_test` diisi ulang dengan `migrate:fresh --seed` (2 akun, peran admin dan kasir, 36 produk) untuk server uji 8002.
   - Cara membatalkan di `kasir`: `php artisan migrate:rollback --step=1` (memulihkan kedua akun dan perannya), atau impor salah satu cadangan di atas.
+  - 15 Des 2026, 21.18: migration ini ternyata sudah dibatalkan di `kasir` (tidak tercatat lagi), lalu dijalankan ulang atas permintaan pemilik setelah dicadangkan ke `tmp/revisi-akhir/kasir-sebelum-migrate-ulang-butir2-20261215-2118.sql`. Lihat "Keadaan terakhir".
 
 **Tes Pest yang dihapus (37 kasus, semuanya kasus dataset atau putaran bendahara yang juga sudah dijaga lewat kasus kasir):**
 
