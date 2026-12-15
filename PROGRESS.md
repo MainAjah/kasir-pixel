@@ -12,12 +12,12 @@ Aplikasi tugas kuliah Laravel untuk toko koperasi: kasir, inventaris berbasis le
 | 3, bonus | 9: review ringan, README, bahan presentasi; diperbarui di B7 | Selesai |
 | Tambahan | 10, 11B–11E: REST API, semua halaman membaca dan menulis lewat API | Selesai |
 | Tambahan | Z: waktu disimpan UTC, ditampilkan WITA | Selesai |
-| Tambahan | G: animasi gerak greepy (diam, lari, loncat, menggelinding, berputar); G2: jalur greepy di Beranda; G3: hitung ulang ditunda, gerak dikurangi di jalur lantai | Selesai di `feature/greepy-anim`, belum di-merge |
-| Tambahan | H: greepy tidak menembus properti; ikon barang HD-2D dipakai di semua tampilan produk dan adegan | Selesai di `feature/greepy-anim`, belum di-merge |
-| Revisi akhir | Butir 1: anggota dan simpanan dihapus (kode saja; tabel dan data dibiarkan) | Selesai dan di-commit di `feature/hapus-anggota-bendahara` |
-| Revisi akhir | Butir 2: peran bendahara dihapus (kode, tes, dan migration data) | Selesai, migration sudah dijalankan di `kasir`, di-commit di `feature/hapus-anggota-bendahara` |
-| Revisi akhir | Butir 3: gurita biru (penjaga Inventaris) dihapus dari halaman | Selesai, di-commit di `feature/hapus-anggota-bendahara` (bersama butir 4) |
-| Revisi akhir | Butir 4: tombol 20rb, 50rb, 100rb dihapus; isian uang bertitik ribuan | Selesai, di-commit di `feature/hapus-anggota-bendahara` (bersama butir 3) |
+| Tambahan | G: animasi gerak greepy (diam, lari, loncat, menggelinding, berputar); G2: jalur greepy di Beranda; G3: hitung ulang ditunda, gerak dikurangi di jalur lantai | Selesai, di-merge ke `main` (15 Des 2026, lewat `feature/hapus-anggota-bendahara`) |
+| Tambahan | H: greepy tidak menembus properti; ikon barang HD-2D dipakai di semua tampilan produk dan adegan | Selesai, di-merge ke `main` (15 Des 2026, lewat `feature/hapus-anggota-bendahara`) |
+| Revisi akhir | Butir 1: anggota dan simpanan dihapus (kode saja; tabel dan data dibiarkan) | Selesai, di-commit di `feature/hapus-anggota-bendahara`, di-merge ke `main` |
+| Revisi akhir | Butir 2: peran bendahara dihapus (kode, tes, dan migration data) | Selesai, migration sudah dijalankan di `kasir`, di-commit di `feature/hapus-anggota-bendahara`, di-merge ke `main` |
+| Revisi akhir | Butir 3: gurita biru (penjaga Inventaris) dihapus dari halaman | Selesai, di-commit di `feature/hapus-anggota-bendahara` (bersama butir 4), di-merge ke `main` |
+| Revisi akhir | Butir 4: tombol 20rb, 50rb, 100rb dihapus; isian uang bertitik ribuan | Selesai, di-commit di `feature/hapus-anggota-bendahara` (bersama butir 3), di-merge ke `main` |
 | 3, bonus | 7: SHU dan pinjaman sederhana | Tidak dikerjakan |
 | 3, bonus | 8: Reverb dan layar diorama terpisah | Tidak dikerjakan |
 
@@ -58,7 +58,11 @@ Tidak ada yang wajib. Semua butir di bawah kecil, dan sebagian perlu izin karena
 
 ## Keadaan terakhir dan langkah berikutnya
 
-- **Terakhir (15 Des 2026, 21.18):** pemilik melihat Bendahara dan Uji 11E masih ada di daftar Pengguna (peran "-") dan meminta daftar tinggal Admin dan Kasir. Penyebabnya: di database `kasir`, migration `2026_12_15_000000_remove_bendahara_role` sudah tidak tercatat lagi, sehingga peran bendahara dan kedua akun itu kembali. Tabelnya tidak dibuat ulang, jadi ini bukan impor cadangan; kemungkinan besar `migrate:rollback` dijalankan di luar sesi ini. Kodenya sudah benar, tidak ada yang diubah.
+- **Terakhir (15 Des 2026):** atas permintaan pemilik ("merge ke branch main"), `feature/hapus-anggota-bendahara` di-merge ke `main` secara fast-forward (`main` di GitHub maju dari `a1d0b5c` ke `143b0cd`), tanpa PR dan tanpa commit merge. Ikut masuk: 4 commit revisi akhir dan 14 commit Greepy (Tahap G, G2, G3, H) dari `feature/greepy-anim`, yang kini sepenuhnya ada di `main`.
+  - Pemeriksaan sebelum merge di `143b0cd`: tsc, `vp check`, lint, Pint, Vitest 492, dan build lulus. PHPStan lokal kehabisan memori PHP (batas 128 MB) saat lewat `composer ci:check`; dijalankan ulang dengan `--memory-limit=1G`, lulus tanpa galat. Pest tidak bisa dijalankan ulang karena MariaDB XAMPP mati (log: dinyalakan ulang pukul 21.15 setelah crash, lalu prosesnya hilang); hasil terakhir Pest 518 lulus pada kode yang sama.
+  - CI GitHub di `main` berjalan otomatis setelah push (run 49557016155, juga menjalankan Pest dengan MariaDB sendiri).
+  - Catatan ini sendiri di-commit di `feature/hapus-anggota-bendahara` lalu `main` dimajukan lagi ke commit itu.
+- **Sebelumnya (15 Des 2026, 21.18):** pemilik melihat Bendahara dan Uji 11E masih ada di daftar Pengguna (peran "-") dan meminta daftar tinggal Admin dan Kasir. Penyebabnya: di database `kasir`, migration `2026_12_15_000000_remove_bendahara_role` sudah tidak tercatat lagi, sehingga peran bendahara dan kedua akun itu kembali. Tabelnya tidak dibuat ulang, jadi ini bukan impor cadangan; kemungkinan besar `migrate:rollback` dijalankan di luar sesi ini. Kodenya sudah benar, tidak ada yang diubah.
   - Cadangan baru: `tmp/revisi-akhir/kasir-sebelum-migrate-ulang-butir2-20261215-2118.sql` (tidak di-commit). Lalu `php artisan migrate` di `kasir` (batch 8): kedua akun di-soft-delete, peran tinggal admin dan kasir, data lain tetap (54 produk, 12 penjualan, 75 mutasi stok, 112 log). Halaman Pengguna di server port 8000 kini menampilkan 1–2 dari 2: Admin Koperasi dan Kasir Satu.
   - Catatan: menjalankan `php artisan migrate:rollback --step=1` di `kasir` akan memunculkan lagi kedua akun dan peran bendahara.
 - **Sebelumnya (15 Des 2026):** revisi akhir butir 4 (permintaan pemilik lewat tangkapan bertanda): tombol nominal cepat 20rb, 50rb, 100rb di keranjang kasir dihapus (tinggal isian uang dan tombol Pas), dan enam isian uang kini otomatis bertitik ribuan saat diketik. Disetujui pemilik, di-commit bersama butir 3 dalam satu commit ("Revisi akhir butir 3 dan 4") dan di-push ke `feature/hapus-anggota-bendahara`.
@@ -69,7 +73,7 @@ Tidak ada yang wajib. Semua butir di bawah kecil, dan sebagian perlu izin karena
   - Peran tinggal admin dan kasir. Di `kasir`, `bendahara@kasir.test` dan `uji11e@kasir.test` kini terhapus-lunak; data lain tidak berubah.
   - Cadangan sebelum migrate: `tmp/revisi-akhir/kasir-sebelum-migrate-butir2-20261215-2025.sql` (tidak di-commit). Cara membatalkan: `php artisan migrate:rollback --step=1`.
   - Pemeriksaan lulus: Pest 518, Vitest 482, tsc, lint, Pint, `vp check`, dan build. Rinciannya di arsip "Revisi akhir", bagian Butir 2.
-- **Berikutnya:** revisi akhir selesai. Semua butir (1 sampai 4) ada di `feature/hapus-anggota-bendahara`, yang dibuat dari `feature/greepy-anim` (belum di-merge ke `main`). Menunggu keputusan pemilik soal PR dan merge; tidak ada pekerjaan lanjutan yang diminta.
+- **Berikutnya:** revisi akhir selesai dan sudah di `main`. Tidak ada pekerjaan lanjutan yang diminta. Nyalakan lagi MySQL dari XAMPP Control Panel sebelum memakai aplikasi atau menjalankan Pest.
   - Bila nanti tabel anggota dan simpanan mau dibersihkan, ikuti "Cara membersihkan nanti" di bagian Butir 1 (dengan persetujuan pemilik).
 - **Sebelumnya (15 Des 2026):** revisi akhir butir 1 (hapus anggota dan simpanan) disetujui pemilik, di-commit di cabang `feature/hapus-anggota-bendahara` (commit "Revisi akhir butir 1: hapus anggota dan simpanan"), dan di-push. Tanpa PR dan tanpa merge.
   - Kode, halaman, REST API, kolom anggota di kasir dan struk, data contoh, tes, dan dokumen anggota dan simpanan dihapus. Tabel `members`, `savings_ledger`, dan kolom `sales.member_id` sengaja dibiarkan beserta isinya; tidak ada migration baru.
