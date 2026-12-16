@@ -37,7 +37,7 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
 
     Route::get('koreksi-stok', [StockAdjustmentController::class, 'create'])->name('stock-adjustments.create');
 
-    // Supplier (Tahap 6B): data master, dinonaktifkan bukan dihapus.
+    // Supplier (Tahap 6B): data master, dinonaktifkan atau (sejak 16 Des 2026) dihapus lunak.
     Route::get('supplier', [SupplierController::class, 'index'])->name('suppliers.index');
     Route::get('supplier/baru', [SupplierController::class, 'create'])->name('suppliers.create');
     Route::get('supplier/{supplier}/ubah', [SupplierController::class, 'edit'])->name('suppliers.edit');

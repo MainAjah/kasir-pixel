@@ -23,6 +23,7 @@ dataset('endpoint inventaris admin', [
     'buat produk' => ['POST', '/api/v1/inventaris/produk'],
     'satu produk' => ['GET', '/api/v1/inventaris/produk/{produk}'],
     'ubah produk' => ['PUT', '/api/v1/inventaris/produk/{produk}'],
+    'hapus produk' => ['DELETE', '/api/v1/inventaris/produk/{produk}'],
     'unggah gambar' => ['POST', '/api/v1/inventaris/produk/{produk}/gambar'],
     'lepas gambar' => ['DELETE', '/api/v1/inventaris/produk/{produk}/gambar'],
     'daftar kategori' => ['GET', '/api/v1/kategori'],
@@ -35,6 +36,7 @@ dataset('endpoint inventaris admin', [
     'ubah supplier' => ['PUT', '/api/v1/supplier/{supplier}'],
     'nonaktifkan supplier' => ['POST', '/api/v1/supplier/{supplier}/nonaktifkan'],
     'aktifkan supplier' => ['POST', '/api/v1/supplier/{supplier}/aktifkan'],
+    'hapus supplier' => ['DELETE', '/api/v1/supplier/{supplier}'],
     'daftar penerimaan' => ['GET', '/api/v1/penerimaan'],
     'catat penerimaan' => ['POST', '/api/v1/penerimaan'],
     'detail penerimaan' => ['GET', '/api/v1/penerimaan/{penerimaan}'],
@@ -103,9 +105,13 @@ test('kasir tidak mengubah data inventaris walau isian sah', function (string $r
         'lines' => [['product_id' => $teh->id, 'product_unit_id' => $teh->baseUnit->id, 'qty' => 9]],
     ])->assertForbidden();
     $this->putJson("/api/v1/inventaris/produk/{$teh->id}", ['sku' => 'X', 'name' => 'Ganti'])->assertForbidden();
+    $this->deleteJson("/api/v1/inventaris/produk/{$teh->id}")->assertForbidden();
+    $this->deleteJson("/api/v1/supplier/{$supplier->id}")->assertForbidden();
 
     expect(Category::count())->toBe(0)
         ->and($supplier->fresh()->is_active)->toBeTrue()
+        ->and($supplier->fresh()->trashed())->toBeFalse()
+        ->and($teh->fresh()->trashed())->toBeFalse()
         ->and($teh->currentStock())->toBe(5)
         ->and($teh->fresh()->name)->toBe('Teh Botol')
         ->and(StockEntry::count())->toBe(0);

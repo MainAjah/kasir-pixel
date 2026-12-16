@@ -66,10 +66,12 @@ Jawaban `200` `{"message": "Token dicabut."}`. Setelah itu token tidak berlaku l
 | `GET` | `/inventaris/produk` | kasir, admin | Daftar Barang berhalaman, termasuk produk nonaktif |
 | `GET` | `/inventaris/opsi` | admin | Pilihan form: kategori, produk aktif + satuan, supplier aktif |
 | `POST`, `GET`, `PUT` | `/inventaris/produk`, `/inventaris/produk/{id}` | admin | Tambah, isi form, ubah (termasuk aktif/nonaktif) |
+| `DELETE` | `/inventaris/produk/{id}` | admin | Hapus lunak produk (16 Des 2026) |
 | `POST`, `DELETE` | `/inventaris/produk/{id}/gambar` | admin | Unggah atau lepas gambar barang |
 | `GET`, `POST`, `PUT`, `DELETE` | `/kategori`, `/kategori/{id}` | admin | Kategori |
 | `GET`, `POST`, `PUT` | `/supplier`, `/supplier/{id}` | admin | Supplier |
 | `POST` | `/supplier/{id}/nonaktifkan`, `/supplier/{id}/aktifkan` | admin | Aktif/nonaktif supplier |
+| `DELETE` | `/supplier/{id}` | admin | Hapus lunak supplier (16 Des 2026) |
 | `GET`, `POST` | `/penerimaan`, `/penerimaan/{id}` | admin | Barang masuk: daftar, catat, detail |
 | `POST` | `/koreksi-stok` | admin | Saldo awal atau koreksi tambah/kurang |
 | `GET` | `/stok-keluar` | admin | Mutasi yang mengurangi stok |
@@ -364,6 +366,24 @@ PUT  /api/v1/inventaris/produk/{id}
 - **Gambar:**
   - saat menambah produk, gambar boleh ikut dikirim sebagai multipart (isian `image`, PNG/WebP/GIF/JPG paling besar 2 MB);
   - saat mengubah, gambar lewat `POST /inventaris/produk/{id}/gambar` (multipart, isian `image`) dan dilepas lewat `DELETE` ke alamat yang sama.
+
+### Hapus produk dan supplier (16 Des 2026)
+
+```http
+DELETE /api/v1/inventaris/produk/{id}
+DELETE /api/v1/supplier/{id}
+```
+
+Keduanya hapus lunak (`deleted_at`), khusus admin (kasir `403`, tamu `401`), dan dicatat di log aktivitas (`product.deleted`, `supplier.deleted`).
+
+- **Produk:**
+  - boleh dihapus walau stoknya belum 0; ledger stok, nota, dan penerimaan lama tidak diubah;
+  - satuannya ikut dihapus lunak dan barcode-nya dikosongkan, sehingga barcode itu bisa dipakai produk baru (barcode lama tercatat di log); SKU tidak dipakai ulang;
+  - ditolak `422` di `product` bila produk ada di penjualan yang belum dibatalkan pada shift kasir yang masih buka, karena penjualan itu masih bisa dibatalkan dan pembatalan perlu produknya: "Produk {nama} ada di penjualan shift kasir yang masih buka. Hapus setelah shift ditutup.";
+  - jawaban: `{"message": "Produk {nama} dihapus."}`.
+- **Supplier:**
+  - boleh dihapus kapan saja; hilang dari daftar dan dari pilihan Barang masuk, tetapi detail penerimaan lama tetap menampilkan nama, kontak, dan alamatnya;
+  - jawaban: `{"message": "Supplier {nama} dihapus."}`.
 
 ### Barang masuk dan Penyesuaian stok
 

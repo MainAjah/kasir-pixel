@@ -127,6 +127,9 @@ Route::prefix('v1')->name('api.')->group(function () {
                 ->whereNumber('product')->name('inventory.products.show');
             Route::put('inventaris/produk/{product}', [InventoryProductController::class, 'update'])
                 ->whereNumber('product')->name('inventory.products.update');
+            // 16 Des 2026: hapus lunak (DeleteProduct), ditolak selama ada di penjualan shift yang masih buka.
+            Route::delete('inventaris/produk/{product}', [InventoryProductController::class, 'destroy'])
+                ->whereNumber('product')->name('inventory.products.destroy');
             Route::post('inventaris/produk/{product}/gambar', [ProductImageController::class, 'store'])
                 ->whereNumber('product')->name('inventory.products.image.store');
             Route::delete('inventaris/produk/{product}/gambar', [ProductImageController::class, 'destroy'])
@@ -149,6 +152,9 @@ Route::prefix('v1')->name('api.')->group(function () {
                 ->whereNumber('supplier')->name('suppliers.deactivate');
             Route::post('supplier/{supplier}/aktifkan', [SupplierController::class, 'activate'])
                 ->whereNumber('supplier')->name('suppliers.activate');
+            // 16 Des 2026: hapus lunak (DeleteSupplier).
+            Route::delete('supplier/{supplier}', [SupplierController::class, 'destroy'])
+                ->whereNumber('supplier')->name('suppliers.destroy');
 
             Route::get('penerimaan', [StockReceiptController::class, 'index'])->name('stock-receipts.index');
             Route::post('penerimaan', [StockReceiptController::class, 'store'])->name('stock-receipts.store');

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\Inventory;
 
+use App\Actions\Suppliers\DeleteSupplier;
 use App\Actions\Suppliers\SaveSupplier;
 use App\Actions\Suppliers\SetSupplierActive;
 use App\Http\Controllers\Controller;
@@ -10,7 +11,7 @@ use App\Models\Supplier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
-/** Supplier lewat REST API (Tahap 11B, admin): data master, dinonaktifkan bukan dihapus. */
+/** Supplier lewat REST API (Tahap 11B, admin): data master, dinonaktifkan atau dihapus lunak (16 Des 2026). */
 class SupplierController extends Controller
 {
     public function index(): JsonResponse
@@ -77,6 +78,14 @@ class SupplierController extends Controller
             'message' => "Supplier {$supplier->name} diaktifkan.",
             'data' => $this->present($supplier),
         ]);
+    }
+
+    /** Hapus lunak (DeleteSupplier): penerimaan lama tetap menampilkan supplier ini. */
+    public function destroy(Request $request, Supplier $supplier, DeleteSupplier $action): JsonResponse
+    {
+        $action->handle($supplier, $request->user()->id);
+
+        return response()->json(['message' => "Supplier {$supplier->name} dihapus."]);
     }
 
     /** @return array<string, mixed> */

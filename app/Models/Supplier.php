@@ -11,7 +11,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 
 /**
- * Data master supplier (Tahap 6B). Dinonaktifkan, tidak dihapus.
+ * Data master supplier (Tahap 6B). Dinonaktifkan, atau sejak 16 Des 2026 dihapus
+ * lunak (DeleteSupplier); penerimaan lama tetap membacanya lewat withTrashed().
  *
  * @property int $id
  * @property string $name

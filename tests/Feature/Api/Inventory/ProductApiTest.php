@@ -1,11 +1,17 @@
 <?php
 
 use App\Actions\Inventory\AdjustStock;
+use App\Actions\Pos\CloseShift;
+use App\Actions\Pos\CompleteSale;
+use App\Actions\Pos\VoidSale;
 use App\Actions\Reports\InventoryReport;
 use App\Enums\StockMovementType;
 use App\Models\ActivityLog;
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\ProductUnit;
+use App\Models\SaleItem;
+use App\Models\StockMovement;
 use App\Models\Supplier;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
@@ -193,4 +199,73 @@ test('aturan satuan dari SaveProduct dijawab 422', function () {
     ]))->assertUnprocessable();
 
     expect(Product::count())->toBe(0);
+});
+
+// --- Hapus produk (16 Des 2026) ------------------------------------------------
+
+test('admin menghapus produk walau stoknya belum 0: hapus lunak, ledger dan nota tetap, barcode bebas lagi', function () {
+    $teh = produkSiapJual(7, 5000, 'Teh Botol');
+    $teh->baseUnit->update(['barcode' => '899111']);
+    [$kasir, $shift] = kasirDenganShift();
+    app(CompleteSale::class)->handle($kasir, [['product_unit_id' => $teh->baseUnit->id, 'qty' => 2]], 10000);
+    app(CloseShift::class)->handle($shift, $kasir, $shift->fresh()->computeExpectedCash());
+    $movements = StockMovement::count();
+
+    $this->deleteJson("/api/v1/inventaris/produk/{$teh->id}")
+        ->assertOk()
+        ->assertJsonPath('message', 'Produk Teh Botol dihapus.');
+
+    $trashed = Product::withTrashed()->findOrFail($teh->id);
+    $unit = ProductUnit::withTrashed()->findOrFail($teh->baseUnit->id);
+    $log = ActivityLog::where('action', 'product.deleted')->sole();
+
+    expect($trashed->trashed())->toBeTrue()
+        ->and($unit->trashed())->toBeTrue()
+        ->and($unit->barcode)->toBeNull()
+        ->and(StockMovement::count())->toBe($movements)
+        ->and($trashed->currentStock())->toBe(5)
+        ->and(SaleItem::where('product_id', $teh->id)->value('product_name'))->toBe('Teh Botol')
+        ->and($log->user_id)->toBe($this->admin->id)
+        ->and($log->properties)->toMatchArray(['sku' => $teh->sku, 'stock' => 5, 'barcodes' => ['899111']]);
+
+    $this->getJson('/api/v1/inventaris/produk')->assertOk()->assertJsonPath('total', 0);
+    $this->getJson("/api/v1/inventaris/produk/{$teh->id}")->assertNotFound();
+
+    // Barcode produk terhapus boleh dipakai produk baru; SKU tidak dipakai ulang.
+    $this->postJson('/api/v1/inventaris/produk', dataProdukApi([
+        'units' => [['name' => 'botol', 'conversion' => 1, 'sell_price' => 3500, 'barcode' => '899111', 'is_base' => true]],
+    ]))->assertCreated();
+    $this->postJson('/api/v1/inventaris/produk', dataProdukApi(['sku' => $teh->sku, 'units' => [
+        ['name' => 'botol', 'conversion' => 1, 'sell_price' => 3500, 'barcode' => null, 'is_base' => true],
+    ]]))->assertUnprocessable()->assertJsonValidationErrors('sku');
+});
+
+test('hapus produk ditolak 422 selama ada di penjualan shift yang masih buka, lalu boleh setelah shift ditutup', function () {
+    $teh = produkSiapJual(5, 5000, 'Teh Botol');
+    [$kasir, $shift] = kasirDenganShift();
+    app(CompleteSale::class)->handle($kasir, [['product_unit_id' => $teh->baseUnit->id, 'qty' => 1]], 5000);
+
+    $this->deleteJson("/api/v1/inventaris/produk/{$teh->id}")
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['product' => 'Produk Teh Botol ada di penjualan shift kasir yang masih buka. Hapus setelah shift ditutup.']);
+
+    expect($teh->fresh()->trashed())->toBeFalse()
+        ->and($teh->baseUnit->fresh()->trashed())->toBeFalse()
+        ->and(ActivityLog::where('action', 'product.deleted')->count())->toBe(0);
+
+    app(CloseShift::class)->handle($shift, $kasir, $shift->fresh()->computeExpectedCash());
+
+    $this->deleteJson("/api/v1/inventaris/produk/{$teh->id}")->assertOk();
+    expect(Product::withTrashed()->findOrFail($teh->id)->trashed())->toBeTrue();
+});
+
+test('penjualan yang sudah dibatalkan tidak menghalangi hapus produk walau shift masih buka', function () {
+    $teh = produkSiapJual(5, 5000, 'Teh Botol');
+    [$kasir] = kasirDenganShift();
+    $sale = app(CompleteSale::class)->handle($kasir, [['product_unit_id' => $teh->baseUnit->id, 'qty' => 1]], 5000);
+    app(VoidSale::class)->handle($sale, $this->admin, 'salah input');
+
+    $this->deleteJson("/api/v1/inventaris/produk/{$teh->id}")->assertOk();
+
+    expect(Product::withTrashed()->findOrFail($teh->id)->currentStock())->toBe(5);
 });

@@ -31,7 +31,7 @@ class AccessMap
             self::row('riwayat', 'Riwayat penjualan', [Role::Admin, Role::Kasir], 'pos.sales.index'),
             self::row('batal', 'Batalkan penjualan', $admin, null),
             self::row('produk-lihat', 'Lihat daftar produk dan stok', [Role::Admin, Role::Kasir], 'products.index'),
-            self::row('produk-kelola', 'Tambah dan ubah produk', $admin, 'products.create'),
+            self::row('produk-kelola', 'Tambah, ubah, dan hapus produk', $admin, 'products.create'),
             self::row('kategori', 'Kategori', $admin, 'categories.index'),
             self::row('barang-masuk', 'Barang masuk', $admin, 'stock-receipts.index'),
             self::row('stok-keluar', 'Stok keluar (daftar mutasi)', $admin, 'stock-out.index'),

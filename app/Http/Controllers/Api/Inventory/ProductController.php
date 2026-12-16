@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\Inventory;
 
+use App\Actions\Inventory\DeleteProduct;
 use App\Actions\Inventory\SaveProduct;
 use App\Actions\Inventory\SetProductImage;
 use App\Http\Controllers\Controller;
@@ -13,8 +14,8 @@ use Illuminate\Http\Request;
 
 /**
  * Kelola produk lewat REST API (Tahap 11B). Daftar boleh dibaca kasir dan admin
- * (termasuk produk nonaktif, ditandai); membuat dan mengubah hanya admin (dijaga
- * rute). Aturan produk dan satuan tetap di SaveProduct.
+ * (termasuk produk nonaktif, ditandai); membuat, mengubah, dan menghapus hanya admin
+ * (dijaga rute). Aturan produk dan satuan tetap di SaveProduct dan DeleteProduct.
  */
 class ProductController extends Controller
 {
@@ -83,6 +84,14 @@ class ProductController extends Controller
             'message' => 'Produk diperbarui.',
             'data' => $this->present($product->fresh()),
         ]);
+    }
+
+    /** Hapus lunak (DeleteProduct): ditolak 422 selama produk ada di penjualan shift yang masih buka. */
+    public function destroy(Request $request, Product $product, DeleteProduct $action): JsonResponse
+    {
+        $action->handle($product, $request->user()->id);
+
+        return response()->json(['message' => "Produk {$product->name} dihapus."]);
     }
 
     /** @return array<string, mixed> */

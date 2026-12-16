@@ -7,7 +7,7 @@ use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Laravel\Sanctum\Sanctum;
 
-/* Supplier lewat REST API (Tahap 11B, admin): data master, dinonaktifkan bukan dihapus. */
+/* Supplier lewat REST API (Tahap 11B, admin): data master, dinonaktifkan atau (sejak 16 Des 2026) dihapus lunak. */
 
 beforeEach(function () {
     $this->seed(RoleSeeder::class);
@@ -81,4 +81,36 @@ test('daftar supplier berhalaman: aktif dulu, dengan jumlah penerimaannya', func
         ->assertJsonPath('data.0.name', 'B Aktif')
         ->assertJsonPath('data.0.entries', 1)
         ->assertJsonPath('data.1.is_active', false);
+});
+
+test('admin menghapus supplier (hapus lunak): hilang dari daftar dan pilihan, penerimaan lama tetap menampilkannya', function () {
+    $supplier = Supplier::factory()->create(['name' => 'CV Lama', 'contact' => '0811']);
+    $mie = produkSiapJual(0);
+    $entry = app(ReceiveStock::class)->handle($this->admin->id, [
+        ['product_id' => $mie->id, 'product_unit_id' => $mie->baseUnit->id, 'qty' => 5],
+    ], supplierId: $supplier->id);
+
+    $this->deleteJson("/api/v1/supplier/{$supplier->id}")
+        ->assertOk()
+        ->assertJsonPath('message', 'Supplier CV Lama dihapus.');
+
+    $log = ActivityLog::where('action', 'supplier.deleted')->sole();
+
+    expect(Supplier::withTrashed()->findOrFail($supplier->id)->trashed())->toBeTrue()
+        ->and($log->user_id)->toBe($this->admin->id)
+        ->and($log->properties)->toMatchArray(['name' => 'CV Lama', 'entries' => 1]);
+
+    $this->getJson('/api/v1/supplier')->assertOk()->assertJsonPath('total', 0);
+    $this->getJson("/api/v1/supplier/{$supplier->id}")->assertNotFound();
+    $this->getJson('/api/v1/inventaris/opsi')->assertOk()->assertJsonCount(0, 'data.suppliers');
+    $this->getJson("/api/v1/penerimaan/{$entry->id}")
+        ->assertOk()
+        ->assertJsonPath('data.supplier.name', 'CV Lama')
+        ->assertJsonPath('data.supplier.contact', '0811');
+
+    // Supplier terhapus tidak bisa dipilih lagi saat mencatat barang masuk.
+    $this->postJson('/api/v1/penerimaan', [
+        'supplier_id' => $supplier->id,
+        'lines' => [['product_id' => $mie->id, 'product_unit_id' => $mie->baseUnit->id, 'qty' => 1]],
+    ])->assertUnprocessable()->assertJsonValidationErrors('supplier_id');
 });
