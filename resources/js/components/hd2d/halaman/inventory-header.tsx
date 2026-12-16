@@ -1,4 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
+import { useEffect } from 'react';
 import InventorySummaryController from '@/actions/App/Http/Controllers/Api/Inventory/InventorySummaryController';
 import ProductController from '@/actions/App/Http/Controllers/Inventory/ProductController';
 import StockOutController from '@/actions/App/Http/Controllers/Inventory/StockOutController';
@@ -25,13 +26,22 @@ export type InventoryTab = 'barang' | 'masuk' | 'keluar';
  */
 export default function HdInventoryHeader({
     active,
+    refresh = 0,
 }: {
     active: InventoryTab;
+    /** Naikkan setelah data berubah di halaman (mis. produk dihapus) agar kartu angka dimuat ulang. */
+    refresh?: number;
 }) {
     const isAdmin = usePage().props.auth.roles.includes('admin');
-    const { data } = useApi<{ data: InventoryStats }>(
+    const { data, reload } = useApi<{ data: InventoryStats }>(
         InventorySummaryController.url(),
     );
+
+    useEffect(() => {
+        if (refresh > 0) {
+            reload();
+        }
+    }, [refresh, reload]);
     const stats = data?.data ?? null;
     const angka = (key: keyof InventoryStats) =>
         stats ? formatNumber(stats[key]) : '…';

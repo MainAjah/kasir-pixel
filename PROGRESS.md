@@ -19,9 +19,11 @@ Aplikasi tugas kuliah Laravel untuk toko koperasi: kasir, inventaris berbasis le
 | Revisi akhir | Butir 3: gurita biru (penjaga Inventaris) dihapus dari halaman | Selesai, di-commit di `feature/hapus-anggota-bendahara` (bersama butir 4), di-merge ke `main` |
 | Revisi akhir | Butir 4: tombol 20rb, 50rb, 100rb dihapus; isian uang bertitik ribuan | Selesai, di-commit di `feature/hapus-anggota-bendahara` (bersama butir 3), di-merge ke `main` |
 | Tambahan | T: Hard Problem checkout all-or-nothing (audit, perbaikan bacaan stok berkunci, daftar semua barang gagal, dialog penolakan, demo dua jendela, `docs/hard-problem.md`) | Selesai, disetujui pemilik, di-commit dan di-push ke `origin/feature/hard-problem` (tanpa PR, belum di-merge) |
+| Tambahan | Tombol Hapus di halaman Produk dan Supplier (hapus lunak; produk ditolak selama ada di penjualan shift yang masih buka) | Selesai, di-commit di `feature/hard-problem` (server dan tampilan, commit terpisah dari Tahap T), tanpa PR |
 | 3, bonus | 7: SHU dan pinjaman sederhana | Tidak dikerjakan |
 | 3, bonus | 8: Reverb dan layar diorama terpisah | Tidak dikerjakan |
 
+- **Tes (16 Des 2026, tombol Hapus):** Pest 528 (3.375 assertion, +8), Vitest 492, ditambah Pint, tsc, `vp lint`, `vp check`, build, dan PHPStan (`--memory-limit=1G`, 0 galat), semuanya lulus.
 - **Tes (16 Des 2026, Tahap T):** Pest 520 (3.314 assertion, +2 tes regresi), Vitest 492, ditambah Pint, tsc, `vp lint`, `vp check`, build, dan PHPStan (`--memory-limit=1G`, 0 galat), semuanya lulus.
 - **Tes (15 Des 2026, revisi akhir butir 2):** Pest 518 (3.299 assertion), Vitest 482, ditambah Pint, tsc, lint, `vp check`, dan build, semuanya lulus. Butir 1: Pest 548 (3.389 assertion), Vitest 482, ditambah Pint, tsc, lint, `vp check`, dan build, semuanya lulus. Sebelumnya (14 Des, Tahap H): Pest 638, Vitest 484; selisihnya tes anggota dan simpanan yang dihapus (rincian di arsip "Revisi akhir").
 - **Dokumentasi:**
@@ -63,7 +65,20 @@ Tidak ada yang wajib. Semua butir di bawah kecil, dan sebagian perlu izin karena
 
 ## Keadaan terakhir dan langkah berikutnya
 
-- **Terakhir (16 Des 2026): Tahap T (Hard Problem all-or-nothing) selesai, disetujui pemilik, dan di-commit** dalam satu commit (`cc684f7`, "Tahap T: checkout all-or-nothing …"). Atas permintaan pemilik ("Push ke GitHub"), cabang di-push ke `origin/feature/hard-problem` dan kini melacaknya. Tanpa PR dan tanpa merge. Dikerjakan di cabang `feature/hard-problem` (dari `main` `3fbe026`), di worktree `D:\Kasir\.claude\worktrees\hard-problem`, karena `D:\Kasir` sedang dipakai sesi lain di `feature/hapus-anggota-bendahara`. Sebelum push, upstream cabang sengaja dikosongkan agar tidak ter-push ke `main`.
+- **Terakhir (16 Des 2026): tombol Hapus di halaman Produk dan Supplier selesai dan di-commit** dalam dua commit (server beserta tes dan `docs/api.md`, lalu tampilan), terpisah dari commit Tahap T (`cc684f7`, `0af9f17`). Atas permintaan pemilik ("tambahkan tombol hapus di halaman produk, supplier"), dikerjakan di cabang yang sama (`feature/hard-problem`), tanpa cabang baru dan tanpa PR ("tidak usah di masukkan ke pr").
+  - **Keputusan pemilik:**
+    - produk dan supplier boleh dihapus kapan saja (hapus lunak), juga produk yang stoknya belum 0;
+    - "B: tolak hapus": produk yang ada di penjualan belum dibatalkan pada shift kasir yang masih buka ditolak, karena pembatalan penjualan itu akan gagal bila produknya sudah terhapus.
+  - **Server:** `DeleteProduct` dan `DeleteSupplier`, `DELETE /api/v1/inventaris/produk/{id}` dan `DELETE /api/v1/supplier/{id}` (admin), dan log `product.deleted` / `supplier.deleted`.
+  - **Tampilan:** ikon tempat sampah merah di kolom Aksi, dan modal konfirmasi berfokus awal di Batal. Penolakan tampil di dalam modal (`role="alert"`), lalu fokus kembali ke Batal.
+  - **Pemeriksaan lulus:** Pest 528, Vitest 492, tsc, `vp lint`, Pint, `vp check`, build, dan PHPStan.
+  - **Tangkapan:** 1366×768 dan 1920×1080 di `tmp/hapus/` (tidak di-commit), dari server uji 8003 dengan `kasir_test`. Database `kasir` tidak disentuh.
+  - Rinciannya di arsip "Tombol Hapus produk dan supplier".
+- **Berikutnya** (permintaan pemilik):
+  - uji dua jendela di `kasir_test`: kasir mengisi keranjang 5 barang, admin menghapus salah satunya, lalu kasir menekan Bayar;
+  - perbaiki secara minimal bila hasilnya bukan penolakan utuh yang jelas;
+  - tambahkan skenario itu ke `docs/demo.md`, lalu push ke `origin/feature/hard-problem` (tanpa PR, tanpa merge).
+- **Sebelumnya (16 Des 2026): Tahap T (Hard Problem all-or-nothing) selesai, disetujui pemilik, dan di-commit** dalam satu commit (`cc684f7`, "Tahap T: checkout all-or-nothing …"). Atas permintaan pemilik ("Push ke GitHub"), cabang di-push ke `origin/feature/hard-problem` dan kini melacaknya. Tanpa PR dan tanpa merge. Dikerjakan di cabang `feature/hard-problem` (dari `main` `3fbe026`), di worktree `D:\Kasir\.claude\worktrees\hard-problem`, karena `D:\Kasir` sedang dipakai sesi lain di `feature/hapus-anggota-bendahara`. Sebelum push, upstream cabang sengaja dikosongkan agar tidak ter-push ke `main`.
   - Catatan ini sendiri di-commit sesudahnya di cabang yang sama.
   - **Bug nyata ditemukan dan diperbaiki:** dua kasir bisa menjual barang terakhir bersamaan. Saldo dibaca dari foto data (snapshot) `REPEATABLE READ`, bukan dengan bacaan berkunci. Perbaikannya di `AdjustStock`, dengan satu tes regresi.
   - **Perbaikan lain:**
@@ -165,6 +180,57 @@ Tidak ada yang wajib. Semua butir di bawah kecil, dan sebagian perlu izin karena
 # Arsip catatan tahap
 
 Catatan rinci tiap tahap, yang terbaru di atas. Butir terbuka di dalam catatan lama sudah dirangkum di bagian "Butir terbuka" di atas; yang tidak ada di sana sudah diselesaikan di tahap berikutnya.
+
+## Tombol Hapus produk dan supplier (16 Des 2026, di-commit)
+
+**Permintaan:** "tambahkan tombol hapus di halaman produk, supplier".
+
+**Keputusan pemilik:**
+- Produk: "Kapan saja", juga bila stok belum 0.
+- Supplier: "Kapan saja"; tombol Nonaktifkan tetap ada untuk menyembunyikan sementara.
+- Benturan dengan pembatalan penjualan: "B: tolak hapus".
+  - Pembatalan hanya bisa selama shift kasir masih buka, dan `AdjustStock::reverse()` mencari produk tanpa `withTrashed`.
+  - Jadi produk yang ada di penjualan belum dibatalkan pada shift yang masih buka tidak boleh dihapus. Pesannya: "Produk {nama} ada di penjualan shift kasir yang masih buka. Hapus setelah shift ditutup."
+  - Setelah shift ditutup, atau penjualannya dibatalkan, produk boleh dihapus.
+- Tanpa cabang baru dan tanpa PR.
+
+**Server:**
+- `app/Actions/Inventory/DeleteProduct.php` (baru), dalam satu transaksi:
+  - mengunci baris produk lebih dulu, agar checkout yang berjalan bersamaan terlihat;
+  - memeriksa penjualan pada shift terbuka;
+  - mengosongkan barcode dan menghapus lunak semua satuannya, lalu menghapus lunak produknya;
+  - mencatat `product.deleted` (SKU, nama, sisa stok, barcode lama).
+  - Ledger stok, `sale_items`, dan penerimaan tidak diubah. SKU tetap unik dan tidak dipakai ulang.
+- `app/Actions/Suppliers/DeleteSupplier.php` (baru): hapus lunak dan log `supplier.deleted` (nama dan jumlah penerimaan), dalam satu transaksi.
+- `destroy()` di `Api/Inventory/ProductController` dan `Api/Inventory/SupplierController`.
+- Rute `inventory.products.destroy` dan `suppliers.destroy` di grup admin `routes/api.php`.
+- Label Hak akses "Tambah, ubah, dan hapus produk" (`AccessMap`).
+- Jalur baca yang sudah ada sudah tahan data terhapus: detail penerimaan memuat supplier dan produk `withTrashed`, laporan penjualan memakai `Product::withTrashed()`, dan pilihan supplier di Barang masuk hanya yang aktif dan belum dihapus.
+
+**Tampilan:**
+- `GLYPHS.hapus` (tempat sampah 8×8) di `pixel-glyph.tsx`, dan `.hd-tombol-ikon--hapus` (merah palet `--hd-merah`) di `hd2d-halaman.css`.
+- `components/hd2d/halaman/delete-button.tsx` (baru):
+  - tombol ikon berlabel "Hapus {nama}";
+  - modal konfirmasi berfokus awal di Batal;
+  - penolakan `422` tampil di dalam modal dengan `role="alert"`, lalu fokus kembali ke Batal;
+  - toast sukses dari server.
+- Produk: ikon Hapus paling kanan di kolom Aksi (setelah Kartu stok dan Ubah). Modal menyebut sisa stok yang ikut hilang dari daftar. Kartu angka di kepala ikut dimuat ulang (`HdInventoryHeader` prop `refresh`).
+- Supplier: ikon Hapus paling kanan, setelah Nonaktifkan. Teks pengantar menyebut "nonaktif atau dihapus".
+
+**Tes Pest (+8, jadi 528):**
+- `ProductApiTest` (3):
+  - hapus dengan stok 5 (ledger, nota, dan barcode bebas lagi; SKU tetap ditolak);
+  - ditolak `422` selama shift buka, lalu boleh setelah `CloseShift`;
+  - penjualan yang sudah dibatalkan tidak menghalangi.
+- `SupplierApiTest` (1): hilang dari daftar dan pilihan, detail penerimaan lama tetap menampilkan nama dan kontak, dan tidak bisa dipilih lagi di `POST /penerimaan`.
+- `InventoryAccessApiTest`: dua endpoint baru di dataset (tamu `401`, kasir `403`, +4), dan kasir tidak bisa menghapus.
+
+**Uji di browser** (server 8003, `kasir_test` diisi ulang dengan `migrate:fresh --seed`):
+- Air galon 19 L terhapus. Toast muncul, baris hilang, dan kartu Total produk turun 36 → 35.
+- Beras 5 kg dijual di shift kasir yang masih buka, lalu hapusnya ditolak dengan pesan di dalam modal.
+- Supplier CV Sumber Pangan terhapus. Penerimaan BM-20261216-0001 masih menampilkan nama, kontak, dan alamatnya, dan pilihan supplier di Barang masuk tinggal UD Tirta Jaya.
+- Konsol hanya berisi `422` dari penolakan yang disengaja.
+- Tangkapan ada di `tmp/hapus/` (1366×768 dan 1920×1080: daftar, modal, ditolak, supplier, modal supplier).
 
 ## Tahap T: Hard Problem checkout all-or-nothing (16 Des 2026, disetujui dan di-commit)
 

@@ -7,6 +7,7 @@ import HdButton from '@/components/hd2d/button';
 import { HdApiError, HdApiLoading } from '@/components/hd2d/halaman/api-status';
 import HdBadge, { STOCK_BADGE } from '@/components/hd2d/halaman/badge';
 import HdCheckbox from '@/components/hd2d/halaman/checkbox';
+import HdDeleteButton from '@/components/hd2d/halaman/delete-button';
 import HdInventoryHeader from '@/components/hd2d/halaman/inventory-header';
 import HdPagination from '@/components/hd2d/halaman/pagination';
 import HdProductThumb from '@/components/hd2d/halaman/product-thumb';
@@ -38,6 +39,16 @@ type Row = {
 
 const STATUS_ORDER = { habis: 0, menipis: 1, aman: 2 } as const;
 
+/** Akibat menghapus produk, untuk modal konfirmasi (hapus lunak, 16 Des 2026). */
+function deleteDetail(p: Row): string {
+    const leftover =
+        p.stock > 0
+            ? ` Stok tersisa ${formatNumber(p.stock)} ${p.base_unit ?? ''} ikut hilang dari daftar.`
+            : '';
+
+    return `Produk hilang dari daftar, kasir, dan laporan inventaris.${leftover} Riwayat penjualan, struk, dan penerimaan lama tetap tersimpan.`;
+}
+
 /** Kolom yang bisa diurutkan (di browser, baris halaman ini saja). */
 const COLUMNS: SortColumns<Row> = {
     barang: { label: 'Barang', value: (p) => p.name },
@@ -57,7 +68,8 @@ const COLUMNS: SortColumns<Row> = {
  * Inventaris di pojok dihapus 15 Des 2026). Data dan perilaku tetap sejak
  * Tahap 11B: daftar dari
  * `GET /api/v1/inventaris/produk` dengan pencarian dan halaman dari query
- * alamat halaman. Kasir hanya membaca; ikon aksi khusus admin.
+ * alamat halaman. Kasir hanya membaca; ikon aksi khusus admin. Sejak 16 Des 2026
+ * ada ikon Hapus (hapus lunak lewat `DELETE /api/v1/inventaris/produk/{id}`).
  */
 export default function ProdukIndex() {
     // Kasir hanya membaca; mengelola produk khusus admin.
@@ -80,6 +92,8 @@ export default function ProdukIndex() {
     });
     const [q, setQ] = useState(filters.q);
     const [low, setLow] = useState(filters.menipis);
+    // Naik setiap kali produk dihapus, supaya kartu angka di kepala ikut dimuat ulang.
+    const [changes, setChanges] = useState(0);
     const sort = useTableSort(products?.data ?? [], COLUMNS);
 
     function search(nextQ = q, nextLow = low) {
@@ -99,7 +113,7 @@ export default function ProdukIndex() {
         <>
             <Head title="Produk" />
 
-            <HdInventoryHeader active="barang" />
+            <HdInventoryHeader active="barang" refresh={changes} />
 
             <div className="hd-alat">
                 <form
@@ -267,6 +281,20 @@ export default function ProdukIndex() {
                                                         rows={GLYPHS.ubah}
                                                     />
                                                 </Link>
+                                                <HdDeleteButton
+                                                    name={p.name}
+                                                    kind="produk"
+                                                    url={ApiProductController.destroy.url(
+                                                        p.id,
+                                                    )}
+                                                    detail={deleteDetail(p)}
+                                                    onDeleted={() => {
+                                                        reload();
+                                                        setChanges(
+                                                            (n) => n + 1,
+                                                        );
+                                                    }}
+                                                />
                                             </span>
                                         </td>
                                     )}

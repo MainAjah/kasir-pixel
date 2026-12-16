@@ -4,6 +4,7 @@ import SupplierController from '@/actions/App/Http/Controllers/Inventory/Supplie
 import HdButton from '@/components/hd2d/button';
 import { HdApiError, HdApiLoading } from '@/components/hd2d/halaman/api-status';
 import HdBadge from '@/components/hd2d/halaman/badge';
+import HdDeleteButton from '@/components/hd2d/halaman/delete-button';
 import HdPagination from '@/components/hd2d/halaman/pagination';
 import HdTable, { HdTh, useTableSort } from '@/components/hd2d/halaman/table';
 import type { SortColumns } from '@/components/hd2d/halaman/table';
@@ -34,9 +35,9 @@ const COLUMNS: SortColumns<SupplierRow> = {
 };
 
 /**
- * Supplier (Tahap 6B, admin): data master, dinonaktifkan bukan dihapus. Sejak
- * Tahap 11B datanya dari `GET /api/v1/supplier`, dan aktif/nonaktif lewat
- * REST API. Tahap B6: tampilan HD-2D.
+ * Supplier (Tahap 6B, admin): data master. Sejak Tahap 11B datanya dari
+ * `GET /api/v1/supplier`, dan aktif/nonaktif lewat REST API. Tahap B6: tampilan
+ * HD-2D. Sejak 16 Des 2026 bisa juga dihapus lunak (ikon Hapus).
  */
 export default function SupplierIndex() {
     const page = usePage();
@@ -58,8 +59,8 @@ export default function SupplierIndex() {
             <div className="hd-alat">
                 <p className="hd-pengantar">
                     Pemasok barang. Supplier aktif bisa dipilih saat mencatat
-                    barang masuk; yang nonaktif tetap tercatat di penerimaan
-                    lama.
+                    barang masuk; yang nonaktif atau dihapus tetap tercatat di
+                    penerimaan lama.
                 </p>
                 <Link
                     href={SupplierController.create()}
@@ -166,6 +167,15 @@ export default function SupplierIndex() {
                                                 ? 'Nonaktifkan'
                                                 : 'Aktifkan'}
                                         </HdButton>
+                                        <HdDeleteButton
+                                            name={s.name}
+                                            kind="supplier"
+                                            url={ApiSupplierController.destroy.url(
+                                                s.id,
+                                            )}
+                                            detail="Supplier hilang dari daftar dan dari pilihan Barang masuk. Penerimaan lama tetap menampilkan nama dan kontaknya. Untuk menyembunyikan sementara, pakai Nonaktifkan."
+                                            onDeleted={reload}
+                                        />
                                     </span>
                                 </td>
                             </tr>

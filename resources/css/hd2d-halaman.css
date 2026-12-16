@@ -249,6 +249,21 @@ body:has(.hd-halaman) [data-sidebar='sidebar'][data-mobile='true'] {
     height: 18px;
 }
 
+/* Hapus (16 Des 2026): merah palet, tetap di kotak ikon yang sama. */
+.hd-tombol-ikon--hapus {
+    color: var(--hd-merah);
+    border-color: rgb(229 122 106 / 0.7);
+}
+
+.hd-tombol-ikon--hapus:hover {
+    color: #fff8e8;
+    background: rgb(229 122 106 / 0.2);
+}
+
+.hd-tombol-ikon--hapus:focus-visible {
+    outline-color: var(--hd-merah);
+}
+
 /* ---- Menu samping (di atas komponen Sidebar shadcn) -------------------- */
 
 /*
