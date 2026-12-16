@@ -19,11 +19,11 @@ Aplikasi tugas kuliah Laravel untuk toko koperasi: kasir, inventaris berbasis le
 | Revisi akhir | Butir 3: gurita biru (penjaga Inventaris) dihapus dari halaman | Selesai, di-commit di `feature/hapus-anggota-bendahara` (bersama butir 4), di-merge ke `main` |
 | Revisi akhir | Butir 4: tombol 20rb, 50rb, 100rb dihapus; isian uang bertitik ribuan | Selesai, di-commit di `feature/hapus-anggota-bendahara` (bersama butir 3), di-merge ke `main` |
 | Tambahan | T: Hard Problem checkout all-or-nothing (audit, perbaikan bacaan stok berkunci, daftar semua barang gagal, dialog penolakan, demo dua jendela, `docs/hard-problem.md`) | Selesai, disetujui pemilik, di-commit dan di-push ke `origin/feature/hard-problem` (tanpa PR, belum di-merge) |
-| Tambahan | Tombol Hapus di halaman Produk dan Supplier (hapus lunak; produk ditolak selama ada di penjualan shift yang masih buka) | Selesai, di-commit di `feature/hard-problem` (server dan tampilan, commit terpisah dari Tahap T), tanpa PR |
+| Tambahan | Tombol Hapus di halaman Produk dan Supplier (hapus lunak; produk ditolak selama ada di penjualan shift yang masih buka) | Selesai, di-commit terpisah dari Tahap T dan di-push ke `origin/feature/hard-problem` (tanpa PR, belum di-merge). Keranjang berisi produk terhapus kini ditolak `409` sebagai barang gagal |
 | 3, bonus | 7: SHU dan pinjaman sederhana | Tidak dikerjakan |
 | 3, bonus | 8: Reverb dan layar diorama terpisah | Tidak dikerjakan |
 
-- **Tes (16 Des 2026, tombol Hapus):** Pest 528 (3.375 assertion, +8), Vitest 492, ditambah Pint, tsc, `vp lint`, `vp check`, build, dan PHPStan (`--memory-limit=1G`, 0 galat), semuanya lulus.
+- **Tes (16 Des 2026, tombol Hapus dan perbaikan keranjang):** Pest 529 (3.384 assertion; +8 fitur hapus, +1 regresi keranjang), Vitest 492, ditambah Pint, tsc, `vp lint`, `vp check`, build, dan PHPStan (`--memory-limit=1G`, 0 galat), semuanya lulus.
 - **Tes (16 Des 2026, Tahap T):** Pest 520 (3.314 assertion, +2 tes regresi), Vitest 492, ditambah Pint, tsc, `vp lint`, `vp check`, build, dan PHPStan (`--memory-limit=1G`, 0 galat), semuanya lulus.
 - **Tes (15 Des 2026, revisi akhir butir 2):** Pest 518 (3.299 assertion), Vitest 482, ditambah Pint, tsc, lint, `vp check`, dan build, semuanya lulus. Butir 1: Pest 548 (3.389 assertion), Vitest 482, ditambah Pint, tsc, lint, `vp check`, dan build, semuanya lulus. Sebelumnya (14 Des, Tahap H): Pest 638, Vitest 484; selisihnya tes anggota dan simpanan yang dihapus (rincian di arsip "Revisi akhir").
 - **Dokumentasi:**
@@ -62,22 +62,32 @@ Tidak ada yang wajib. Semua butir di bawah kecil, dan sebagian perlu izin karena
 | Etalase di adegan tidak dihias ikon barang (teksturnya sudah penuh botol ramuan) | Biarkan, atau ganti isi etalase lewat aset baru |
 | Tahap T butir 5: checkout yang dikirim ulang jaringan bisa membuat dua nota (server belum punya kunci idempoten) | Pilihan di arsip "Tahap T", bagian usulan. Kolom unik `sales.idempotency_key` butuh migration baru (perlu izin); `Cache::add` tanpa ubah skema |
 | Tahap T, catatan samping: log aktivitas Penyesuaian stok ditulis di luar transaksi `AdjustStock` (`StockAdjustmentController`) | Bungkus mutasi dan log dalam satu transaksi bila diminta. Bukan jalur checkout, jadi tidak diubah di Tahap T |
+| Hapus produk: keranjang berisi produk terhapus ditolak dengan kalimat "Stok … tidak cukup: tersedia 0", bukan "sudah dihapus" | Sengaja, agar format galatnya sama dengan `failed_items`. Bisa diberi kalimat sendiri bila diminta |
+| Hapus produk: balapan hapus dan Bayar yang benar-benar bersamaan belum diuji dengan dua proses (urutannya disimpulkan dari kunci dan diuji berurutan) | Uji dengan dua proses PHP seperti Tahap T bila diminta |
+| Hapus produk: bila keranjang memuat produk terhapus sekaligus barang yang stoknya kurang, penolakan pertama hanya menyebut produk terhapus | Kasir mengeluarkan barang itu, lalu penolakan berikutnya menyebut stok yang kurang. Gabungkan bila diminta |
 
 ## Keadaan terakhir dan langkah berikutnya
 
-- **Terakhir (16 Des 2026): tombol Hapus di halaman Produk dan Supplier selesai dan di-commit** dalam dua commit (server beserta tes dan `docs/api.md`, lalu tampilan), terpisah dari commit Tahap T (`cc684f7`, `0af9f17`). Atas permintaan pemilik ("tambahkan tombol hapus di halaman produk, supplier"), dikerjakan di cabang yang sama (`feature/hard-problem`), tanpa cabang baru dan tanpa PR ("tidak usah di masukkan ke pr").
+- **Terakhir (16 Des 2026): tombol Hapus di halaman Produk dan Supplier selesai, di-commit terpisah dari Tahap T, lalu di-push ke `origin/feature/hard-problem`.** Tanpa PR dan tanpa merge. Atas permintaan pemilik ("tambahkan tombol hapus di halaman produk, supplier"), dikerjakan di cabang yang sama (`feature/hard-problem`), tanpa cabang baru.
+  - **Commit:**
+    - Tahap T tetap `cc684f7` dan `0af9f17` (sudah di-push sebelumnya);
+    - fitur hapus: `d959c47` (server, tes, `docs/api.md`), `e25e2e9` (tampilan), perbaikan keranjang (lihat di bawah), lalu commit dokumen ini.
+  - **Uji dua jendela yang diminta pemilik** (`kasir_test`, skrip `tmp/hapus/demo-hapus-di-keranjang.cjs`): kasir mengisi 5 barang dengan Gula pasir 1 kg di urutan ketiga, admin menghapus Gula pasir (diizinkan, belum ada penjualan), lalu kasir menekan Bayar.
+    - **Sebelum perbaikan:** `422` "Ada barang yang tidak ditemukan atau sudah dihapus." Bukan 500, tidak ada nota atau mutasi yang tersisa, dan keranjang utuh, tetapi pesannya tidak menyebut barangnya, barisnya tidak ditandai, dan dialog penolakan Tahap T tidak muncul.
+    - **Perbaikan minimal:** `CompleteSale::ensureNotDeleted` membaca satuan dan produk keranjang dengan kunci setelah produk dikunci. Produk terhapus masuk `failed_items` dengan tersedia 0, dan dijawab `409`. Satuan yang dihapus dari produk yang masih ada tetap `422` (tes lama tidak berubah). Ada satu tes regresi di `ApiCheckoutTest`, yang gagal tanpa perbaikan (422) dan lulus dengannya.
+    - **Sesudah perbaikan:** `409` dengan `failed_items` Gula pasir 1 kg (tersedia 0, diminta 1). Muncul dialog "Transaksi dibatalkan seluruhnya. Tidak ada stok yang berubah.", baris Gula ditandai, keranjang tetap 5 barang, dan data nota, baris, pembayaran, mutasi, serta stok sama persis sebelum dan sesudah Bayar.
+  - **Dokumen:** variasi kedua di `docs/demo.md` (opsional untuk dosen, memakai produk khusus demo karena produk terhapus tidak bisa dipulihkan dari aplikasi). Aturan hapus dan langkah 3b ada di `docs/hard-problem.md`, dan `409` di `docs/api.md`.
   - **Keputusan pemilik:**
     - produk dan supplier boleh dihapus kapan saja (hapus lunak), juga produk yang stoknya belum 0;
     - "B: tolak hapus": produk yang ada di penjualan belum dibatalkan pada shift kasir yang masih buka ditolak, karena pembatalan penjualan itu akan gagal bila produknya sudah terhapus.
   - **Server:** `DeleteProduct` dan `DeleteSupplier`, `DELETE /api/v1/inventaris/produk/{id}` dan `DELETE /api/v1/supplier/{id}` (admin), dan log `product.deleted` / `supplier.deleted`.
   - **Tampilan:** ikon tempat sampah merah di kolom Aksi, dan modal konfirmasi berfokus awal di Batal. Penolakan tampil di dalam modal (`role="alert"`), lalu fokus kembali ke Batal.
-  - **Pemeriksaan lulus:** Pest 528, Vitest 492, tsc, `vp lint`, Pint, `vp check`, build, dan PHPStan.
+  - **Pemeriksaan lulus** (sesudah perbaikan keranjang): Pest 529, Vitest 492, tsc, `vp lint`, Pint, `vp check`, build, dan PHPStan.
   - **Tangkapan:** 1366×768 dan 1920×1080 di `tmp/hapus/` (tidak di-commit), dari server uji 8003 dengan `kasir_test`. Database `kasir` tidak disentuh.
   - Rinciannya di arsip "Tombol Hapus produk dan supplier".
-- **Berikutnya** (permintaan pemilik):
-  - uji dua jendela di `kasir_test`: kasir mengisi keranjang 5 barang, admin menghapus salah satunya, lalu kasir menekan Bayar;
-  - perbaiki secara minimal bila hasilnya bukan penolakan utuh yang jelas;
-  - tambahkan skenario itu ke `docs/demo.md`, lalu push ke `origin/feature/hard-problem` (tanpa PR, tanpa merge).
+- **Berikutnya:**
+  - PR atau merge `feature/hard-problem` hanya bila diminta pemilik. Draf deskripsinya ada di `tmp/pr-hard-problem.md` (tidak di-commit), dengan Tahap T dan fitur hapus sebagai dua bagian terpisah.
+  - Pemilik memutuskan usulan Tahap T butir 5 (kunci idempoten).
 - **Sebelumnya (16 Des 2026): Tahap T (Hard Problem all-or-nothing) selesai, disetujui pemilik, dan di-commit** dalam satu commit (`cc684f7`, "Tahap T: checkout all-or-nothing …"). Atas permintaan pemilik ("Push ke GitHub"), cabang di-push ke `origin/feature/hard-problem` dan kini melacaknya. Tanpa PR dan tanpa merge. Dikerjakan di cabang `feature/hard-problem` (dari `main` `3fbe026`), di worktree `D:\Kasir\.claude\worktrees\hard-problem`, karena `D:\Kasir` sedang dipakai sesi lain di `feature/hapus-anggota-bendahara`. Sebelum push, upstream cabang sengaja dikosongkan agar tidak ter-push ke `main`.
   - Catatan ini sendiri di-commit sesudahnya di cabang yang sama.
   - **Bug nyata ditemukan dan diperbaiki:** dua kasir bisa menjual barang terakhir bersamaan. Saldo dibaca dari foto data (snapshot) `REPEATABLE READ`, bukan dengan bacaan berkunci. Perbaikannya di `AdjustStock`, dengan satu tes regresi.
@@ -217,7 +227,7 @@ Catatan rinci tiap tahap, yang terbaru di atas. Butir terbuka di dalam catatan l
 - Produk: ikon Hapus paling kanan di kolom Aksi (setelah Kartu stok dan Ubah). Modal menyebut sisa stok yang ikut hilang dari daftar. Kartu angka di kepala ikut dimuat ulang (`HdInventoryHeader` prop `refresh`).
 - Supplier: ikon Hapus paling kanan, setelah Nonaktifkan. Teks pengantar menyebut "nonaktif atau dihapus".
 
-**Tes Pest (+8, jadi 528):**
+**Tes Pest (+8, jadi 528; ditambah 1 regresi keranjang di bawah, jadi 529):**
 - `ProductApiTest` (3):
   - hapus dengan stok 5 (ledger, nota, dan barcode bebas lagi; SKU tetap ditolak);
   - ditolak `422` selama shift buka, lalu boleh setelah `CloseShift`;
@@ -231,6 +241,19 @@ Catatan rinci tiap tahap, yang terbaru di atas. Butir terbuka di dalam catatan l
 - Supplier CV Sumber Pangan terhapus. Penerimaan BM-20261216-0001 masih menampilkan nama, kontak, dan alamatnya, dan pilihan supplier di Barang masuk tinggal UD Tirta Jaya.
 - Konsol hanya berisi `422` dari penolakan yang disengaja.
 - Tangkapan ada di `tmp/hapus/` (1366×768 dan 1920×1080: daftar, modal, ditolak, supplier, modal supplier).
+
+**Lanjutan atas permintaan pemilik (sesudah laporan pertama):**
+- **Commit terpisah dari Tahap T.** Tahap T sudah lebih dulu di-commit (`cc684f7`, `0af9f17`). Fitur hapus menyusul dalam commit sendiri: `d959c47` (server), `e25e2e9` (tampilan), perbaikan keranjang, dan dokumen.
+- **Uji dua jendela di `kasir_test`.** Skrip `tmp/hapus/demo-hapus-di-keranjang.cjs` memakai dua konteks browser (kasir dan admin). Hasil kedua putaran ada di `tmp/hapus/demo-hapus-hasil.txt`, dan tangkapannya di `tmp/hapus/shots-keranjang/`. Langkahnya:
+  - kasir mengisi Air mineral, Biskuit kelapa, Gula pasir 1 kg, Sikat gigi, dan Mi instan, lalu menekan Pas;
+  - admin menghapus Gula pasir lewat halaman Produk (`200`);
+  - kasir menekan Proses Pembayaran.
+- **Sebelum perbaikan:** `422` dengan pesan umum, tanpa nama barang dan tanpa dialog penolakan. Nota 0, mutasi 33 → 33, dan keranjang utuh.
+- **Perbaikan:** `CompleteSale::ensureNotDeleted`, setelah `lockProducts` dan sebelum `PriceCart::price`.
+  - Satuan dibaca `withTrashed` dan produk `onlyTrashed`, keduanya dengan `sharedLock`. Bacaan berkunci melihat versi terbaru, bukan foto data `REPEATABLE READ`.
+  - Kebutuhan per produk terhapus dijumlah dalam satuan dasar, lalu dilempar sebagai `StockException::insufficientItems` (tersedia 0). Controller sudah menjawabnya `409` dengan `failed_items`, dan layar kasir sudah menampilkannya tanpa perubahan frontend.
+- **Sesudah perbaikan:** `409`, dialog Tahap T menyebut Gula pasir 1 kg (tersedia 0, diminta 1), barisnya ditandai, dan keranjang tetap 5 barang. Data sebelum dan sesudah Bayar sama persis.
+- **Tes regresi:** "regresi hapus produk" di `tests/Feature/Api/ApiCheckoutTest.php`. Tanpa perbaikan tes ini gagal (`422`), dengan perbaikan lulus.
 
 ## Tahap T: Hard Problem checkout all-or-nothing (16 Des 2026, disetujui dan di-commit)
 

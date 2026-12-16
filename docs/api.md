@@ -241,7 +241,7 @@ Penjelasan lengkap dengan analogi untuk presentasi ada di [hard-problem.md](hard
 
 | Kode | Kapan | Isi |
 | --- | --- | --- |
-| `409 Conflict` | Stok satu barang atau lebih tidak cukup | `message`, `rolled_back: true`, `failed_item` (barang pertama), `failed_items` (semua barang yang gagal) |
+| `409 Conflict` | Stok satu barang atau lebih tidak cukup, atau produknya sudah dihapus admin (tercantum dengan `available: 0`) | `message`, `rolled_back: true`, `failed_item` (barang pertama), `failed_items` (semua barang yang gagal) |
 | `422` | Belum buka shift, uang kurang, barang nonaktif atau tidak dikenal, keranjang kosong, isian tidak valid | `message`, plus `errors` untuk galat validasi |
 | `401` | Tanpa token atau sesi | `{"message": "Unauthenticated."}` |
 | `403` | Peran tidak berhak, atau akun nonaktif | `message` |
@@ -380,6 +380,7 @@ Keduanya hapus lunak (`deleted_at`), khusus admin (kasir `403`, tamu `401`), dan
   - boleh dihapus walau stoknya belum 0; ledger stok, nota, dan penerimaan lama tidak diubah;
   - satuannya ikut dihapus lunak dan barcode-nya dikosongkan, sehingga barcode itu bisa dipakai produk baru (barcode lama tercatat di log); SKU tidak dipakai ulang;
   - ditolak `422` di `product` bila produk ada di penjualan yang belum dibatalkan pada shift kasir yang masih buka, karena penjualan itu masih bisa dibatalkan dan pembatalan perlu produknya: "Produk {nama} ada di penjualan shift kasir yang masih buka. Hapus setelah shift ditutup.";
+  - keranjang kasir yang masih memuat produk terhapus ditolak seluruhnya saat checkout: `409` dengan produk itu di `failed_items` (`available: 0`);
   - jawaban: `{"message": "Produk {nama} dihapus."}`.
 - **Supplier:**
   - boleh dihapus kapan saja; hilang dari daftar dan dari pilihan Barang masuk, tetapi detail penerimaan lama tetap menampilkan nama, kontak, dan alamatnya;

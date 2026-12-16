@@ -85,6 +85,13 @@ Tidak perlu seeder dan tidak perlu mengubah kode. Semua diatur lewat aplikasi.
 ### Variasi bila ada waktu (30 detik)
 
 - **Dua barang gagal sekaligus:** sebelum langkah 0:50, kurangi juga **Gula pasir** sampai 0. Dialog menyebut dua barang dan dua baris ditandai.
+- **Variasi kedua, produk dihapus admin saat sudah ada di keranjang** (opsional untuk dosen, sekitar 1 menit):
+  - **Persiapan:** buat satu produk khusus demo, misalnya **Barang demo hapus** (Inventaris → Produk → Tambah produk, lalu Penyesuaian stok → Saldo awal 5). Produk yang dihapus tidak bisa dipulihkan dari aplikasi, jadi jangan pakai produk yang masih dijual.
+  - **Kasir:** isi keranjang 5 barang dengan Barang demo hapus di antaranya, lalu tekan **Pas**.
+  - **Admin:** **Inventaris → Produk**, tekan ikon tempat sampah merah di baris Barang demo hapus, lalu **Hapus produk**. Hapus diizinkan karena barang itu belum ada di penjualan shift yang masih buka.
+  - **Kasir:** tekan **Proses Pembayaran**. Dialognya sama: "Transaksi dibatalkan seluruhnya. Tidak ada stok yang berubah." dengan daftar "Barang demo hapus, tersedia 0, diminta 1". Barisnya ditandai, keranjang tetap 5 barang, dan tidak ada nota atau mutasi baru. Keluarkan barang itu dari keranjang, lalu bayar lagi.
+  - **Yang disampaikan:** produk yang dihapus diperlakukan seperti barang yang stoknya habis. Server memeriksanya dengan bacaan berkunci setelah semua produk dikunci, jadi hapus yang baru saja terjadi pasti terlihat.
+  - **Kebalikannya:** produk yang sudah ada di penjualan pada shift kasir yang masih buka tidak bisa dihapus ("… Hapus setelah shift ditutup."), karena penjualan itu masih bisa dibatalkan dan pembatalan membutuhkan produknya.
 
 ### Cadangan
 

@@ -34,6 +34,7 @@ Kode: `App\Actions\Pos\CompleteSale` (dipanggil oleh `POST /api/v1/penjualan` da
 | 1 | **Mulai** | `DB::transaction(…, 3)`: semua langkah berikut satu paket. | — |
 | 2 | **Kunci** shift | Baris shift kasir yang terbuka dikunci, supaya penjualan tidak bersamaan dengan tutup shift. | `422` "Buka shift dulu", rollback. |
 | 3 | **Kunci** produk | Semua produk di keranjang dikunci sekaligus, **urut id** (`lockForUpdate`). Checkout lain yang memakai produk yang sama menunggu di sini. | Menunggu, bukan gagal. Bila deadlock tetap terjadi, seluruh transaksi diulang (maks. 3 kali). |
+| 3b | Produk **terhapus** | Satuan dan produk keranjang dibaca **dengan kunci** (`ensureNotDeleted`). Produk yang sudah dihapus admin diperlakukan sebagai barang gagal dengan tersedia 0. | `409` dengan `failed_items`, rollback. Belum ada baris yang ditulis. |
 | 4 | Hitung harga | Harga dibaca dari database (`PriceCart::price`). Harga yang dikirim browser diabaikan. Uang diterima dicek terhadap total. | `422` "Uang diterima kurang", rollback. |
 | 5 | **Validasi ulang** stok | Kebutuhan tiap produk dijumlah dalam satuan dasar (misalnya 1 dus isi 24 ditambah 3 botol = 27 botol). Saldo terakhir tiap produk dibaca **dengan kunci** (`AdjustStock::balance`). Semua barang diperiksa dulu, baru diputuskan. | `409` dengan **semua** barang yang kurang (`failed_items`), rollback. Belum ada baris yang ditulis. |
 | 6 | **Tulis** | Nomor nota berikutnya (dikunci, urut per hari), nota, baris nota, mutasi stok keluar per barang (`AdjustStock`, penjaga terakhir yang menolak saldo minus), lalu pembayaran. | Pengecualian apa pun → rollback seluruhnya. |
@@ -80,6 +81,16 @@ Audit menemukan satu celah nyata, dan sudah diperbaiki:
 - Setelah ditolak, katalog memuat ulang stok, sehingga lencana barang ikut diperbarui.
 - Efek adegan tidak dipakai untuk hasil ini; semuanya tetap terbaca saat gerak dikurangi.
 
+## Hapus produk dan transaksi yang sedang berjalan (16 Des 2026)
+
+Admin bisa menghapus produk dan supplier dari halamannya. Aturannya dijaga supaya hapus tidak merusak transaksi:
+
+- **Hapus lunak.** Produk dan supplier hanya ditandai terhapus (`deleted_at`). Ledger stok, nota, struk, dan penerimaan lama tidak diubah, dan laporan tetap bisa membaca namanya.
+- **Ditolak saat shift kasir masih buka.** Produk yang ada di penjualan belum dibatalkan pada shift kasir yang masih buka tidak bisa dihapus: "Produk {nama} ada di penjualan shift kasir yang masih buka. Hapus setelah shift ditutup." Alasannya, penjualan seperti itu masih bisa dibatalkan, dan pembatalan menulis mutasi pembalik untuk produk tersebut.
+- **Dihapus saat sudah ada di keranjang.** Bila admin menghapus produk yang belum terjual tetapi sudah ada di keranjang kasir, checkout kasir ditolak seluruhnya dengan `409`. Produk itu tercantum di `failed_items` dengan tersedia 0, sama seperti barang yang stoknya habis (langkah 3b). Keranjang tetap utuh dan barisnya ditandai.
+- **Balapan hapus dan bayar.** Hapus produk mengunci baris produk lebih dulu, sama seperti checkout. Bila checkout lebih dulu, hapus menunggu, lalu melihat penjualan baru di shift yang masih buka dan menolak. Bila hapus lebih dulu, checkout melihat produk yang sudah terhapus lewat bacaan berkunci dan menolak. Catatan jujur: urutan ini disimpulkan dari kunci di kode dan diuji berurutan (tes dan demo dua jendela), belum dengan dua proses yang benar-benar bersamaan.
+- **Tes regresi:** `tests/Feature/Api/ApiCheckoutTest.php` ("regresi hapus produk"), dan aturan hapus di `tests/Feature/Api/Inventory/ProductApiTest.php`.
+
 ## Cara membuktikan secara langsung
 
 1. **Demo dua jendela di aplikasi** (utama, 2–3 menit). Ikuti [`demo.md`](demo.md) bagian "Hard Problem".
@@ -105,6 +116,7 @@ Audit menemukan satu celah nyata, dan sudah diperbaiki:
 5. **Tes otomatis sebagai pendukung.** Jalankan `php artisan test tests/Feature/Api/ApiCheckoutTest.php`. Tes ini memakai database uji `kasir_test`, bukan database pengembangan. Isinya mencakup:
    - skenario soal persis (5 barang, barang ke-4 habis);
    - penolakan beberapa barang sekaligus, termasuk dua satuan dari produk yang sama;
+   - produk yang dihapus admin saat sudah ada di keranjang;
    - keranjang dengan urutan id terbalik;
    - harga kiriman klien yang diabaikan.
 
