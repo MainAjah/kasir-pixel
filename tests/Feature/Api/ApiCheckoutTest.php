@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Inventory\DeleteProduct;
 use App\Actions\Pos\CompleteSale;
 use App\Events\SaleCompleted;
 use App\Models\Payment;
@@ -175,6 +176,35 @@ test('regresi Tahap T: 409 menyebut semua barang yang gagal, dua satuan dijumlah
         ->and(Payment::count())->toBe(0)
         ->and(StockMovement::count())->toBe($jumlahMutasi)
         ->and([$air->currentStock(), $teh->currentStock(), $mie->currentStock()])->toBe([20, 1, 5]);
+    Event::assertNotDispatched(SaleCompleted::class);
+});
+
+test('regresi hapus produk: produk yang dihapus admin saat ada di keranjang jadi barang gagal 409, tidak ada yang ditulis', function () {
+    Event::fake([SaleCompleted::class]);
+    $air = produkSiapJual(20, 3000, 'Air');
+    $gula = produkSiapJual(30, 18000, 'Gula');
+    $mie = produkSiapJual(5, 3000, 'Mie');
+    $satuanGula = $gula->baseUnit;
+    $admin = User::factory()->create();
+    $admin->assignRole('admin');
+    app(DeleteProduct::class)->handle($gula, $admin->id);
+    $jumlahMutasi = StockMovement::count();
+
+    $this->postJson('/api/v1/penjualan', [
+        'items' => keranjang([[$air, 1], [$satuanGula, 2], [$mie, 1]]),
+        'tendered' => 100000,
+    ])
+        ->assertStatus(409)
+        ->assertJsonPath('rolled_back', true)
+        ->assertJsonPath('failed_items', [
+            ['product_id' => $gula->id, 'product_name' => 'Gula', 'available' => 0, 'requested' => 2],
+        ]);
+
+    expect(Sale::count())->toBe(0)
+        ->and(SaleItem::count())->toBe(0)
+        ->and(Payment::count())->toBe(0)
+        ->and(StockMovement::count())->toBe($jumlahMutasi)
+        ->and([$air->currentStock(), $mie->currentStock()])->toBe([20, 5]);
     Event::assertNotDispatched(SaleCompleted::class);
 });
 

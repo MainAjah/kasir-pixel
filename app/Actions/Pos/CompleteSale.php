@@ -31,6 +31,8 @@ use Illuminate\Support\Facades\DB;
  * Tahap T: setelah dikunci, stok SEMUA barang diperiksa sekaligus sebelum menulis
  * (kebutuhan satu produk dari beberapa satuan dijumlah dalam satuan dasar), sehingga
  * penolakan menyebut setiap barang yang gagal. AdjustStock tetap penjaga terakhir.
+ * Produk yang dihapus admin saat sudah ada di keranjang ikut ditolak dengan cara
+ * yang sama (ensureNotDeleted, 16 Des 2026).
  */
 class CompleteSale
 {
@@ -58,6 +60,7 @@ class CompleteSale
             }
 
             $this->lockProducts(array_keys($lines));
+            $this->ensureNotDeleted($lines);
 
             ['lines' => $prepared, 'total' => $total] = $this->priceCart->price($lines);
 
@@ -127,6 +130,46 @@ class CompleteSale
         $productIds = ProductUnit::whereIn('id', $unitIds)->pluck('product_id')->unique()->sort()->values();
 
         Product::whereIn('id', $productIds)->orderBy('id')->lockForUpdate()->get(['id']);
+    }
+
+    /**
+     * Produk yang dihapus admin (hapus lunak, 16 Des 2026) saat sudah ada di keranjang
+     * diperlakukan sebagai barang gagal: 409 dengan `failed_items` (tersedia 0), sama
+     * dengan stok kurang, sehingga kasir tahu barang mana yang harus dikeluarkan.
+     * Dibaca berkunci (versi terbaru, bukan foto data REPEATABLE READ) setelah
+     * lockProducts, jadi hapus yang baru saja di-commit pasti terlihat. Satuan yang
+     * dihapus dari produk yang masih ada, atau satuan tak dikenal, tetap dijawab
+     * PriceCart (422).
+     *
+     * @param  array<int, int>  $lines  product_unit_id => qty
+     */
+    private function ensureNotDeleted(array $lines): void
+    {
+        $units = ProductUnit::withTrashed()->whereIn('id', array_keys($lines))->sharedLock()->get()->keyBy('id');
+        $deleted = Product::onlyTrashed()
+            ->whereIn('id', $units->pluck('product_id')->unique()->all())
+            ->sharedLock()
+            ->get()
+            ->keyBy('id');
+
+        /** @var array<int, array{product_id: int, product_name: string, available: int, requested: int}> $failed */
+        $failed = [];
+
+        foreach ($lines as $unitId => $qty) {
+            $unit = $units->get($unitId);
+            $product = $unit === null ? null : $deleted->get($unit->product_id);
+
+            if ($unit === null || $product === null) {
+                continue;
+            }
+
+            $failed[$product->id] ??= ['product_id' => $product->id, 'product_name' => $product->name, 'available' => 0, 'requested' => 0];
+            $failed[$product->id]['requested'] += $qty * $unit->conversion;
+        }
+
+        if ($failed !== []) {
+            throw StockException::insufficientItems(array_values($failed));
+        }
     }
 
     /**
