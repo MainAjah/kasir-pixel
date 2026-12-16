@@ -7,6 +7,7 @@ use App\Enums\PaymentMethod;
 use App\Enums\StockMovementType;
 use App\Events\SaleCompleted;
 use App\Exceptions\PosException;
+use App\Exceptions\StockException;
 use App\Models\CashShift;
 use App\Models\Product;
 use App\Models\ProductUnit;
@@ -26,6 +27,10 @@ use Illuminate\Support\Facades\DB;
  * apa pun ditulis, supaya dua checkout bersamaan dengan urutan barang berbeda tidak
  * saling mengunci (deadlock). Bila database tetap melaporkan deadlock, transaksi
  * diulang (paling banyak 3 kali); percobaan yang gagal sudah di-rollback seluruhnya.
+ *
+ * Tahap T: setelah dikunci, stok SEMUA barang diperiksa sekaligus sebelum menulis
+ * (kebutuhan satu produk dari beberapa satuan dijumlah dalam satuan dasar), sehingga
+ * penolakan menyebut setiap barang yang gagal. AdjustStock tetap penjaga terakhir.
  */
 class CompleteSale
 {
@@ -59,6 +64,8 @@ class CompleteSale
             if ($tendered < $total) {
                 throw PosException::invalid('Uang diterima kurang dari total belanja.');
             }
+
+            $this->ensureStock($prepared);
 
             $sale = Sale::create([
                 'number' => $this->nextNumber(),
@@ -120,6 +127,40 @@ class CompleteSale
         $productIds = ProductUnit::whereIn('id', $unitIds)->pluck('product_id')->unique()->sort()->values();
 
         Product::whereIn('id', $productIds)->orderBy('id')->lockForUpdate()->get(['id']);
+    }
+
+    /**
+     * Periksa stok semua produk keranjang sekaligus (dipanggil setelah lockProducts).
+     * Kebutuhan dijumlah per produk dalam satuan dasar; saldo dibaca berkunci lewat
+     * AdjustStock::balance(). Bila ada yang kurang, satu StockException memuat semua
+     * barang yang gagal (urutan keranjang) dan belum ada yang ditulis.
+     *
+     * @param  list<array{unit: ProductUnit, product: Product, qty: int, lineTotal: int}>  $prepared
+     */
+    private function ensureStock(array $prepared): void
+    {
+        /** @var array<int, array{name: string, qty: int}> $needed */
+        $needed = [];
+
+        foreach ($prepared as $p) {
+            $id = $p['product']->id;
+            $needed[$id] ??= ['name' => $p['product']->name, 'qty' => 0];
+            $needed[$id]['qty'] += $p['qty'] * $p['unit']->conversion;
+        }
+
+        $failed = [];
+
+        foreach ($needed as $id => $n) {
+            $available = $this->adjustStock->balance($id);
+
+            if ($available < $n['qty']) {
+                $failed[] = ['product_id' => $id, 'product_name' => $n['name'], 'available' => $available, 'requested' => $n['qty']];
+            }
+        }
+
+        if ($failed !== []) {
+            throw StockException::insufficientItems($failed);
+        }
     }
 
     /** Nomor INV-yyyymmdd-nnnn: urut per hari (tanggal toko WITA, StoreTime), dihitung di dalam transaksi. */

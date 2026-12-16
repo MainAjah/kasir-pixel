@@ -74,6 +74,23 @@ class AdjustStock
         return $this->post($product, $type, $unit, -$original->input_qty, $userId, null, $saleItemId ?? $original->sale_item_id, $original, $note, null, $occurredAt);
     }
 
+    /**
+     * Saldo terakhir produk yang sudah di-commit (satuan dasar), untuk dipakai di dalam
+     * transaksi setelah baris produknya dikunci (mis. CompleteSale memeriksa semua
+     * barang sebelum menulis).
+     *
+     * Tahap T: sengaja pembacaan berkunci (FOR UPDATE). Di MariaDB/MySQL bawaan
+     * (REPEATABLE READ), SELECT biasa membaca snapshot yang dibuat pada SELECT biasa
+     * pertama di transaksi. Bila snapshot itu dibuat sebelum transaksi menunggu kunci
+     * produk, penjualan kasir lain yang baru di-commit tidak terlihat, dan barang
+     * terakhir bisa terjual dua kali (terbukti dengan dua proses bersamaan). Pembacaan
+     * berkunci selalu melihat baris terbaru yang sudah di-commit.
+     */
+    public function balance(int $productId): int
+    {
+        return (int) (StockMovement::where('product_id', $productId)->orderByDesc('id')->lockForUpdate()->value('balance_after') ?? 0);
+    }
+
     private function post(
         Product $product,
         StockMovementType $type,
@@ -93,7 +110,8 @@ class AdjustStock
             // Kunci baris produk agar saldo terakhir yang dibaca tidak berubah sebelum insert.
             $locked = Product::whereKey($product->id)->lockForUpdate()->firstOrFail();
 
-            $last = StockMovement::where('product_id', $locked->id)->orderByDesc('id')->first();
+            // Tahap T: dibaca dengan penguncian (lihat balance()), bukan dari snapshot transaksi.
+            $last = StockMovement::where('product_id', $locked->id)->orderByDesc('id')->lockForUpdate()->first();
             $previous = $last->balance_after ?? 0;
 
             if ($type === StockMovementType::Opening && $last !== null) {

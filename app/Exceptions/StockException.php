@@ -9,6 +9,8 @@ use RuntimeException;
  *
  * Untuk stok kurang, barang yang gagal ikut dibawa (productId, productName,
  * available, requested; satuan dasar) supaya klien API bisa menunjuk barisnya.
+ * Tahap T: `items` memuat SEMUA barang yang gagal; properti tunggal di atas
+ * tetap diisi barang gagal pertama agar klien lama tidak berubah.
  */
 class StockException extends RuntimeException
 {
@@ -20,13 +22,42 @@ class StockException extends RuntimeException
 
     public ?int $requested = null;
 
+    /** @var list<array{product_id: int|null, product_name: string, available: int, requested: int}> */
+    public array $items = [];
+
     public static function insufficient(string $productName, int $available, int $requested, ?int $productId = null): self
     {
-        $e = new self("Stok {$productName} tidak cukup: tersedia {$available}, diminta {$requested} (satuan dasar).");
-        $e->productId = $productId;
-        $e->productName = $productName;
-        $e->available = $available;
-        $e->requested = $requested;
+        return self::insufficientItems([[
+            'product_id' => $productId,
+            'product_name' => $productName,
+            'available' => $available,
+            'requested' => $requested,
+        ]]);
+    }
+
+    /**
+     * Stok beberapa barang kurang sekaligus (urutan keranjang). Satu barang memakai
+     * pesan yang sama dengan insufficient().
+     *
+     * @param  non-empty-list<array{product_id: int|null, product_name: string, available: int, requested: int}>  $items
+     */
+    public static function insufficientItems(array $items): self
+    {
+        $first = $items[0];
+
+        $message = count($items) === 1
+            ? "Stok {$first['product_name']} tidak cukup: tersedia {$first['available']}, diminta {$first['requested']} (satuan dasar)."
+            : 'Stok '.count($items).' barang tidak cukup: '.implode(', ', array_map(
+                fn (array $i) => "{$i['product_name']} (tersedia {$i['available']}, diminta {$i['requested']})",
+                $items,
+            )).' (satuan dasar).';
+
+        $e = new self($message);
+        $e->items = $items;
+        $e->productId = $first['product_id'];
+        $e->productName = $first['product_name'];
+        $e->available = $first['available'];
+        $e->requested = $first['requested'];
 
         return $e;
     }

@@ -65,6 +65,57 @@
     line-height: 1.5;
 }
 
+/*
+ * Tahap T: checkout ditolak karena stok. Daftar barang yang gagal dan tombol
+ * kembali ke keranjang di bawah kalimat penjaga. Panel statis (tanpa gerak),
+ * teks krem di panel pekat; daftar panjang bergulir sendiri.
+ */
+.hd-kasir__tolak {
+    display: grid;
+    gap: 6px;
+    justify-items: start;
+    margin-top: 4px;
+}
+
+.hd-kasir__tolak-judul {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--hd-krem);
+}
+
+.hd-kasir__tolak-daftar {
+    display: grid;
+    gap: 2px;
+    width: 100%;
+    max-height: 7.5em;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    font-size: 0.875rem;
+    line-height: 1.4;
+    color: var(--hd-krem);
+}
+
+.hd-kasir__tolak-daftar li {
+    display: flex;
+    gap: 8px;
+    justify-content: space-between;
+    padding-left: 10px;
+    box-shadow: inset 3px 0 0 var(--hd-merah);
+}
+
+.hd-kasir__tolak-nama {
+    min-width: 0;
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.hd-kasir__tolak-angka {
+    flex: none;
+    color: var(--hd-krem-redup);
+}
+
 /* Satu kotak kerja: bilah status, barang, lalu bilah keranjang. */
 .hd-kasir__panel.hd-panel {
     z-index: 2;

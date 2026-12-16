@@ -84,6 +84,8 @@ class SaleController extends Controller
                 return response()->json(['message' => $e->getMessage(), 'rolled_back' => true], 422);
             }
 
+            // Tahap T: `failed_items` memuat semua barang yang gagal; `failed_item`
+            // (barang pertama) tetap untuk klien lama.
             return response()->json([
                 'message' => $e->getMessage(),
                 'rolled_back' => true,
@@ -93,6 +95,7 @@ class SaleController extends Controller
                     'available' => $e->available,
                     'requested' => $e->requested,
                 ],
+                'failed_items' => $e->items,
             ], 409);
         } catch (PosException $e) {
             return response()->json(['message' => $e->getMessage(), 'rolled_back' => true], 422);

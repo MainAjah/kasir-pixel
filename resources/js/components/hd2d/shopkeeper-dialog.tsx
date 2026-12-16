@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
 import BigPortrait from '@/components/beranda/big-portrait';
 import { cn } from '@/lib/utils';
 import { sliceChars, typedLength } from './logic';
@@ -17,6 +18,16 @@ type Props = {
     /** Papan nama di atas kalimat. */
     name?: string;
     className?: string;
+    /**
+     * Kalimat untuk pembaca layar bila berbeda dari `message` (mis. ditambah
+     * daftar barang di `children`). Bawaan: `message`.
+     */
+    announce?: string;
+    /**
+     * Isi tambahan di bawah kalimat (Tahap T: daftar barang yang gagal dan
+     * tombol). Tampil utuh seketika, tidak ikut diketik.
+     */
+    children?: ReactNode;
 };
 
 /**
@@ -30,6 +41,8 @@ export default function HdShopkeeperDialog({
     tone = 'normal',
     name = 'Penjaga Toko',
     className,
+    announce,
+    children,
 }: Props) {
     const reducedMotion = useReducedMotion();
     const total = Array.from(message).length;
@@ -77,8 +90,9 @@ export default function HdShopkeeperDialog({
                     {done && <span className="hd-penjaga__lanjut" />}
                 </p>
                 <p className="sr-only" role="status" aria-live="polite">
-                    {message}
+                    {announce ?? message}
                 </p>
+                {children}
             </div>
         </div>
     );

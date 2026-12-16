@@ -40,11 +40,14 @@ Ini jawaban atas "30% Hard Problem" di soal: kasir checkout 5 barang, barang ke-
   1. kunci shift;
   2. kunci produk;
   3. hitung harga;
-  4. tulis nota, baris, dan mutasi stok per barang;
-  5. tulis pembayaran.
+  4. periksa stok semua barang (Tahap T);
+  5. tulis nota, baris, dan mutasi stok per barang;
+  6. tulis pembayaran.
 
-  Bila `AdjustStock` menemukan stok barang ke-4 tidak cukup, ia melempar `StockException`. Laravel me-rollback transaksi, sehingga baris nota, rincian, dan mutasi barang 1–3 yang sudah sempat ditulis ikut hilang. Tidak ada data setengah jadi.
-- **Stok dibaca di bawah kunci.** Saldo terakhir dibaca setelah baris produk dikunci (`lockForUpdate`). Penjualan lain yang menghabiskan stok di sela kasir menghitung dan membayar pasti terlihat, dan dua checkout tidak bisa menjual stok yang sama dua kali.
+  Bila stok barang ke-4 tidak cukup, `StockException` dilempar dan Laravel me-rollback transaksi. Sejak Tahap T, pemeriksaan di langkah 4 biasanya menangkapnya sebelum ada yang ditulis. Bila kekurangan baru ketahuan di langkah 5 (`AdjustStock` sebagai penjaga terakhir), baris nota, rincian, dan mutasi barang 1–3 yang sudah sempat ditulis ikut hilang. Tidak ada data setengah jadi.
+- **Stok dibaca di bawah kunci, dengan bacaan berkunci.** Saldo terakhir dibaca setelah baris produk dikunci, dan bacaannya sendiri juga berkunci (`SELECT … FOR UPDATE`). Penjualan lain yang menghabiskan stok di sela kasir menghitung dan membayar pasti terlihat, dan dua checkout tidak bisa menjual stok yang sama dua kali.
+  - Sebelum Tahap T, saldo dibaca dengan `SELECT` biasa. Di MariaDB/MySQL dengan isolasi `REPEATABLE READ`, bacaan biasa memakai foto data dari awal transaksi, sehingga checkout yang baru mendapat kunci masih melihat stok lama. Dua kasir bisa menjual barang terakhir bersamaan. Penjelasan dan buktinya ada di [hard-problem.md](hard-problem.md).
+- **Semua barang diperiksa sebelum menulis (Tahap T).** Kebutuhan satu produk dari beberapa satuan dijumlah dalam satuan dasar. Bila ada yang kurang, `409` menyebut semua barang yang gagal (`failed_items`), dan belum ada baris yang ditulis. `AdjustStock` tetap menjadi penjaga terakhir.
 - **Anti-deadlock: kunci berurutan.**
   - Sebelum menulis apa pun, semua produk di keranjang dikunci sekaligus **menurut urutan id**.
   - Karena setiap checkout meminta kunci dalam urutan yang sama, dua checkout bersamaan dengan urutan barang terbalik (misalnya A lalu B, dan B lalu A) tidak saling menunggu.

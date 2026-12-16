@@ -5,12 +5,14 @@ import HdButton from '@/components/hd2d/button';
 import {
     KASIR_LINES,
     hdIconKey,
+    kasirAnnouncement,
     productIcon,
     shiftStatus,
 } from '@/components/hd2d/kasir-logic';
 import type { KasirLine } from '@/components/hd2d/kasir-logic';
 import KasirEffects from '@/components/hd2d/kasir/effects';
 import KasirOpenShift from '@/components/hd2d/kasir/open-shift';
+import KasirRejection from '@/components/hd2d/kasir/rejection';
 import KasirTopBar from '@/components/hd2d/kasir/top-bar';
 import { HdCorners } from '@/components/hd2d/panel';
 import HdShopkeeperDialog from '@/components/hd2d/shopkeeper-dialog';
@@ -95,7 +97,10 @@ export default function BerandaKasir({ scene, stageRef, frameRef }: Props) {
                 className="hd-kasir__penjaga"
                 message={shown.message}
                 tone={shown.tone}
-            />
+                announce={kasirAnnouncement(shown)}
+            >
+                {shown.rejection && <KasirRejection {...shown.rejection} />}
+            </HdShopkeeperDialog>
 
             <section
                 id="kasir"
@@ -114,6 +119,7 @@ export default function BerandaKasir({ scene, stageRef, frameRef }: Props) {
                         catalog={pos.catalog}
                         say={setLine}
                         onSaleCompleted={reload}
+                        onStockStale={reload}
                     />
                 ) : pos ? (
                     <div className="hd-kasir__isi">

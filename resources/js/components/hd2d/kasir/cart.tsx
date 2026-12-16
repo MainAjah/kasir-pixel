@@ -1,5 +1,6 @@
 import type { ReactNode, Ref } from 'react';
 import type { CartLine } from '@/components/pos/catalog';
+import type { CheckoutFailedItem } from '@/lib/checkout';
 import { formatNumber, formatRupiah } from '@/lib/format';
 import HdButton from '../button';
 import HdMoneyInput from '../money-input';
@@ -46,24 +47,28 @@ function TrashIcon() {
     );
 }
 
+/** Barang yang menolak checkout dan masih melebihi stok server (satuan dasar). */
+type RowFailure = { available: number; inCart: number };
+
 function CartRow({
     line,
     icon,
-    failed,
+    failure,
     onQty,
     onRemove,
 }: {
     line: CartLine;
     /** Ikon barang (sama dengan daftar barang), 40 px; nama tetap tertulis. */
     icon: string;
-    failed: boolean;
+    failure: RowFailure | null;
     onQty: (qty: number) => void;
     onRemove: () => void;
 }) {
     const short = line.qty * line.conversion > line.stock_base;
+    const noteId = `keranjang-catatan-${line.product_unit_id}`;
 
     return (
-        <li className="hd-kasir__item" data-gagal={failed ? '' : undefined}>
+        <li className="hd-kasir__item" data-gagal={failure ? '' : undefined}>
             <span className="hd-kasir__item-ikon" aria-hidden="true">
                 <img src={icon} alt="" />
             </span>
@@ -99,6 +104,8 @@ function CartRow({
                     min={1}
                     inputMode="numeric"
                     aria-label={`Jumlah ${line.product_name}`}
+                    aria-invalid={failure ? true : undefined}
+                    aria-describedby={failure ? noteId : undefined}
                     value={line.qty}
                     onChange={(e) => onQty(Number(e.target.value))}
                     className="hd-kasir__qty hd-angka"
@@ -127,9 +134,11 @@ function CartRow({
                 <TrashIcon />
             </button>
 
-            {failed ? (
-                <p className="hd-kasir__peringatan">
-                    Barang ini membatalkan transaksi: stoknya tidak cukup.
+            {failure ? (
+                <p id={noteId} className="hd-kasir__peringatan">
+                    Stok tidak cukup: tersedia {formatNumber(failure.available)}
+                    , di keranjang {formatNumber(failure.inCart)} (satuan
+                    dasar). Kurangi atau hapus barang ini.
                 </p>
             ) : (
                 short && (
@@ -162,8 +171,12 @@ type Props = {
     /** Esc di kolom uang: kembali ke kolom pindai. */
     onTenderedEscape?: () => void;
     error: string | null;
-    /** Produk yang membuat checkout gagal (409); barisnya ditandai. */
-    failedProductId?: number | null;
+    /**
+     * Barang yang membuat checkout ditolak (409, Tahap T: semuanya). Baris
+     * produk itu ditandai selama jumlahnya di keranjang (satuan dasar, semua
+     * satuan dijumlah) masih melebihi stok dari server.
+     */
+    failedItems?: CheckoutFailedItem[];
     canPay: boolean;
     paying: boolean;
     onPay: () => void;
@@ -198,7 +211,7 @@ export default function KasirCart({
     tenderedRef,
     onTenderedEscape,
     error,
-    failedProductId = null,
+    failedItems = [],
     canPay,
     paying,
     onPay,
@@ -210,6 +223,27 @@ export default function KasirCart({
     const short = change < 0 && tendered !== '';
     // Sehabis bayar dan belum ada barang baru: panel struk menggantikan bayar.
     const resting = cart.length === 0 && receipt !== null;
+
+    // Kebutuhan per produk dalam satuan dasar (pcs dan dus dijumlah).
+    const inCart = new Map<number, number>();
+
+    for (const l of cart) {
+        inCart.set(
+            l.product_id,
+            (inCart.get(l.product_id) ?? 0) + l.qty * l.conversion,
+        );
+    }
+
+    const failureFor = (line: CartLine): RowFailure | null => {
+        const failed = failedItems.find(
+            (f) => f.product_id === line.product_id,
+        );
+        const need = inCart.get(line.product_id) ?? 0;
+
+        return failed && need > failed.available
+            ? { available: failed.available, inCart: need }
+            : null;
+    };
 
     return (
         <section
@@ -288,7 +322,7 @@ export default function KasirCart({
                                         image_url: null,
                                     })
                                 }
-                                failed={l.product_id === failedProductId}
+                                failure={failureFor(l)}
                                 onQty={(qty) => onQty(l.product_unit_id, qty)}
                                 onRemove={() => onRemove(l.product_unit_id)}
                             />

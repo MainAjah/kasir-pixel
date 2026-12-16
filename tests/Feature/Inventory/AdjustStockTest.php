@@ -9,7 +9,9 @@ use App\Models\SaleItem;
 use App\Models\StockEntry;
 use App\Models\StockMovement;
 use App\Models\User;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 
 beforeEach(function () {
     $this->user = User::factory()->create();
@@ -46,6 +48,33 @@ test('saldo = jumlah qty = balance_after terakhir setelah campuran mutasi', func
         ->and($last)->toBe($sum)
         ->and($this->product->currentStock())->toBe($sum)
         ->and(Product::withStock()->find($this->product->id)->stock)->toBe($sum);
+});
+
+/*
+ * Regresi Tahap T. Di REPEATABLE READ, SELECT biasa membaca snapshot transaksi; dua
+ * kasir yang menunggu kunci produk yang sama sama-sama berhasil menjual barang terakhir
+ * (dibuktikan dengan dua proses PHP, skrip di tmp/hard-problem, tidak di-commit). Satu
+ * koneksi tes tidak bisa membuat balapan itu, jadi tes ini menjaga sebabnya: setiap
+ * pembacaan saldo di AdjustStock harus berkunci (FOR UPDATE).
+ */
+test('regresi Tahap T: saldo terakhir dibaca berkunci, bukan dari snapshot transaksi', function () {
+    terima($this, 3);
+
+    $reads = [];
+    DB::listen(function (QueryExecuted $q) use (&$reads) {
+        if (preg_match('/^select .+ from `stock_movements`/i', $q->sql)) {
+            $reads[] = $q->sql;
+        }
+    });
+
+    $balance = $this->action->balance($this->product->id);
+    $this->action->handle($this->product, StockMovementType::Sale, $this->pcs, -1, $this->user->id, saleItemId: $this->saleItem->id);
+    $byAction = $reads;
+
+    expect($balance)->toBe(3)
+        ->and($this->product->currentStock())->toBe(2)
+        ->and($byAction)->toHaveCount(2)
+        ->each->toEndWith('for update');
 });
 
 test('rantai balance_after konsisten dari baris ke baris', function () {

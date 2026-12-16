@@ -1,8 +1,8 @@
 # PROGRESS
 
-## Status akhir proyek (diperbarui 15 Des 2026)
+## Status akhir proyek (diperbarui 16 Des 2026)
 
-Aplikasi tugas kuliah Laravel untuk toko koperasi: kasir, inventaris berbasis ledger, anggota dan simpanan, tiga peran, REST API, dan tampilan HD-2D. Tampilan HD-2D sudah di-merge ke `main`; Tahap G (animasi greepy), G2 (jalur greepy di Beranda), dan G3 (hitung ulang ditunda, gerak dikurangi di jalur lantai) dan H (greepy tidak menembus properti, aset barang terpakai) ada di cabang `feature/greepy-anim`. Revisi akhir (anggota dan simpanan dihapus, lalu peran bendahara) dikerjakan di cabang `feature/hapus-anggota-bendahara`, yang dibuat dari `feature/greepy-anim`.
+Aplikasi tugas kuliah Laravel untuk toko koperasi: kasir, inventaris berbasis ledger, anggota dan simpanan, tiga peran, REST API, dan tampilan HD-2D. Tampilan HD-2D sudah di-merge ke `main`; Tahap G (animasi greepy), G2 (jalur greepy di Beranda), dan G3 (hitung ulang ditunda, gerak dikurangi di jalur lantai) dan H (greepy tidak menembus properti, aset barang terpakai) ada di cabang `feature/greepy-anim`. Revisi akhir (anggota dan simpanan dihapus, lalu peran bendahara) dikerjakan di cabang `feature/hapus-anggota-bendahara`, yang dibuat dari `feature/greepy-anim`. Tahap T (Hard Problem all-or-nothing) di-commit di cabang `feature/hard-problem` dari `main`, belum di-push dan tanpa PR.
 
 | Lapis | Tahap | Status |
 | --- | --- | --- |
@@ -18,14 +18,17 @@ Aplikasi tugas kuliah Laravel untuk toko koperasi: kasir, inventaris berbasis le
 | Revisi akhir | Butir 2: peran bendahara dihapus (kode, tes, dan migration data) | Selesai, migration sudah dijalankan di `kasir`, di-commit di `feature/hapus-anggota-bendahara`, di-merge ke `main` |
 | Revisi akhir | Butir 3: gurita biru (penjaga Inventaris) dihapus dari halaman | Selesai, di-commit di `feature/hapus-anggota-bendahara` (bersama butir 4), di-merge ke `main` |
 | Revisi akhir | Butir 4: tombol 20rb, 50rb, 100rb dihapus; isian uang bertitik ribuan | Selesai, di-commit di `feature/hapus-anggota-bendahara` (bersama butir 3), di-merge ke `main` |
+| Tambahan | T: Hard Problem checkout all-or-nothing (audit, perbaikan bacaan stok berkunci, daftar semua barang gagal, dialog penolakan, demo dua jendela, `docs/hard-problem.md`) | Selesai, disetujui pemilik dan di-commit di `feature/hard-problem` (belum di-push, tanpa PR) |
 | 3, bonus | 7: SHU dan pinjaman sederhana | Tidak dikerjakan |
 | 3, bonus | 8: Reverb dan layar diorama terpisah | Tidak dikerjakan |
 
+- **Tes (16 Des 2026, Tahap T):** Pest 520 (3.314 assertion, +2 tes regresi), Vitest 492, ditambah Pint, tsc, `vp lint`, `vp check`, build, dan PHPStan (`--memory-limit=1G`, 0 galat), semuanya lulus.
 - **Tes (15 Des 2026, revisi akhir butir 2):** Pest 518 (3.299 assertion), Vitest 482, ditambah Pint, tsc, lint, `vp check`, dan build, semuanya lulus. Butir 1: Pest 548 (3.389 assertion), Vitest 482, ditambah Pint, tsc, lint, `vp check`, dan build, semuanya lulus. Sebelumnya (14 Des, Tahap H): Pest 638, Vitest 484; selisihnya tes anggota dan simpanan yang dihapus (rincian di arsip "Revisi akhir").
 - **Dokumentasi:**
   - `README.md`: cara menjalankan, `APP_LOCALE=id`, WITA, lab, dan port;
   - `docs/hd2d-ringkasan.md`: konsep, teknologi, keputusan, hasil ukur, dan batasan;
-  - `docs/demo.md`: naskah demo;
+  - `docs/demo.md`: naskah demo, termasuk bagian "Hard Problem" (2–3 menit, dua jendela);
+  - `docs/hard-problem.md`: penjelasan checkout all-or-nothing untuk dosen (Tahap T);
   - `docs/cetak-struk.md`: kertas struk;
   - `CREDITS.md`: asal aset;
   - `docs/api.md`, `docs/desain.md`, `docs/presentasi.md`.
@@ -55,10 +58,34 @@ Tidak ada yang wajib. Semua butir di bawah kecil, dan sebagian perlu izin karena
 | Ikon cadangan peti (47×49) tampil di kotak 40 px, bukan kelipatan bulat | Potong peti ke 40×40 atau 20×20 bila perlu (berkas baru, perlu izin) |
 | Beranda tidak punya panel daftar "Stok menipis" (kartu "Hari Ini" hanya angka) | Tambahkan bila diminta; datanya sudah ada di katalog kasir |
 | Etalase di adegan tidak dihias ikon barang (teksturnya sudah penuh botol ramuan) | Biarkan, atau ganti isi etalase lewat aset baru |
+| Tahap T butir 5: checkout yang dikirim ulang jaringan bisa membuat dua nota (server belum punya kunci idempoten) | Pilihan di arsip "Tahap T", bagian usulan. Kolom unik `sales.idempotency_key` butuh migration baru (perlu izin); `Cache::add` tanpa ubah skema |
+| Tahap T, catatan samping: log aktivitas Penyesuaian stok ditulis di luar transaksi `AdjustStock` (`StockAdjustmentController`) | Bungkus mutasi dan log dalam satu transaksi bila diminta. Bukan jalur checkout, jadi tidak diubah di Tahap T |
 
 ## Keadaan terakhir dan langkah berikutnya
 
-- **Terakhir (15 Des 2026):** atas permintaan pemilik ("merge ke branch main"), `feature/hapus-anggota-bendahara` di-merge ke `main` secara fast-forward (`main` di GitHub maju dari `a1d0b5c` ke `143b0cd`), tanpa PR dan tanpa commit merge. Ikut masuk: 4 commit revisi akhir dan 14 commit Greepy (Tahap G, G2, G3, H) dari `feature/greepy-anim`, yang kini sepenuhnya ada di `main`.
+- **Terakhir (16 Des 2026): Tahap T (Hard Problem all-or-nothing) selesai, disetujui pemilik, dan di-commit** dalam satu commit ("Tahap T: checkout all-or-nothing …"). Belum di-push, tanpa PR dan tanpa merge. Dikerjakan di cabang `feature/hard-problem` (dari `main` `3fbe026`), di worktree `D:\Kasir\.claude\worktrees\hard-problem`, karena `D:\Kasir` sedang dipakai sesi lain di `feature/hapus-anggota-bendahara`. Upstream cabang sengaja dikosongkan agar tidak ter-push ke `main`.
+  - **Bug nyata ditemukan dan diperbaiki:** dua kasir bisa menjual barang terakhir bersamaan. Saldo dibaca dari foto data (snapshot) `REPEATABLE READ`, bukan dengan bacaan berkunci. Perbaikannya di `AdjustStock`, dengan satu tes regresi.
+  - **Perbaikan lain:**
+    - dua satuan dari produk yang sama dijumlah sebelum diperiksa;
+    - `409` menyebut semua barang yang gagal (`failed_items`), dengan satu tes regresi.
+  - **Tampilan:**
+    - dialog penjaga toko: "Transaksi dibatalkan seluruhnya. Tidak ada stok yang berubah.", daftar barang yang kurang, dan tombol "Kembali ke keranjang";
+    - keranjang tetap utuh, dan baris yang gagal ditandai.
+  - **Bukti:**
+    - demo dua jendela di `kasir_test`, dengan skrip, hasil, dan tangkapan di `tmp/hard-problem/` (tidak di-commit);
+    - balapan dua proses PHP: sebelum perbaikan keduanya lolos, sesudahnya tepat satu yang lolos.
+  - **Dokumen:**
+    - `docs/demo.md` bagian "Hard Problem";
+    - `docs/hard-problem.md` (baru);
+    - `docs/api.md`, `docs/desain.md`, dan `docs/presentasi.md` diperbarui.
+  - **Pemeriksaan lulus:** Pest 520, Vitest 492, tsc, `vp lint`, Pint, `vp check`, build, dan PHPStan `--memory-limit=1G`.
+  - Rinciannya di arsip "Tahap T".
+- **Berikutnya:**
+  - Push, PR, atau merge `feature/hard-problem` hanya bila diminta pemilik.
+  - Pemilik memutuskan usulan butir 5 (kunci idempoten).
+  - Sebelum demo di kelas, pemilik menyiapkan Sikat gigi stok 1 lewat Penyesuaian stok (langkahnya di `docs/demo.md`). Database `kasir` tidak diubah oleh sesi ini.
+  - Saran model: Sonnet upaya sedang untuk butir 5 bila disetujui. Opus upaya tinggi bila butir 5 memakai migration baru, karena menyangkut uang.
+- **Sebelumnya (15 Des 2026):** atas permintaan pemilik ("merge ke branch main"), `feature/hapus-anggota-bendahara` di-merge ke `main` secara fast-forward (`main` di GitHub maju dari `a1d0b5c` ke `143b0cd`), tanpa PR dan tanpa commit merge. Ikut masuk: 4 commit revisi akhir dan 14 commit Greepy (Tahap G, G2, G3, H) dari `feature/greepy-anim`, yang kini sepenuhnya ada di `main`.
   - Pemeriksaan sebelum merge di `143b0cd`: tsc, `vp check`, lint, Pint, Vitest 492, dan build lulus. PHPStan lokal kehabisan memori PHP (batas 128 MB) saat lewat `composer ci:check`; dijalankan ulang dengan `--memory-limit=1G`, lulus tanpa galat. Pest tidak bisa dijalankan ulang karena MariaDB XAMPP mati (log: dinyalakan ulang pukul 21.15 setelah crash, lalu prosesnya hilang); hasil terakhir Pest 518 lulus pada kode yang sama.
   - CI GitHub di `main` berjalan otomatis setelah push (run 49557016155, juga menjalankan Pest dengan MariaDB sendiri).
   - Catatan ini sendiri di-commit di `feature/hapus-anggota-bendahara` lalu `main` dimajukan lagi ke commit itu.
@@ -137,6 +164,205 @@ Tidak ada yang wajib. Semua butir di bawah kecil, dan sebagian perlu izin karena
 # Arsip catatan tahap
 
 Catatan rinci tiap tahap, yang terbaru di atas. Butir terbuka di dalam catatan lama sudah dirangkum di bagian "Butir terbuka" di atas; yang tidak ada di sana sudah diselesaikan di tahap berikutnya.
+
+## Tahap T: Hard Problem checkout all-or-nothing (16 Des 2026, disetujui dan di-commit)
+
+**Permintaan pemilik**
+
+- **Soal:** kasir checkout 5 barang, lalu barang ke-4 habis karena dibeli online. Bila satu barang gagal, seluruh keranjang batal.
+- **Bukti:** lewat demo langsung dua jendela di aplikasi, bukan tes otomatis baru.
+- **Pengecualian:** celah nyata di kode uang atau stok boleh diperbaiki, dengan satu tes regresi kecil per celah.
+- **Tempat kerja:**
+  - cabang `feature/hard-problem` dari `main` (`3fbe026`, sudah berisi penghapusan anggota dan bendahara);
+  - worktree `D:\Kasir\.claude\worktrees\hard-problem`;
+  - `vendor/` disalin, `node_modules` berupa junction, `.env` disalin.
+- **Status:** disetujui pemilik dan di-commit (16 Des 2026), belum di-push, tanpa PR.
+
+### Bagian 1: audit
+
+| Butir | Hasil | Bukti |
+| --- | --- | --- |
+| 1. Seluruh checkout dalam satu transaksi | Sudah | `CompleteSale::handle` membungkus shift, kunci produk, harga, nota, baris, mutasi, dan pembayaran dalam satu `DB::transaction(…, 3)`. `AdjustStock` bersarang sebagai savepoint, dan `SaleCompleted` baru terkirim sesudah komit (`ShouldDispatchAfterCommit`). Checkout tidak menulis `activity_logs`; jejaknya `sales.created_by` dan `stock_movements.created_by`. |
+| 2. Kunci produk berurutan; duplikat dan beda satuan dijumlah sebelum validasi | Sebagian, **diperbaiki** | Produk sudah dikunci urut id sebelum harga dihitung, dan baris satuan sama digabung di `PriceCart::lines`. Beda satuan dari produk yang sama tidak dijumlah: tiap baris diperiksa bergiliran saat menulis, sehingga angka "tersedia" di pesan menyesatkan. Kini `CompleteSale::ensureStock` menjumlah kebutuhan per produk dalam satuan dasar. |
+| 3. Validasi memakai stok yang dibaca sesudah kunci; stok tidak bisa minus | **Belum, bug nyata, diperbaiki** | Lihat "Bug yang ditemukan" di bawah. Pagar di database: `stock_movements.balance_after` bertipe `UNSIGNED` dan mode strict menyala, sehingga saldo negatif ditolak database. Pagar ini tidak menangkap bug di bawah, karena saldo hasilnya 0, bukan negatif. |
+| 4. Satu gagal, semua batal; jawaban menyebut semua barang gagal | Sebagian, **diperbaiki** | Rollback sudah lengkap. Jawaban `409` hanya menyebut barang pertama. Kini ada `failed_items` (semua barang, urut keranjang: `product_id`, `product_name`, `available`, `requested`), `failed_item` tetap ada, dan pesannya berbahasa Indonesia. Kode status tetap `409`. |
+| 5. Klik ganda atau kirim ulang tidak membuat nota ganda | Hanya laporan | Di layar sudah aman: keadaan `paying` mematikan tombol selama memproses. Server belum punya kunci idempoten (`client_uuid` dibuang di "Versi tugas"), jadi permintaan yang dikirim ulang jaringan bisa membuat dua nota. Usulan ada di bawah. |
+| 6. Total dihitung server | Sudah | `PriceCart` membaca `sell_price` dari database. `CompleteSaleRequest` tidak menerima harga, dan tes yang ada membuktikan harga kiriman klien diabaikan. |
+| 7. Nomor nota saat gagal | Hanya laporan | Nomor `INV-yyyymmdd-nnnn` diambil dari MAX dengan `lockForUpdate` di dalam transaksi, jadi rollback tidak melompati nomor. Sudah dicek: sesudah 3 penolakan, nota pertama tetap `INV-20261216-0001`, dan `AUTO_INCREMENT` tabel `sales` tetap 1 sampai ada yang berhasil, karena pemeriksaan baru menolak sebelum `INSERT`. |
+
+**Bug yang ditemukan (butir 3)**
+
+- **Gejala:**
+  - MariaDB 10.4 memakai isolasi bawaan `REPEATABLE READ`.
+  - Di dalam transaksi checkout, bacaan biasa pertama (`ProductUnit::…->pluck()` di `lockProducts`) membuat foto data (*read view*) **sebelum** menunggu kunci produk.
+  - `AdjustStock::post()` lalu membaca saldo terakhir dengan `SELECT` biasa, sehingga membaca foto lama.
+  - Akibatnya, kasir kedua yang baru mendapat kunci masih melihat stok sebelum penjualan kasir pertama.
+- **Bukti sebelum perbaikan:** `tmp/hard-problem/race.ps1`, dua proses PHP terpisah, Teh botol stok 1.
+  - **Dipaksa** (koneksi ketiga menahan `FOR UPDATE` 3 detik agar keduanya menunggu bersamaan): kedua kasir berhasil, `INV-20261216-0001` dan `-0002`. Jumlah mutasi −1, tetapi `balance_after` terakhir 0.
+  - **Alami:** 2 dari 3 putaran menjual dua kali.
+- **Perbaikan:**
+  - `AdjustStock::post()` membaca saldo terakhir dengan `lockForUpdate()`. Bacaan berkunci selalu melihat versi terbaru yang sudah dikomit.
+  - `AdjustStock::balance()` baru, dengan bacaan berkunci yang sama, dipakai `CompleteSale::ensureStock`.
+- **Sesudah perbaikan:**
+  - dipaksa dan 3 putaran alami: selalu tepat satu berhasil, yang lain ditolak "Stok Teh botol 450 ml tidak cukup: tersedia 0, diminta 1", dan ledger konsisten (jumlah mutasi = saldo terakhir);
+  - urutan barang terbalik (`race-deadlock.ps1`, 5 putaran): semua berhasil, tanpa deadlock, stok konsisten.
+
+**Perubahan server**
+
+- **`app/Exceptions/StockException.php`:**
+  - `$items` dan `insufficientItems()`;
+  - pesan untuk satu barang tidak berubah;
+  - untuk beberapa barang: "Stok N barang tidak cukup: A (tersedia x, diminta y), … (satuan dasar)."
+- **`app/Actions/Inventory/AdjustStock.php`:** bacaan saldo berkunci di `post()`, dan `balance()` baru.
+- **`app/Actions/Pos/CompleteSale.php`:** `ensureStock()` setelah harga dan uang dicek, sebelum `Sale::create`. `AdjustStock` tetap penjaga terakhir.
+- **`app/Http/Controllers/Api/SaleController.php`:** `failed_items` di jawaban `409`.
+
+**Tes regresi** (di berkas yang sudah ada, tanpa berkas tes baru). Keduanya dicoba gagal tanpa perbaikan (metode `balance()` tidak ada; `failed_items` kosong), lalu lulus dengan perbaikan.
+
+- **`tests/Feature/Inventory/AdjustStockTest.php`**, "regresi Tahap T: saldo terakhir dibaca berkunci, bukan dari snapshot transaksi":
+  - kueri `stock_movements` di `balance()` dan `handle()` diakhiri `for update`.
+  - Balapan sungguhan tidak bisa diulang dengan satu koneksi tes; buktinya skrip di `tmp/`.
+- **`tests/Feature/Api/ApiCheckoutTest.php`**, "regresi Tahap T: 409 menyebut semua barang yang gagal, dua satuan dijumlah, dan tidak ada yang ditulis":
+  - tiga barang gagal, salah satunya dua satuan (3 pcs + 1 pak isi 4 = 7 > 5);
+  - nota, baris, pembayaran, dan mutasi tetap nol, dan `SaleCompleted` tidak terpancar.
+
+### Bagian 2: verifikasi langsung (tidak di-commit)
+
+**Cara kerja**
+
+- **Server:** `php artisan serve --port=8003` dengan `DB_DATABASE=kasir_test` (entri `kasir-hard-uji-8003` di `.claude/launch.json` worktree, diabaikan git).
+- **Skrip:** `tmp/hard-problem/demo-dua-jendela.cjs`, memakai playwright-core dan Chrome dengan dua konteks browser terpisah (A kasir, B admin).
+- **Pengaman database:** skrip berhenti bila jumlah produk lewat API tidak sama dengan `kasir_test` (36 = 36; database `kasir` berisi 54).
+- **Log:** `demo-dua-jendela-hasil.txt`.
+
+**Hasil per skenario**
+
+| Skenario | Hasil |
+| --- | --- |
+| S1: 5 barang, barang ke-4 Sikat gigi stok 1; admin Koreksi kurang 1 "Pembelian online"; kasir Bayar | `409` dengan `failed_items` [Sikat gigi 0/1].<br>Dialog dan `aria-live` memuat kalimat lengkap, dan fokus di "Kembali ke keranjang".<br>Keranjang utuh, Sikat gigi ditandai.<br>Data sebelum = sesudah (nota, baris, pembayaran, mutasi, stok kelima barang), dan Riwayat 0.<br>1366×768 dan 1920×1080 diperiksa.<br>Enter memindah fokus ke "Jumlah Sikat gigi". |
+| S2: dua barang gagal (Gula juga 0), gerak dikurangi | `409` dengan dua barang, keduanya ditandai, dan data tidak berubah. Dialog tetap terbaca tanpa efek adegan. |
+| S3: satu produk dua satuan melebihi stok (Air mineral dus 2 + botol 13 = 61 > 60) | `409` "tersedia 60, diminta 61", dan kedua baris ditandai.<br>Setelah botol dikurangi jadi 12, tanda hilang.<br>Bayar berhasil (`INV-20261216-0001`), dan stok Air 0. |
+| S4: dua kasir menekan Bayar hampir bersamaan untuk Teh botol terakhir | Kasir `201`, admin `409`, stok akhir 0, dan ledger konsisten. Catatan: `php artisan serve` melayani permintaan satu per satu, jadi balapan sungguhan dibuktikan dengan skrip proses di atas. |
+| Cadangan satu layar: satu akun admin, dua tab (`cadangan-satu-jendela.cjs`) | Keranjang di tab 1 tetap utuh setelah stok dihabiskan di tab 2, dan Bayar dijawab `409` dengan `failed_items` [Pasta gigi 0/1]. |
+
+**Tampilan sebelum Bayar:** katalog kasir **tidak polling**.
+
+- Selama 7 detik setelah admin menghabiskan stok, jendela kasir tidak mengirim satu pun permintaan API.
+- Lencana tetap "Menipis · 1", tidak ada peringatan, dan tombol Bayar tetap aktif.
+- Jadi layar tidak memblokir kasus ini lebih dulu, dan penolakan di demo benar-benar datang dari server.
+- Sesudah ditolak, katalog dimuat ulang (`onStockStale`).
+
+**Pemeriksaan tampilan** (`cek-tampilan.cjs`)
+
+- **Di 1366×768:** baris gagal digulir ke dalam pandangan.
+- **Kontras:**
+
+  | Bagian | Kontras |
+  | --- | --- |
+  | Teks merah dialog | 6,75 / 6,06 |
+  | Judul dan nama barang | 15,91 / 14,27 |
+  | Angka | 8,74 / 7,84 |
+  | Catatan di keranjang | 5,86 |
+
+- **Di HP 390×844:** lembar keranjang tertutup saat ditolak dan dialog terlihat. "Kembali ke keranjang" membuka lagi lembarnya dengan fokus di isian jumlah.
+
+### Bagian 3: tampilan penolakan
+
+- **`shopkeeper-dialog.tsx`** (komponen yang sudah ada, tidak diduplikasi):
+  - prop `announce` untuk teks `aria-live` yang lebih lengkap dari teks yang diketik;
+  - `children` untuk isi tambahan.
+- **`kasir/rejection.tsx`** (baru):
+  - daftar barang yang kurang (tersedia dan diminta, satuan dasar), dengan pemisah khusus pembaca layar;
+  - tombol "Kembali ke keranjang" yang langsung mendapat fokus.
+- **`kasir-logic.ts`:**
+  - `TRANSAKSI_DIBATALKAN`;
+  - `KASIR_LINES.stokDitolak()` dan `perbaikiKeranjang()`;
+  - `kasirAnnouncement()`.
+- **`pos-screen.tsx`:**
+  - keranjang tidak dikosongkan;
+  - `failedItems` menggantikan `failedProductId`;
+  - "Kembali ke keranjang" membuka keranjang dan memfokuskan jumlah barang yang gagal;
+  - katalog dimuat ulang sesudah ditolak.
+- **`kasir/cart.tsx`:**
+  - baris gagal diberi `data-gagal`, `aria-invalid`, dan catatan "tersedia X, di keranjang Y";
+  - tandanya hilang sendiri setelah jumlahnya cukup.
+- **`checkout.ts`:** `failedItems` dari `failed_items`, hanya bila server mengirimnya, sehingga tes Vitest lama tetap sama.
+- **`hd2d-kasir.css`:** gaya daftar penolakan, dari palet yang ada.
+- **Efek adegan:** tidak ada efek baru dan tidak ada draw call tambahan.
+
+### Bagian 4: dukungan demo
+
+- **Tombol "Simulasi pembeli online" tidak dibuat.**
+  - Demo dua jendela berjalan dengan fitur Penyesuaian stok yang sudah ada.
+  - Cadangan satu layar (admin, dua tab) juga terbukti.
+  - "Simulasi pesanan" yang ada memilih barang acak, jadi tidak cocok.
+- **Barang demo: Sikat gigi.**
+  - Stoknya 2 di seeder maupun di database `kasir` (dibaca saja, tidak diubah).
+  - Pemilik mengurangi 1 lewat Penyesuaian stok ("Persiapan demo") sebelum kelas, lalu 1 lagi ("Pembelian online") saat demo.
+- **Naskah 2–3 menit:** `docs/demo.md` bagian "Hard Problem", berisi persiapan, langkah, yang disampaikan, yang dibuktikan, cadangan, dan cara mengembalikan stok.
+
+### Bagian 5: `docs/hard-problem.md`
+
+- Isinya: soal, jawaban singkat, dua analogi (paket belanja, tanda "sedang dipakai" di rak), dan tabel bahaya beserta pengamannya.
+- Tabel urutan langkah di server: kunci, validasi ulang, tulis, komit atau batal.
+- Temuan snapshot dengan analogi "memotret rak sebelum antre".
+- Apa yang dilihat kasir.
+- "Cara membuktikan secara langsung": teks pemilik terpotong di sini, jadi dilengkapi dengan lima cara (demo dua jendela, API, kueri database, dua kasir bersamaan, tes pendukung).
+- Batasan.
+
+### Usulan butir 5 dan 7 (belum dikerjakan)
+
+- **Butir 5, kunci idempoten.** Browser membuat UUID saat keranjang dibentuk dan mengirimnya sebagai header `Idempotency-Key`. Kirim ulang memakai kunci yang sama. Dua pilihan:
+  - **(a) Kolom unik `sales.idempotency_key`** (nullable, unik per kasir) lewat **migration baru**, perlu izin karena mengubah skema.
+    - Permintaan kedua menabrak indeks unik, lalu dijawab dengan nota pertama.
+    - Paling kuat, karena dijamin database.
+  - **(b) Tanpa ubah skema:** `Cache::add("checkout:{user}:{key}", …, 10 menit)` sebelum transaksi.
+    - Permintaan kedua dijawab "sedang diproses" atau dengan nota pertama.
+    - Cukup untuk satu server; cache harus `database` atau `redis` bila servernya lebih dari satu.
+
+  Saran: (a) bila skema boleh diubah, (b) bila tidak.
+- **Butir 7, nomor nota.** Tidak perlu diubah: nomor tidak melompat saat gagal.
+  - `sales.id` bisa melompat bila kegagalan terjadi sesudah `INSERT` (penjaga terakhir `AdjustStock` atau coba ulang deadlock), tetapi id tidak tampil ke pengguna.
+
+### Berkas di `tmp/hard-problem/` (tidak di-commit)
+
+**Skrip proses** (hanya `kasir_test`; `boot.php` berhenti bila database lain):
+
+- `boot.php`, `race-setup.php`, `race-worker.php`, `race-check.php`;
+- `race.ps1` (`-HoldLock` untuk balapan dipaksa), `race-deadlock.ps1`;
+- `stok.ps1` (potret stok, hanya baca).
+
+**Skrip browser:**
+
+- `demo-dua-jendela.cjs` (S1–S4; argumen `balapan` untuk S4 saja);
+- `cek-tampilan.cjs`;
+- `cadangan-satu-jendela.cjs`.
+
+**Hasil:**
+
+- `demo-dua-jendela-hasil.txt`, `data-skenario1-sebelum.txt`, `cek-pest.txt`;
+- `sebelum-*.txt` dan `sesudah-*.txt` (balapan dipaksa dan alami), `urutan-*.txt` (urutan terbalik);
+- `perbaikan-server.patch` (diff server, untuk membuktikan tes gagal tanpa perbaikan).
+
+**Tangkapan `shots/`:**
+
+- 00–04: percobaan awal;
+- 10–24: S1–S4, 1366×768 dan 1920×1080;
+- 30–33: gulir 1366 dan HP;
+- 40–41: cadangan satu layar.
+
+Salinannya juga ada di `D:\Kasir\tmp\hard-problem\`.
+
+### Pemeriksaan
+
+- **Lulus:**
+  - Pest 520 (3.314 assertion);
+  - Vitest 492;
+  - tsc, `vp lint`, Pint, `vp check`, dan `vp build`;
+  - PHPStan `--memory-limit=1G`, 0 galat;
+  - `git diff --check` bersih.
+- **Format:** `vp check` meminta format ulang `kasir/cart.tsx` (hanya baris JSX), lalu lulus. Pint merapikan `tmp/hard-problem/boot.php` (berkas lokal).
+- **`kasir_test` sesudahnya:** dipakai demo, lalu dikosongkan lagi oleh Pest. Sebelum menjalankan ulang skrip demo, isi ulang dengan `DB_DATABASE=kasir_test php artisan migrate:fresh --seed --force`.
 
 ## Revisi akhir (15 Des 2026, selesai)
 

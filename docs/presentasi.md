@@ -47,7 +47,7 @@ Tujuannya menunjukkan bahwa bila satu barang gagal saat checkout, **seluruh** tr
 
    **Jendela Kasir:** isi keranjang 4 barang berurutan, yaitu Air mineral, Biskuit, Keripik, lalu **Cokelat** sebagai barang ke-4. Isi uang dengan **Pas**, tetapi **jangan bayar dulu**. Sebutkan stok barang 1–3 yang terlihat di grid.
 2. **Jendela Admin:** **Inventaris → Penyesuaian stok** → pilih barang ke-4 → **Koreksi kurang** sebanyak seluruh stoknya, alasan "dibeli lewat jalur lain". Stoknya sekarang 0.
-3. **Jendela Kasir:** klik **Proses Pembayaran**. Muncul pesan "Stok … tidak cukup", baris barang ke-4 ditandai merah ("Barang ini membatalkan transaksi"), dan keranjang tetap utuh.
+3. **Jendela Kasir:** klik **Proses Pembayaran**. Dialog penjaga toko menampilkan "Transaksi dibatalkan seluruhnya. Tidak ada stok yang berubah." beserta daftar barang yang kurang (tersedia dan diminta). Tombol **Kembali ke keranjang** membuka keranjang yang masih utuh, dan baris barang ke-4 ditandai merah.
 4. **Bukti rollback (jendela Admin):**
    - buka **Kartu stok** barang 1–3: tidak ada mutasi baru, padahal di dalam transaksi barang-barang itu sempat diproses sebelum barang ke-4 gagal;
    - **Riwayat transaksi** tidak bertambah.
@@ -57,10 +57,10 @@ Tujuannya menunjukkan bahwa bila satu barang gagal saat checkout, **seluruh** tr
 
 1. `POST /keranjang/hitung` dengan 4–5 barang. `all_stock_enough: true`.
 2. Habiskan stok barang ke-4 lewat jendela Admin (seperti langkah A2).
-3. `POST /penjualan` dengan keranjang yang sama → **409** dengan `rolled_back: true` dan `failed_item` = barang ke-4.
+3. `POST /penjualan` dengan keranjang yang sama → **409** dengan `rolled_back: true`, `failed_item` = barang ke-4, dan `failed_items` berisi semua barang yang kurang.
 4. `GET /produk`: stok barang lain tidak berubah.
 
-Data demo hanya berisi 4 produk. Skenario persis dengan 5 barang ada di tes otomatis `tests/Feature/Api/ApiCheckoutTest.php`, dan bisa ditunjukkan dengan `php artisan test tests/Feature/Api`.
+Naskah 2–3 menit yang lebih baru, dengan 5 barang dan Sikat gigi sebagai barang ke-4, ada di [`demo.md`](demo.md) bagian "Hard Problem". Penjelasan untuk dosen ada di [`hard-problem.md`](hard-problem.md). Skenario persis dengan 5 barang juga ada di tes otomatis `tests/Feature/Api/ApiCheckoutTest.php`, dan bisa ditunjukkan dengan `php artisan test tests/Feature/Api`.
 
 **Hindari saat demo:**
 - halaman `/` (sambutan bawaan Laravel);
@@ -184,7 +184,7 @@ Klien di luar browser mengambil token Bearer lewat `POST /token` (Laravel Sanctu
 `App\Actions\Pos\CompleteSale`: semua langkah checkout ada di satu `DB::transaction` (nota, tiap baris barang, mutasi stok, pembayaran). Bila barang ke-4 gagal, Laravel me-rollback transaksi, sehingga baris dan mutasi barang 1–3 yang sudah ditulis ikut hilang. Tes `ApiCheckoutTest` memeriksa bahwa jumlah nota, baris, pembayaran, dan mutasi tidak bertambah, dan stok kelima barang tetap.
 
 **21. Bagaimana kalau stok berubah di antara "hitung" dan "bayar"?**
-Hasil hitung hanya peringatan. Saat bayar, setiap produk dikunci (`lockForUpdate`) dan saldonya dibaca ulang dari ledger di dalam transaksi. Penjualan lain yang menghabiskan stok pasti terlihat, dan checkout ditolak 409.
+Hasil hitung hanya peringatan. Saat bayar, setiap produk dikunci (`lockForUpdate`) dan saldonya dibaca ulang dari ledger di dalam transaksi dengan bacaan berkunci (`FOR UPDATE`), bukan dari foto data awal transaksi. Penjualan lain yang menghabiskan stok pasti terlihat, dan checkout ditolak 409 dengan daftar semua barang yang kurang.
 
 **22. Bagaimana mencegah deadlock bila dua kasir checkout bersamaan?**
 Semua produk keranjang dikunci sekaligus menurut urutan id sebelum apa pun ditulis, sehingga setiap transaksi meminta kunci dalam urutan yang sama dan tidak bisa saling menunggu. Bila database tetap melaporkan deadlock, transaksi diulang paling banyak 3 kali; percobaan yang gagal sudah di-rollback. Deadlock sungguhan tidak bisa diuji dengan tes satu koneksi, dan itu dinyatakan sebagai batasan.

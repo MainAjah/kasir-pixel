@@ -228,29 +228,52 @@ Jawaban `201`:
 1. Kunci shift kasir yang terbuka.
 2. **Kunci semua produk di keranjang sekaligus, menurut urutan id** (anti-deadlock).
 3. Hitung harga dari database (`PriceCart`, sama dengan endpoint hitung).
-4. Tulis nota, lalu per barang: baris nota dan mutasi stok keluar (`AdjustStock`, saldo tidak boleh minus).
-5. Tulis pembayaran.
-6. Bila **satu saja** langkah gagal, seluruh transaksi di-**rollback**: tidak ada nota, baris, pembayaran, atau mutasi stok yang tersisa.
+4. **Periksa stok semua barang sebelum menulis** (Tahap T). Kebutuhan satu produk dari beberapa satuan dijumlah dalam satuan dasar, dan saldo terakhir dibaca dengan kunci (`SELECT … FOR UPDATE`), sehingga penjualan lain yang baru dikomit pasti terlihat. Bila ada yang kurang, semua barang yang gagal dikembalikan sekaligus.
+5. Tulis nota, lalu per barang: baris nota dan mutasi stok keluar (`AdjustStock`, penjaga terakhir: saldo tidak boleh minus).
+6. Tulis pembayaran.
+7. Bila **satu saja** langkah gagal, seluruh transaksi di-**rollback**: tidak ada nota, baris, pembayaran, atau mutasi stok yang tersisa.
+
+Penjelasan lengkap dengan analogi untuk presentasi ada di [hard-problem.md](hard-problem.md).
 
 **Jawaban gagal:**
 
 | Kode | Kapan | Isi |
 | --- | --- | --- |
-| `409 Conflict` | Stok salah satu barang tidak cukup | `message`, `rolled_back: true`, `failed_item` |
+| `409 Conflict` | Stok satu barang atau lebih tidak cukup | `message`, `rolled_back: true`, `failed_item` (barang pertama), `failed_items` (semua barang yang gagal) |
 | `422` | Belum buka shift, uang kurang, barang nonaktif atau tidak dikenal, keranjang kosong, isian tidak valid | `message`, plus `errors` untuk galat validasi |
 | `401` | Tanpa token atau sesi | `{"message": "Unauthenticated."}` |
 | `403` | Peran tidak berhak, atau akun nonaktif | `message` |
 | `429` | Lebih dari 60 checkout per menit | `message` |
 
-Contoh `409`:
+Contoh `409` dengan satu barang:
 
 ```json
 {
   "message": "Stok Cokelat batang tidak cukup: tersedia 0, diminta 1 (satuan dasar).",
   "rolled_back": true,
-  "failed_item": { "product_id": 17, "product_name": "Cokelat batang", "available": 0, "requested": 1 }
+  "failed_item": { "product_id": 17, "product_name": "Cokelat batang", "available": 0, "requested": 1 },
+  "failed_items": [
+    { "product_id": 17, "product_name": "Cokelat batang", "available": 0, "requested": 1 }
+  ]
 }
 ```
+
+Contoh `409` dengan dua barang, salah satunya dibeli dalam dua satuan (1 dus isi 40 + 3 bungkus = 43 bungkus):
+
+```json
+{
+  "message": "Stok 2 barang tidak cukup: Teh botol 450 ml (tersedia 1, diminta 2), Mi instan goreng (tersedia 20, diminta 43) (satuan dasar).",
+  "rolled_back": true,
+  "failed_item": { "product_id": 35, "product_name": "Teh botol 450 ml", "available": 1, "requested": 2 },
+  "failed_items": [
+    { "product_id": 35, "product_name": "Teh botol 450 ml", "available": 1, "requested": 2 },
+    { "product_id": 27, "product_name": "Mi instan goreng", "available": 20, "requested": 43 }
+  ]
+}
+```
+
+- `failed_items` mengikuti urutan keranjang, dan jumlahnya dalam **satuan dasar**.
+- `failed_item` tetap dikirim (sama dengan isi pertama `failed_items`) agar klien lama tidak rusak.
 
 ## Detail nota
 
@@ -498,7 +521,7 @@ Skenario soal: kasir checkout beberapa barang; di tengah proses, barang ke-4 ter
 3. **Hitung keranjang:** `POST /keranjang/hitung` berisi 4 barang dengan barang ke-4 **Cokelat batang** (stok demo 0). Hasilnya `stock_enough: false` untuk Cokelat.
 
    Untuk meniru "dibeli lewat jalur lain" persis seperti soal: hitung keranjang saat semua stok masih cukup, lalu habiskan stok barang ke-4 dari jendela lain (admin → Penyesuaian stok, atau kasir lain menjualnya), baru lanjut ke langkah 4.
-4. **Checkout:** `POST /penjualan` dengan keranjang yang sama dan `tendered` cukup. Jawabannya **409** dengan `rolled_back: true` dan `failed_item` = barang ke-4.
+4. **Checkout:** `POST /penjualan` dengan keranjang yang sama dan `tendered` cukup. Jawabannya **409** dengan `rolled_back: true`, `failed_item` = barang ke-4, dan `failed_items` berisi semua barang yang kurang.
 5. **Bukti rollback:** `GET /produk` lagi. Stok barang 1–3 **tidak berubah**, padahal di dalam transaksi barang-barang itu sempat diproses sebelum barang ke-4 gagal. `GET /produk/{id}/mutasi` (token admin) juga tidak menunjukkan mutasi baru.
 
 Contoh dengan curl (Git Bash):
@@ -533,4 +556,4 @@ php artisan test tests/Feature/Api
   - laporan (Tahap 11A, `tests/Feature/Reports/`): filter, isi, dan CSV;
   - pengguna dan hak akses (Tahap 11E, `tests/Feature/Api/Admin/`): penjaga di 8 endpoint, tambah, ubah, ganti peran, aktif/nonaktif, akun sendiri, admin terakhir, dan pesan galat berbahasa Indonesia;
   - **skenario soal persis:** 5 barang, barang ke-4 habis dibeli kasir lain di antara hitung dan bayar → `409`, tanpa sisa nota, baris, pembayaran, atau mutasi, dan stok kelima barang tidak berubah.
-- **Yang tidak dites:** deadlock sungguhan (dua koneksi bersamaan) tidak bisa diuji dengan tes Pest satu koneksi. Pencegahannya dijelaskan di [desain.md](desain.md).
+- **Yang tidak dites:** deadlock sungguhan (dua koneksi bersamaan) tidak bisa diuji dengan tes Pest satu koneksi. Pencegahannya dijelaskan di [desain.md](desain.md). Balapan dua kasir untuk barang terakhir dan dua checkout dengan urutan terbalik diuji manual dengan dua proses PHP di database uji (Tahap T, lihat PROGRESS.md). Tes Pest hanya memastikan saldo dibaca dengan `for update`.

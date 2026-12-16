@@ -147,6 +147,37 @@ test('skenario soal: 5 barang, barang ke-4 habis dibeli jalur lain, seluruh kera
     Event::assertDispatchedTimes(SaleCompleted::class, 1);
 });
 
+test('regresi Tahap T: 409 menyebut semua barang yang gagal, dua satuan dijumlah, dan tidak ada yang ditulis', function () {
+    Event::fake([SaleCompleted::class]);
+    $air = produkSiapJual(20, 3000, 'Air');
+    $teh = produkSiapJual(1, 5000, 'Teh');
+    $kopi = produkSiapJual(0, 2000, 'Kopi');
+    $mie = produkSiapJual(5, 3000, 'Mie');
+    $pakMie = ProductUnit::factory()->for($mie)->create(['name' => 'pak', 'conversion' => 4, 'sell_price' => 11000]);
+    $jumlahMutasi = StockMovement::count();
+
+    // Teh 2 > 1, Kopi 1 > 0, Mie 3 pcs + 1 pak (4) = 7 > 5; Air cukup.
+    $this->postJson('/api/v1/penjualan', [
+        'items' => keranjang([[$air, 1], [$teh, 2], [$kopi, 1], [$mie, 3], [$pakMie, 1]]),
+        'tendered' => 100000,
+    ])
+        ->assertStatus(409)
+        ->assertJsonPath('rolled_back', true)
+        ->assertJsonPath('failed_item.product_id', $teh->id)
+        ->assertJsonPath('failed_items', [
+            ['product_id' => $teh->id, 'product_name' => 'Teh', 'available' => 1, 'requested' => 2],
+            ['product_id' => $kopi->id, 'product_name' => 'Kopi', 'available' => 0, 'requested' => 1],
+            ['product_id' => $mie->id, 'product_name' => 'Mie', 'available' => 5, 'requested' => 7],
+        ]);
+
+    expect(Sale::count())->toBe(0)
+        ->and(SaleItem::count())->toBe(0)
+        ->and(Payment::count())->toBe(0)
+        ->and(StockMovement::count())->toBe($jumlahMutasi)
+        ->and([$air->currentStock(), $teh->currentStock(), $mie->currentStock()])->toBe([20, 1, 5]);
+    Event::assertNotDispatched(SaleCompleted::class);
+});
+
 test('kunci berurutan: keranjang dengan urutan id terbalik dan dua satuan tetap benar', function () {
     $a = produkSiapJual(50, 1000, 'Barang A');
     $b = produkSiapJual(50, 2000, 'Barang B');

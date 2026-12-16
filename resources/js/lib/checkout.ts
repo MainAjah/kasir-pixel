@@ -29,14 +29,32 @@ export type CheckoutSale = {
     receipt_url: string;
 };
 
+/** Satu barang yang membuat checkout ditolak (409), jumlah dalam satuan dasar. */
+export type CheckoutFailedItem = {
+    product_id: number;
+    product_name: string;
+    available: number;
+    requested: number;
+};
+
 export type CheckoutResult =
     | { ok: true; sale: CheckoutSale }
-    | { ok: false; message: string; failedProductId: number | null };
+    | {
+          ok: false;
+          message: string;
+          failedProductId: number | null;
+          /**
+           * Tahap T: semua barang yang gagal (409 `failed_items`). Hanya ada
+           * bila server mengirimnya; `failedProductId` tetap barang pertama.
+           */
+          failedItems?: CheckoutFailedItem[];
+      };
 
 type ErrorBody = {
     message?: string;
     errors?: Record<string, string[]>;
     failed_item?: { product_id?: number | null } | null;
+    failed_items?: CheckoutFailedItem[] | null;
 };
 
 /** Ubah jawaban server menjadi hasil checkout. Murni, supaya bisa dites. */
@@ -51,12 +69,17 @@ export function readCheckoutResponse(
     const error = (body ?? {}) as ErrorBody;
 
     if (status === 409) {
+        const failedItems = Array.isArray(error.failed_items)
+            ? error.failed_items
+            : undefined;
+
         return {
             ok: false,
             message:
                 error.message ??
                 'Stok salah satu barang tidak cukup. Seluruh transaksi dibatalkan.',
             failedProductId: error.failed_item?.product_id ?? null,
+            ...(failedItems && { failedItems }),
         };
     }
 

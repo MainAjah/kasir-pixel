@@ -18,9 +18,13 @@ import type {
 } from '@/components/pos/catalog';
 import type { Receipt } from '@/components/pos/receipt-paper';
 import type { ViewFrame } from '@/hd2d/scene/hd2d-scene';
-import type { CheckoutSale } from '@/lib/checkout';
+import type { CheckoutFailedItem, CheckoutSale } from '@/lib/checkout';
 import { formatNumber, formatRupiah, STORE_TIMEZONE } from '@/lib/format';
 import type { HdTone } from './shopkeeper-dialog';
+
+/** Tahap T: kalimat penolakan checkout karena stok (dialog penjaga dan keranjang). */
+export const TRANSAKSI_DIBATALKAN =
+    'Transaksi dibatalkan seluruhnya. Tidak ada stok yang berubah.';
 
 // ---- Tata letak ------------------------------------------------------------
 
@@ -381,7 +385,36 @@ export {
 
 // ---- Kalimat penjaga toko --------------------------------------------------
 
-export type KasirLine = { message: string; tone: HdTone };
+/**
+ * Tahap T: checkout ditolak karena stok. Dialog penjaga menampilkan daftar
+ * barang yang gagal dan tombol kembali ke keranjang.
+ */
+export type KasirRejection = {
+    items: CheckoutFailedItem[];
+    onBack: () => void;
+};
+
+export type KasirLine = {
+    message: string;
+    tone: HdTone;
+    rejection?: KasirRejection;
+};
+
+/** Kalimat utuh untuk pembaca layar (aria-live), termasuk daftar barang yang gagal. */
+export function kasirAnnouncement(line: KasirLine): string {
+    if (!line.rejection) {
+        return line.message;
+    }
+
+    const items = line.rejection.items
+        .map(
+            (i) =>
+                `${i.product_name}, tersedia ${formatNumber(i.available)}, diminta ${formatNumber(i.requested)}`,
+        )
+        .join('; ');
+
+    return `${line.message} Barang yang stoknya kurang (satuan dasar): ${items}. Kembali ke keranjang untuk mengurangi atau mengganti barang.`;
+}
 
 const unitLabel = (unit: UnitHit) =>
     unit.conversion > 1
@@ -436,6 +469,20 @@ export const KASIR_LINES = {
         tone: 'galat',
     }),
     bayarGagal: (message: string): KasirLine => ({ message, tone: 'galat' }),
+    /** Tahap T: seluruh keranjang di-rollback server karena stok (409). */
+    stokDitolak: (
+        items: CheckoutFailedItem[],
+        onBack: () => void,
+    ): KasirLine => ({
+        message: TRANSAKSI_DIBATALKAN,
+        tone: 'galat',
+        rejection: { items, onBack },
+    }),
+    perbaikiKeranjang: (): KasirLine => ({
+        message:
+            'Barang bertanda merah stoknya kurang. Kurangi jumlahnya atau hapus, lalu bayar lagi.',
+        tone: 'normal',
+    }),
     bayarBerhasil: (sale: {
         number: string;
         total: number;

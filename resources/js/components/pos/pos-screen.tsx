@@ -15,6 +15,7 @@ import KasirProductList from '@/components/hd2d/kasir/product-list';
 import KasirReceipt from '@/components/hd2d/kasir/receipt';
 import {
     KASIR_LINES,
+    TRANSAKSI_DIBATALKAN,
     decideEnter,
     productIcon,
     receiptFromSale,
@@ -22,6 +23,7 @@ import {
 import type { KasirLine, KasirRow } from '@/components/hd2d/kasir-logic';
 import { apiGet } from '@/lib/api';
 import { checkout } from '@/lib/checkout';
+import type { CheckoutFailedItem } from '@/lib/checkout';
 import { formatRupiah, formatWaktu } from '@/lib/format';
 import { emitStoreEvent } from '@/lib/store-events';
 import { cartCount, filterCatalog } from './catalog';
@@ -56,7 +58,9 @@ async function getJson<T>(url: string): Promise<{ ok: boolean; data: T }> {
  * kasir. Logika jual tidak berubah: yang dikirim hanya satuan dan jumlah,
  * harga dihitung ulang server. Tahap 10: bayar lewat REST API
  * (POST /api/v1/penjualan); bila satu barang gagal, seluruh transaksi
- * dibatalkan dan baris barang itu ditandai. Kabar untuk kasir (tambah, habis,
+ * dibatalkan dan baris barang itu ditandai. Tahap T: penolakan stok tampil di
+ * dialog penjaga (semua barang yang gagal, stok tersedia dan diminta, tombol
+ * kembali ke keranjang), keranjang tetap utuh. Kabar untuk kasir (tambah, habis,
  * tidak ditemukan, bayar) lewat dialog penjaga toko (`say`), yang juga
  * diumumkan ke pembaca layar. Sejak B4 bayar berhasil tidak pindah halaman:
  * panel struk tampil di keranjang dan struk bisa langsung dicetak.
@@ -66,12 +70,18 @@ export default function PosScreen({
     catalog,
     say,
     onSaleCompleted,
+    onStockStale,
 }: {
     cashier: { id: number; name: string };
     catalog: CatalogProduct[];
     say: (line: KasirLine) => void;
     /** Penjualan tersimpan: muat ulang stok katalog dan jumlah transaksi shift. */
     onSaleCompleted?: () => void;
+    /**
+     * Tahap T: checkout ditolak karena stok, jadi stok katalog sudah usang.
+     * Muat ulang katalog; keranjang tidak disentuh.
+     */
+    onStockStale?: () => void;
 }) {
     const storeName = usePage().props.name;
     const [cart, setCart] = useState<CartLine[]>([]);
@@ -80,8 +90,10 @@ export default function PosScreen({
     const [tendered, setTendered] = useState('');
     const [error, setError] = useState<string | null>(null);
     const [paying, setPaying] = useState(false);
-    // Produk yang membuat checkout terakhir gagal (409), untuk menandai barisnya.
-    const [failedProductId, setFailedProductId] = useState<number | null>(null);
+    // Barang yang membuat checkout terakhir ditolak (409) beserta stok dari
+    // server (Tahap T: semuanya, bukan hanya yang pertama). Barisnya tetap
+    // bertanda selama jumlahnya di keranjang masih melebihi stok itu.
+    const [failedItems, setFailedItems] = useState<CheckoutFailedItem[]>([]);
     const [lastSale, setLastSale] = useState<LastSale | null>(null);
     const [confirmCancel, setConfirmCancel] = useState(false);
     // Layar kecil: keranjang dan pembayaran dibuka dari bilah bawah.
@@ -99,6 +111,16 @@ export default function PosScreen({
     useEffect(() => {
         cartEmptyRef.current = cart.length === 0;
     }, [cart]);
+
+    // Tahap T: checkout ditolak, baris bertanda pertama digulir ke pandangan
+    // di daftar keranjang (fokus tetap di tombol dialog penjaga).
+    useEffect(() => {
+        if (failedItems.length > 0) {
+            document
+                .querySelector('.hd-kasir__item[data-gagal]')
+                ?.scrollIntoView({ block: 'nearest' });
+        }
+    }, [failedItems]);
 
     // preventScroll: kembali siap untuk scanner tanpa menggulir layar ke kolom
     // cari (revisi pemilik: setelah klik barang, layar tetap di tempatnya).
@@ -217,7 +239,6 @@ export default function PosScreen({
         );
 
         setError(null);
-        setFailedProductId(null);
         setCart((prev) => {
             const line = prev.find(
                 (l) => l.product_unit_id === unit.product_unit_id,
@@ -322,7 +343,6 @@ export default function PosScreen({
     }
 
     function setQty(unitId: number, qty: number) {
-        setFailedProductId(null);
         setCart((prev) =>
             prev.map((l) =>
                 l.product_unit_id === unitId
@@ -333,16 +353,30 @@ export default function PosScreen({
     }
 
     function removeLine(unitId: number) {
-        setFailedProductId(null);
         setCart((prev) => prev.filter((l) => l.product_unit_id !== unitId));
         focusScan();
+    }
+
+    /**
+     * Tombol "Kembali ke keranjang" di dialog penolakan (Tahap T): buka
+     * keranjang (layar kecil) dan taruh fokus di jumlah barang bertanda
+     * pertama, supaya kasir langsung bisa mengurangi atau menghapusnya.
+     */
+    function backToCart() {
+        flushSync(() => setCartOpen(true));
+        say(KASIR_LINES.perbaikiKeranjang());
+        document
+            .querySelector<HTMLInputElement>(
+                '.hd-kasir__item[data-gagal] .hd-kasir__qty',
+            )
+            ?.focus();
     }
 
     function clearCart() {
         setCart([]);
         setTendered('');
         setError(null);
-        setFailedProductId(null);
+        setFailedItems([]);
         setLastSale(null);
         setCartOpen(false);
         say(KASIR_LINES.batal());
@@ -366,7 +400,7 @@ export default function PosScreen({
 
         setPaying(true);
         setError(null);
-        setFailedProductId(null);
+        setFailedItems([]);
 
         const result = await checkout({
             // Hanya satuan dan jumlah; harga dihitung ulang oleh server.
@@ -434,10 +468,24 @@ export default function PosScreen({
         }
 
         // Gagal: seluruh transaksi sudah dibatalkan server, keranjang tetap utuh.
-        setError(result.message);
-        setFailedProductId(result.failedProductId);
-        say(KASIR_LINES.bayarGagal(result.message));
         setPaying(false);
+        const failed = result.failedItems ?? [];
+
+        if (failed.length > 0) {
+            // Tahap T: stok kurang (409). Dialog penjaga menyebut semua barang
+            // yang gagal dan memegang fokus (tombol kembali ke keranjang);
+            // layar kecil menutup lembar keranjang supaya dialog terlihat.
+            setError(TRANSAKSI_DIBATALKAN);
+            setFailedItems(failed);
+            setCartOpen(false);
+            say(KASIR_LINES.stokDitolak(failed, backToCart));
+            onStockStale?.();
+
+            return;
+        }
+
+        setError(result.message);
+        say(KASIR_LINES.bayarGagal(result.message));
         focusScan();
     }
 
@@ -489,7 +537,7 @@ export default function PosScreen({
                     focusScan();
                 }}
                 error={error}
-                failedProductId={failedProductId}
+                failedItems={failedItems}
                 canPay={canPay}
                 paying={paying}
                 onPay={() => void pay()}
