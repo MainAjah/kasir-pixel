@@ -2,7 +2,7 @@
 
 ## Status akhir proyek (diperbarui 16 Des 2026)
 
-Aplikasi tugas kuliah Laravel untuk toko koperasi: kasir, inventaris berbasis ledger, anggota dan simpanan, tiga peran, REST API, dan tampilan HD-2D. Tampilan HD-2D sudah di-merge ke `main`; Tahap G (animasi greepy), G2 (jalur greepy di Beranda), dan G3 (hitung ulang ditunda, gerak dikurangi di jalur lantai) dan H (greepy tidak menembus properti, aset barang terpakai) ada di cabang `feature/greepy-anim`. Revisi akhir (anggota dan simpanan dihapus, lalu peran bendahara) dikerjakan di cabang `feature/hapus-anggota-bendahara`, yang dibuat dari `feature/greepy-anim`. Tahap T (Hard Problem all-or-nothing) di-commit di cabang `feature/hard-problem` dari `main`, belum di-push dan tanpa PR.
+Aplikasi tugas kuliah Laravel untuk toko koperasi: kasir, inventaris berbasis ledger, anggota dan simpanan, tiga peran, REST API, dan tampilan HD-2D. Tampilan HD-2D sudah di-merge ke `main`; Tahap G (animasi greepy), G2 (jalur greepy di Beranda), dan G3 (hitung ulang ditunda, gerak dikurangi di jalur lantai) dan H (greepy tidak menembus properti, aset barang terpakai) ada di cabang `feature/greepy-anim`. Revisi akhir (anggota dan simpanan dihapus, lalu peran bendahara) dikerjakan di cabang `feature/hapus-anggota-bendahara`, yang dibuat dari `feature/greepy-anim`. Tahap T (Hard Problem all-or-nothing) di-commit dan di-push di cabang `feature/hard-problem` dari `main`, tanpa PR dan belum di-merge.
 
 | Lapis | Tahap | Status |
 | --- | --- | --- |
@@ -18,7 +18,7 @@ Aplikasi tugas kuliah Laravel untuk toko koperasi: kasir, inventaris berbasis le
 | Revisi akhir | Butir 2: peran bendahara dihapus (kode, tes, dan migration data) | Selesai, migration sudah dijalankan di `kasir`, di-commit di `feature/hapus-anggota-bendahara`, di-merge ke `main` |
 | Revisi akhir | Butir 3: gurita biru (penjaga Inventaris) dihapus dari halaman | Selesai, di-commit di `feature/hapus-anggota-bendahara` (bersama butir 4), di-merge ke `main` |
 | Revisi akhir | Butir 4: tombol 20rb, 50rb, 100rb dihapus; isian uang bertitik ribuan | Selesai, di-commit di `feature/hapus-anggota-bendahara` (bersama butir 3), di-merge ke `main` |
-| Tambahan | T: Hard Problem checkout all-or-nothing (audit, perbaikan bacaan stok berkunci, daftar semua barang gagal, dialog penolakan, demo dua jendela, `docs/hard-problem.md`) | Selesai, disetujui pemilik dan di-commit di `feature/hard-problem` (belum di-push, tanpa PR) |
+| Tambahan | T: Hard Problem checkout all-or-nothing (audit, perbaikan bacaan stok berkunci, daftar semua barang gagal, dialog penolakan, demo dua jendela, `docs/hard-problem.md`) | Selesai, disetujui pemilik, di-commit dan di-push ke `origin/feature/hard-problem` (tanpa PR, belum di-merge) |
 | 3, bonus | 7: SHU dan pinjaman sederhana | Tidak dikerjakan |
 | 3, bonus | 8: Reverb dan layar diorama terpisah | Tidak dikerjakan |
 
@@ -63,7 +63,8 @@ Tidak ada yang wajib. Semua butir di bawah kecil, dan sebagian perlu izin karena
 
 ## Keadaan terakhir dan langkah berikutnya
 
-- **Terakhir (16 Des 2026): Tahap T (Hard Problem all-or-nothing) selesai, disetujui pemilik, dan di-commit** dalam satu commit ("Tahap T: checkout all-or-nothing …"). Belum di-push, tanpa PR dan tanpa merge. Dikerjakan di cabang `feature/hard-problem` (dari `main` `3fbe026`), di worktree `D:\Kasir\.claude\worktrees\hard-problem`, karena `D:\Kasir` sedang dipakai sesi lain di `feature/hapus-anggota-bendahara`. Upstream cabang sengaja dikosongkan agar tidak ter-push ke `main`.
+- **Terakhir (16 Des 2026): Tahap T (Hard Problem all-or-nothing) selesai, disetujui pemilik, dan di-commit** dalam satu commit (`cc684f7`, "Tahap T: checkout all-or-nothing …"). Atas permintaan pemilik ("Push ke GitHub"), cabang di-push ke `origin/feature/hard-problem` dan kini melacaknya. Tanpa PR dan tanpa merge. Dikerjakan di cabang `feature/hard-problem` (dari `main` `3fbe026`), di worktree `D:\Kasir\.claude\worktrees\hard-problem`, karena `D:\Kasir` sedang dipakai sesi lain di `feature/hapus-anggota-bendahara`. Sebelum push, upstream cabang sengaja dikosongkan agar tidak ter-push ke `main`.
+  - Catatan ini sendiri di-commit sesudahnya di cabang yang sama.
   - **Bug nyata ditemukan dan diperbaiki:** dua kasir bisa menjual barang terakhir bersamaan. Saldo dibaca dari foto data (snapshot) `REPEATABLE READ`, bukan dengan bacaan berkunci. Perbaikannya di `AdjustStock`, dengan satu tes regresi.
   - **Perbaikan lain:**
     - dua satuan dari produk yang sama dijumlah sebelum diperiksa;
@@ -81,7 +82,7 @@ Tidak ada yang wajib. Semua butir di bawah kecil, dan sebagian perlu izin karena
   - **Pemeriksaan lulus:** Pest 520, Vitest 492, tsc, `vp lint`, Pint, `vp check`, build, dan PHPStan `--memory-limit=1G`.
   - Rinciannya di arsip "Tahap T".
 - **Berikutnya:**
-  - Push, PR, atau merge `feature/hard-problem` hanya bila diminta pemilik.
+  - PR atau merge `feature/hard-problem` hanya bila diminta pemilik.
   - Pemilik memutuskan usulan butir 5 (kunci idempoten).
   - Sebelum demo di kelas, pemilik menyiapkan Sikat gigi stok 1 lewat Penyesuaian stok (langkahnya di `docs/demo.md`). Database `kasir` tidak diubah oleh sesi ini.
   - Saran model: Sonnet upaya sedang untuk butir 5 bila disetujui. Opus upaya tinggi bila butir 5 memakai migration baru, karena menyangkut uang.
@@ -176,7 +177,7 @@ Catatan rinci tiap tahap, yang terbaru di atas. Butir terbuka di dalam catatan l
   - cabang `feature/hard-problem` dari `main` (`3fbe026`, sudah berisi penghapusan anggota dan bendahara);
   - worktree `D:\Kasir\.claude\worktrees\hard-problem`;
   - `vendor/` disalin, `node_modules` berupa junction, `.env` disalin.
-- **Status:** disetujui pemilik dan di-commit (16 Des 2026), belum di-push, tanpa PR.
+- **Status:** disetujui pemilik, di-commit (`cc684f7`), dan di-push ke `origin/feature/hard-problem` (16 Des 2026). Tanpa PR, belum di-merge.
 
 ### Bagian 1: audit
 
